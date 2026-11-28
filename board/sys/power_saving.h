@@ -21,6 +21,46 @@ void enable_can_transceivers(bool enabled) {
   }
 }
 
+
+// Power save sleeps in CSleep (__WFI), the mode it already used, so no new low-power mode is entered while a safety
+// mode is set. While asleep only the blocks that can run offroad keep their clocks; the RCC turns everything back on
+// for each wakeup, so code that runs while awake is unaffected. Kept: SPI4 + DMA2 + SRAM1/2 (pandad), FDCAN (CAN
+// ignition), TIM2/3/6/12/16 (timebase, fan, interrupt checks, tick, clock check), TIM1/TIM8 (camera sync, camerad
+// runs offroad for the driver view), the audio path (DMA1, BDMA, SRAM4, DAC, SAI4, DFSDM1, TIM5/TIM7), GPIO, SYSCFG
+static volatile uint32_t *const lpenr_regs[] = {
+  &(RCC->AHB1LPENR), &(RCC->AHB2LPENR), &(RCC->AHB4LPENR), &(RCC->APB1LLPENR), &(RCC->APB1HLPENR), &(RCC->APB2LPENR),
+  &(RCC->APB4LPENR), &(RCC->AHB3LPENR), &(RCC->APB3LPENR),
+};
+static const uint32_t lpenr_keep[] = {
+  RCC_AHB1LPENR_DMA1LPEN | RCC_AHB1LPENR_DMA2LPEN,
+  RCC_AHB2LPENR_SRAM1LPEN | RCC_AHB2LPENR_SRAM2LPEN,
+  RCC_AHB4LPENR_GPIOALPEN | RCC_AHB4LPENR_GPIOBLPEN | RCC_AHB4LPENR_GPIOCLPEN | RCC_AHB4LPENR_GPIODLPEN |
+    RCC_AHB4LPENR_GPIOELPEN | RCC_AHB4LPENR_BDMALPEN | RCC_AHB4LPENR_SRAM4LPEN,
+  RCC_APB1LLPENR_TIM2LPEN | RCC_APB1LLPENR_TIM3LPEN | RCC_APB1LLPENR_TIM5LPEN | RCC_APB1LLPENR_TIM6LPEN |
+    RCC_APB1LLPENR_TIM7LPEN | RCC_APB1LLPENR_TIM12LPEN | RCC_APB1LLPENR_DAC12LPEN,
+  RCC_APB1HLPENR_FDCANLPEN,
+  RCC_APB2LPENR_TIM1LPEN | RCC_APB2LPENR_TIM8LPEN | RCC_APB2LPENR_SPI4LPEN | RCC_APB2LPENR_TIM16LPEN |
+    RCC_APB2LPENR_DFSDM1LPEN,
+  RCC_APB4LPENR_SYSCFGLPEN | RCC_APB4LPENR_SAI4LPEN,
+  0U,
+  0U,
+};
+static uint32_t lpenr_saved[sizeof(lpenr_regs) / sizeof(lpenr_regs[0])];
+
+static void set_low_power_clocks(bool enable) {
+  for (uint8_t i = 0U; i < (sizeof(lpenr_regs) / sizeof(lpenr_regs[0])); i++) {
+    if (enable) {
+      lpenr_saved[i] = *lpenr_regs[i];
+      *lpenr_regs[i] = lpenr_saved[i] & lpenr_keep[i];
+    } else {
+      *lpenr_regs[i] = lpenr_saved[i];
+    }
+  }
+  // VOS2 covers the unchanged 240 MHz CPU and 80 MHz FDCAN clocks, VOS1 is back before power save ends
+  register_set(&(PWR->D3CR), enable ? PWR_D3CR_VOS_1 : (PWR_D3CR_VOS_1 | PWR_D3CR_VOS_0), PWR_D3CR_VOS);
+  while ((PWR->D3CR & PWR_D3CR_VOSRDY) == 0U) {}
+}
+
 void set_power_save_state(bool enable) {
   if (enable != power_save_enabled) {
     if (enable) {
@@ -45,6 +85,7 @@ void set_power_save_state(bool enable) {
     }
 
     enable_can_transceivers(!enable);
+    set_low_power_clocks(enable);
 
     // Switch off IR when in power saving
     if(enable){
