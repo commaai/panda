@@ -235,7 +235,9 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xdc: set safety mode
     case 0xdc:
-      set_safety_mode(req->param1, (uint16_t)req->param2);
+      if ((faults & PERMANENT_FAULTS) == 0U) {
+        set_safety_mode(req->param1, (uint16_t)req->param2);
+      }
       break;
     // **** 0xdd: get health and CAN packet versions
     case 0xdd: {
