@@ -25,85 +25,54 @@ def drain(q):
 
 
 class TestCanReply(unittest.TestCase):
+  # the safety layer's reply goes out from the receive path at once, or not at all
+
   def setUp(self):
     lpp.set_safety_hooks(CarParams.SafetyModel.allOutput, 0)
-    lpp.timer.value = 0
-    # clear what an earlier test left: a pending reply, the queues
-    lpp.can_init_all()
     for q in (lpp.rx_q, lpp.tx1_q, lpp.tx2_q, lpp.tx3_q):
       drain(q)
     lpp.comms_can_reset()
 
-  def receive(self, msg, rx_ts):
-    lpp.timer.value = rx_ts
-    return lpp.can_rx_safety(msg, rx_ts)
+  def queues(self):
+    return [drain(q) for q in (lpp.tx1_q, lpp.tx2_q, lpp.tx3_q)]
 
-  def pop_reply(self, bus, ts):
-    lpp.timer.value = ts
-    out = libpanda_py.CANPacket()
-    return lpp.can_reply_pop(bus, out), out
-
-  def test_reply_handed_on(self):
-    lpp.set_test_reply_hook(3300)
+  def test_reply_sent_from_receive_path(self):
+    lpp.set_test_reply_hook(True)
     msg = frame()
-    self.assertEqual(self.receive(msg, 1000), -1)  # allOutput forwards nothing
+    self.assertEqual(lpp.can_rx_safety(msg), -1)  # allOutput forwards nothing
 
-    ok, out = self.pop_reply(1, 1100)
-    self.assertTrue(ok)
+    out = libpanda_py.CANPacket()
+    self.assertTrue(lpp.can_pop(lpp.tx2_q, out))
     self.assertEqual((out.addr, out.bus, out.fd, out.extended, out.data_len_code), (0x130, 1, 1, 0, msg.data_len_code))
     self.assertEqual((out.rejected, out.returned), (0, 0))
     self.assertEqual(bytes(out.data[:64]), bytes([0xFF]) + bytes(range(1, 64)))
     self.assertTrue(lpp.can_check_checksum(out))  # the driver sends only frames with a valid checksum
-
-    # handed on once
-    self.assertFalse(self.pop_reply(1, 1101)[0])
+    self.assertEqual(self.queues(), [[], [], []])  # sent once
 
   def test_reply_goes_out_on_the_received_bus(self):
-    lpp.set_test_reply_hook(1000)
+    lpp.set_test_reply_hook(True)
     for bus in range(3):
-      self.receive(frame(bus=bus), 0)
-      self.assertEqual([self.pop_reply(b, 10)[0] for b in range(3)], [b == bus for b in range(3)])
+      lpp.can_rx_safety(frame(bus=bus))
+      self.assertEqual([len(q) for q in self.queues()], [int(b == bus) for b in range(3)])
 
-  def test_reply_past_deadline_dropped(self):
-    lpp.set_test_reply_hook(2500)
-    self.receive(frame(), 5000)
-    self.assertFalse(self.pop_reply(1, 5000 + 2501)[0])
-    self.assertFalse(self.pop_reply(1, 5000 + 2502)[0])  # dropped, not kept for later
+  def test_reply_dropped_when_queue_not_empty(self):
+    lpp.set_test_reply_hook(True)
+    waiting = frame(addr=0x200, dat=bytes(8))
+    self.assertTrue(lpp.can_push(lpp.tx2_q, waiting))
+    lpp.can_rx_safety(frame())
+    self.assertEqual(self.queues(), [[], [(0x200, bytes(8), 1, 0, 0)], []])  # dropped, not kept for later
 
-  def test_reply_at_deadline_sent(self):
-    lpp.set_test_reply_hook(2500)
-    self.receive(frame(), 5000)
-    self.assertTrue(self.pop_reply(1, 5000 + 2500)[0])
-
-  def test_deadline_across_timer_wrap(self):
-    lpp.set_test_reply_hook(2500)
-    self.receive(frame(), 2**32 - 50)
-    self.assertTrue(self.pop_reply(1, 50)[0])
-    self.receive(frame(), 2**32 - 50)
-    self.assertFalse(self.pop_reply(1, 2451)[0])  # 2501 us after the receive
+    # another bus's queue doesn't matter
+    self.assertTrue(lpp.can_push(lpp.tx1_q, waiting))
+    lpp.can_rx_safety(frame())
+    self.assertEqual([len(q) for q in self.queues()], [1, 1, 0])
 
   def test_no_reply(self):
     # a mode with no reply hook, and a hook that declines
-    self.receive(frame(), 0)
-    lpp.set_test_reply_hook(0)
-    self.receive(frame(), 0)
-    self.assertFalse(any(self.pop_reply(bus, 10)[0] for bus in range(3)))
-
-  def test_pending_reply_cleared_on_can_init(self):
-    # a safety mode change ends with can_init_all: a reply decided by the old mode never goes out after it
-    lpp.set_test_reply_hook(3300)
-    self.receive(frame(addr=0x130), 0)
-    lpp.can_init_all()
-    self.assertFalse(self.pop_reply(1, 100)[0])
-
-  def test_newer_reply_replaces_pending(self):
-    lpp.set_test_reply_hook(3300)
-    self.receive(frame(addr=0x130), 0)
-    self.receive(frame(addr=0x131), 200)
-    ok, out = self.pop_reply(1, 300)
-    self.assertTrue(ok)
-    self.assertEqual(out.addr, 0x131)
-    self.assertFalse(self.pop_reply(1, 301)[0])
+    lpp.can_rx_safety(frame())
+    lpp.set_test_reply_hook(False)
+    lpp.can_rx_safety(frame())
+    self.assertEqual(self.queues(), [[], [], []])
 
 
 class TestBus3Send(unittest.TestCase):

@@ -97,8 +97,7 @@ void process_can(uint8_t can_number) {
 
     if ((FDCANx->TXFQS & FDCAN_TXFQS_TFQF) == 0U) {
       CANPacket_t to_send;
-      // the safety layer's reply goes ahead of the send queue
-      if (can_reply_pop(bus_number, &to_send) || can_pop(can_queues[bus_number], &to_send)) {
+      if (can_pop(can_queues[bus_number], &to_send)) {
         if (can_check_checksum(&to_send)) {
           can_health[can_number].total_tx_cnt += 1U;
 
@@ -162,8 +161,6 @@ static void can_rx(uint8_t can_number) {
   // Clear all new messages from Rx FIFO 0
   FDCANx->IR |= FDCAN_IR_RF0N;
   while ((FDCANx->RXF0S & FDCAN_RXF0S_F0FL) != 0U) {
-    // receive time for the safety layer's reply deadline: when the interrupt reads the frame
-    uint32_t rx_ts = microsecond_timer_get();
     can_health[can_number].total_rx_cnt += 1U;
     // get the index of the next RX FIFO element (0 to FDCAN_RX_FIFO_0_EL_CNT - 1)
     uint32_t rx_fifo_idx = (uint8_t)((FDCANx->RXF0S >> FDCAN_RXF0S_F0GI_Pos) & 0x3FU);
@@ -200,7 +197,7 @@ static void can_rx(uint8_t can_number) {
     can_set_checksum(&to_push);
 
     // safety hooks and the safety layer's reply, then forwarding
-    int bus_fwd_num = can_rx_safety(&to_push, rx_ts);
+    int bus_fwd_num = can_rx_safety(&to_push);
     if (bus_fwd_num >= 0) {
       CANPacket_t to_send;
 
