@@ -121,6 +121,10 @@ bus_config_t bus_config[PANDA_CAN_CNT] = {
 };
 
 void can_init_all(void) {
+  // every bus's waiting reply first: can_init takes a CAN core, which serves another bus when the harness is flipped
+  for (uint8_t i=0U; i < PANDA_CAN_CNT; i++) {
+    can_reply_clear(i);
+  }
   for (uint8_t i=0U; i < PANDA_CAN_CNT; i++) {
     bus_config[i].canfd_enabled = false;
     can_clear(can_queues[i]);
@@ -181,6 +185,68 @@ void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook) {
     can_set_checksum(to_push);
     rx_buffer_overflow += can_push(&can_rx_q, to_push) ? 0U : 1U;
   }
+}
+
+// ********************* safety layer's reply *********************
+// The safety layer may answer a received frame with a frame of its own (safety_reply_hook). The reply goes out on
+// the received frame's bus ahead of the send queue, and is dropped if it isn't handed to the CAN hardware by the
+// deadline the safety layer gave, counted from the frame's receive. Timing comes from the 1 MHz timer.
+
+typedef struct {
+  bool pending;        // waiting for the CAN hardware
+  uint32_t rx_ts;      // receive time of the frame it answers
+  uint32_t deadline_us;
+  CANPacket_t msg;
+} can_reply_t;
+
+static can_reply_t can_replies[PANDA_CAN_CNT];
+
+// Runs a received frame through the safety hooks inside one safety lock, and queues the safety layer's reply.
+// Returns the bus to forward the frame to, or -1.
+int can_rx_safety(const CANPacket_t *msg, uint32_t rx_ts) {
+  CANPacket_t reply;
+  mpu_safety_open();
+  int bus_fwd_num = safety_fwd_hook(msg->bus, msg->addr);
+  safety_rx_invalid += safety_rx_hook(msg) ? 0U : 1U;
+  uint32_t deadline_us = safety_reply_hook(msg, &reply);
+  mpu_safety_close();
+
+  if ((deadline_us > 0U) && (reply.bus < PANDA_CAN_CNT)) {
+    can_set_checksum(&reply);
+    ENTER_CRITICAL();
+    can_reply_t *r = &can_replies[reply.bus];
+    r->pending = true;
+    r->rx_ts = rx_ts;
+    r->deadline_us = deadline_us;
+    r->msg = reply;
+    EXIT_CRITICAL();
+    process_can(CAN_NUM_FROM_BUS_NUM(reply.bus));
+  }
+  return bus_fwd_num;
+}
+
+// A reply doesn't outlive a CAN re-initialisation: a safety mode change ends with one
+void can_reply_clear(uint8_t bus_number) {
+  ENTER_CRITICAL();
+  can_replies[bus_number].pending = false;
+  EXIT_CRITICAL();
+}
+
+// Called by the CAN driver when its TX FIFO has room, before the send queue. Returns true with the reply to hand to
+// the hardware now; a reply past its deadline is dropped.
+bool can_reply_pop(uint8_t bus_number, CANPacket_t *to_send) {
+  bool ret = false;
+  ENTER_CRITICAL();
+  can_reply_t *r = &can_replies[bus_number];
+  if (r->pending) {
+    r->pending = false;
+    if (get_ts_elapsed(microsecond_timer_get(), r->rx_ts) <= r->deadline_us) {
+      *to_send = r->msg;
+      ret = true;
+    }
+  }
+  EXIT_CRITICAL();
+  return ret;
 }
 
 bool is_speed_valid(uint32_t speed, const uint32_t *all_speeds, uint8_t len) {
