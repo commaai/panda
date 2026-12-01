@@ -20,6 +20,22 @@ void mpu_safety_close(void) { }
 #include "main_definitions.h"
 #include "drivers/can_common.h"
 
+// a safety mode with a reply hook, for the reply path's tests: the current mode, replying to every frame with its
+// first byte inverted, when send_reply is set
+static safety_hooks test_reply_hooks;
+static bool test_reply_send = false;
+static bool test_reply(const CANPacket_t *msg, uint8_t *data) {
+  data[0] = ~msg->data[0];
+  return test_reply_send;
+}
+void set_test_reply_hook(bool send_reply) {
+  test_reply_hooks = *safety_a.setup.current_hooks;
+  test_reply_hooks.reply = test_reply;
+  safety_a.setup.current_hooks = &test_reply_hooks;
+  safety_b.setup.current_hooks = &test_reply_hooks;
+  test_reply_send = send_reply;
+}
+
 can_ring *rx_q = &can_rx_q;
 can_ring *tx1_q = &can_tx1_q;
 can_ring *tx2_q = &can_tx2_q;
