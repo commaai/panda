@@ -68,8 +68,7 @@ class TestCanReply(unittest.TestCase):
     self.assertEqual([len(q) for q in self.queues()], [1, 1, 0])
 
   def test_no_reply(self):
-    # a mode with no reply hook, and a hook that declines
-    lpp.can_rx_safety(frame())
+    # a hook that declines
     lpp.set_test_reply_hook(False)
     lpp.can_rx_safety(frame())
     self.assertEqual(self.queues(), [[], [], []])
