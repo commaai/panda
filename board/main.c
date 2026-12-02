@@ -29,11 +29,13 @@
 // this is the only way to leave silent mode
 void set_safety_mode(uint16_t mode, uint16_t param) {
   uint16_t mode_copy = mode;
+  uint16_t param_copy = param;
   if ((faults & PERMANENT_FAULTS) != 0U) {
     mode_copy = SAFETY_SILENT;
+    param_copy = 0U;
   }
   mpu_safety_open();
-  int err = set_safety_hooks(mode_copy, param);
+  int err = set_safety_hooks(mode_copy, param_copy);
   if (err == -1) {
     print("Error: safety set mode failed. Falling back to SILENT\n");
     mode_copy = SAFETY_SILENT;
