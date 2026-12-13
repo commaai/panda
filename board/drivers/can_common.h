@@ -183,6 +183,40 @@ void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook) {
   }
 }
 
+// Sends a frame only if nothing waits on its bus, so it goes to the CAN hardware at once, or after the one frame already
+// in its TX FIFO. Returns false, dropping the frame, otherwise.
+bool can_send_now(const CANPacket_t *to_push, uint8_t bus_number) {
+  bool ret = false;
+  if (bus_number < PANDA_CAN_CNT) {
+    ENTER_CRITICAL();
+    if (can_queues[bus_number]->w_ptr == can_queues[bus_number]->r_ptr) {
+      ret = can_push(can_queues[bus_number], to_push);
+    }
+    EXIT_CRITICAL();
+    if (ret) {
+      process_can(CAN_NUM_FROM_BUS_NUM(bus_number));
+    }
+  }
+  return ret;
+}
+
+// Runs a received frame through the safety hooks inside one safety lock, and sends the safety layer's reply to it.
+// Returns the bus to forward the frame to, or -1.
+int can_rx_safety(const CANPacket_t *msg) {
+  CANPacket_t reply;
+  mpu_safety_open();
+  int bus_fwd_num = safety_fwd_hook(msg->bus, msg->addr);
+  safety_rx_invalid += safety_rx_hook(msg) ? 0U : 1U;
+  bool send_reply = safety_reply_hook(msg, &reply);
+  mpu_safety_close();
+
+  if (send_reply) {
+    can_set_checksum(&reply);
+    (void)can_send_now(&reply, reply.bus);
+  }
+  return bus_fwd_num;
+}
+
 bool is_speed_valid(uint32_t speed, const uint32_t *all_speeds, uint8_t len) {
   bool ret = false;
   for (uint8_t i = 0U; i < len; i++) {

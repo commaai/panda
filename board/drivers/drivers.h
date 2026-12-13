@@ -71,6 +71,8 @@ bool can_tx_check_min_slots_free(uint32_t min);
 void can_set_checksum(CANPacket_t *packet);
 bool can_check_checksum(CANPacket_t *packet);
 void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook);
+bool can_send_now(const CANPacket_t *to_push, uint8_t bus_number);
+int can_rx_safety(const CANPacket_t *msg);
 bool is_speed_valid(uint32_t speed, const uint32_t *all_speeds, uint8_t len);
 
 // ******************** clock_source ********************

@@ -57,6 +57,9 @@ libpanda = ctypes.CDLL(libpanda_fn)
 for name in ("rx_q", "tx1_q", "tx2_q", "tx3_q"):
   setattr(libpanda, name, ctypes.POINTER(CANRing).in_dll(libpanda, name))
 
+for name in ("safety_tx_blocked", "tx_buffer_overflow", "rx_buffer_overflow"):
+  setattr(libpanda, name, ctypes.c_uint32.in_dll(libpanda, name))
+
 for name, argtypes, restype in (
   ("set_safety_hooks", [ctypes.c_uint16, ctypes.c_uint16], ctypes.c_int),
   ("can_pop", [ctypes.POINTER(CANRing), ctypes.POINTER(CANPacket)], ctypes.c_bool),
@@ -66,6 +69,9 @@ for name, argtypes, restype in (
   ("comms_can_write", [ctypes.c_char_p, ctypes.c_uint32], None),
   ("comms_can_reset", [], None),
   ("can_slots_empty", [ctypes.POINTER(CANRing)], ctypes.c_uint32),
+  ("can_rx_safety", [ctypes.POINTER(CANPacket)], ctypes.c_int),
+  ("can_check_checksum", [ctypes.POINTER(CANPacket)], ctypes.c_bool),
+  ("set_test_reply_hook", [ctypes.c_bool], None),
 ):
   func = getattr(libpanda, name)
   func.argtypes = argtypes

@@ -316,6 +316,9 @@ int main(void) {
 
   mpu_init();
 
+  // CAN ignition starts with no state (opendbc's ignition.h)
+  ignition_can_reset();
+
   // init to SILENT and can silent
   set_safety_mode(SAFETY_SILENT, 0U);
 
