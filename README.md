@@ -26,7 +26,7 @@ These are the [CI regression tests](https://github.com/commaai/panda/actions) we
 * A generic static code analysis is performed by [cppcheck](https://github.com/danmar/cppcheck/).
 * In addition, [cppcheck](https://github.com/danmar/cppcheck/) has a specific addon to check for [MISRA C:2012](https://misra.org.uk/) violations. See [current coverage](https://github.com/commaai/panda/blob/master/tests/misra/coverage_table).
 * Compiler options are strict: the flags `-Wall -Wextra -Wstrict-prototypes -Werror` are enforced.
-* The [safety logic](https://github.com/commaai/panda/tree/master/opendbc/safety) is tested and verified by [unit tests](https://github.com/commaai/panda/tree/master/opendbc/safety/tests) for each supported car variant to ensure that the behavior remains unchanged.
+* The [safety logic](https://github.com/commaai/opendbc/tree/master/opendbc/safety) is tested and verified by [unit tests](https://github.com/commaai/opendbc/tree/master/opendbc/safety/tests) for each supported car variant to ensure that the behavior remains unchanged.
 * A hardware-in-the-loop test verifies panda's functionalities on all active panda variants, including:
   * additional safety model checks
   * compiling and flashing the bootstub and app code
@@ -35,7 +35,7 @@ These are the [CI regression tests](https://github.com/commaai/panda/actions) we
 
 The above tests are themselves tested by:
 * a [mutation test](tests/misra/test_mutation.py) on the MISRA coverage
-* a [mutation test]([tests/misra/test_mutation.py](https://github.com/commaai/opendbc/blob/master/opendbc/safety/tests/mutation.sh)) on the vehicle-specific safety logic
+* a [mutation test](https://github.com/commaai/opendbc/blob/master/opendbc/safety/tests/mutation.py) on the vehicle-specific safety logic
 
 ## Usage
 
@@ -64,7 +64,7 @@ And to send one on bus 0:
 >>> panda.set_safety_mode(CarParams.SafetyModel.allOutput)
 >>> panda.can_send(0x1aa, b'message', 0)
 ```
-Note that you may have to setup [udev rules](https://github.com/commaai/panda/tree/master/drivers/linux) for Linux, such as
+Note that you may have to setup udev rules for Linux, such as
 ``` bash
 sudo tee /etc/udev/rules.d/11-panda.rules <<EOF
 SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0666"
