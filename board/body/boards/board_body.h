@@ -47,7 +47,9 @@ static void board_body_init(void) {
 static const board board_body = {
   .led_GPIO = {GPIOA, GPIOA, GPIOA},
   .led_pin = {10, 10, 10},
-  .init = board_body_init,
+  .init = &board_body_init,
 };
+
+static const board *const current_board = &board_body;
 
 #endif  // BOARD_BODY_BOARDS_BOARD_BODY_H

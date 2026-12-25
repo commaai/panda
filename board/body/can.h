@@ -42,12 +42,13 @@ static void body_can_send_motor_speeds(uint8_t bus, float left_speed_rpm, float 
   counter++;
 }
 
-static void body_can_send_var_values(uint8_t bus, bool ignition_on, bool motors_enabled, uint8_t fault, uint8_t left_z_errcode, uint8_t right_z_errcode) {
+static void body_can_send_var_values(uint8_t bus, bool motors_enabled, uint8_t fault, uint8_t left_z_errcode, uint8_t right_z_errcode) {
   CANPacket_t pkt = {0};
   pkt.bus = bus;
   pkt.addr = BODY_CAN_ADDR_VAR_VALUES;
   pkt.data_len_code = 3U;
-  pkt.data[0] = (ignition_on ? 1U : 0U) | (motors_enabled ? 2U : 0U) | ((fault & 0x3FU) << 2U);
+  pkt.data[0] = 1U |  // ignition, these are only sent with it on
+                 (motors_enabled ? 2U : 0U) | ((fault & 0x3FU) << 2U);
   pkt.data[1] = left_z_errcode;
   pkt.data[2] = right_z_errcode;
   can_send(&pkt, bus, true);
@@ -89,7 +90,7 @@ static void body_can_init(void) {
   can_init_all();
 }
 
-static void body_can_periodic(uint32_t now, bool ignition_on, bool charging) {
+static void body_can_periodic(uint32_t now, bool charging) {
   if ((last_can_cmd_timestamp_us != 0U) &&
       ((now - last_can_cmd_timestamp_us) >= BODY_CAN_CMD_TIMEOUT_US)) {
     rpm_left = 0;
@@ -105,7 +106,7 @@ static void body_can_periodic(uint32_t now, bool ignition_on, bool charging) {
     uint16_t voltage_raw = batt_voltage_raw;
     uint16_t percentage = batt_percentage;
     body_can_send_motor_speeds(BODY_BUS_NUMBER, left_speed_rpm, right_speed_rpm);
-    body_can_send_var_values(BODY_BUS_NUMBER, ignition_on, motors_enabled, 0U, motor_get_error_code(BODY_MOTOR_LEFT), motor_get_error_code(BODY_MOTOR_RIGHT));
+    body_can_send_var_values(BODY_BUS_NUMBER, motors_enabled, 0U, motor_get_error_code(BODY_MOTOR_LEFT), motor_get_error_code(BODY_MOTOR_RIGHT));
     body_can_send_body_data(BODY_BUS_NUMBER, 0U, voltage_raw, (uint8_t)percentage, charging);
 
     // Send message on 0x222 to identify as body v2

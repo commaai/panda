@@ -10,13 +10,12 @@
 // ******************** Prototypes ********************
 typedef void (*board_init)(void);
 
-struct board {
+typedef struct {
   GPIO_TypeDef * const led_GPIO[3];
   const uint8_t led_pin[3];
   const uint8_t led_pwm_channels[3]; // leave at 0 to disable PWM
   board_init init;
-  const bool has_spi;
-};
+} board;
 
 // ******************* Definitions ********************
 #define HW_TYPE_BODY 0xB1U
@@ -53,8 +52,5 @@ struct board {
 // Ignition On
 #define OBDC_IGNITION_ON_PORT GPIOB
 #define OBDC_IGNITION_ON_PIN  11
-
-static const board board_body;
-static const board *current_board = &board_body;
 
 #endif  // BOARD_BODY_BOARDS_BOARD_DECLARATIONS_H

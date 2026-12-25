@@ -5,7 +5,7 @@
 
 #define DEBUG_BUFFER_SIZE 0x400U
 
-static char debug_buffer[DEBUG_BUFFER_SIZE];
+static char debug_buffer[DEBUG_BUFFER_SIZE] = {0};
 // only accessed in critical sections
 static uint16_t debug_write_ptr = 0;
 static uint16_t debug_read_ptr = 0;

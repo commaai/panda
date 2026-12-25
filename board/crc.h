@@ -4,7 +4,7 @@
 #include "board/utils.h"
 
 // standard CRC-32, same as zlib's crc32()
-static uint32_t crc32_table[256];
+static uint32_t crc32_table[256] = {0};
 
 static void crc32_init(void) {
   for (uint32_t i = 0U; i < 256U; i++) {

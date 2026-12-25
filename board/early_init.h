@@ -11,6 +11,9 @@ extern uint32_t enter_bootloader_mode;
 
 typedef void (*bootloader_fcn)(void);
 
+// called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s, each firmware implements it
+void initialize_hardware_early(void);
+
 static void jump_to_bootloader(void) {
   // do enter bootloader
   enter_bootloader_mode = 0;

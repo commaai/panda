@@ -3,7 +3,11 @@
 
 #include "board/drivers/drivers.h"
 
-static struct harness_t harness;
+static struct harness_t harness = {0};
+
+static bool harness_flipped(void) {
+  return harness.status == HARNESS_STATUS_FLIPPED;
+}
 
 #ifdef ALLOW_DEBUG
 // set by the 0xf5 control request, for testing

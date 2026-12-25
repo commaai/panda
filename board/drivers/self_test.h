@@ -280,7 +280,7 @@ static bool flash_test_next(uint32_t *crc_out) {
 static const uint32_t dma_test_pattern[DMA_TEST_WORDS] = {
   0x5AA5F00FU, 0xA55A0FF0U, 0x12345678U, 0x9ABCDEF0U, 0x0F1E2D3CU, 0x4B5A6978U, 0x87968574U, 0xC3D2E1F0U,
 };
-SECTION(".sram12") static uint32_t dma_test_buf[DMA_TEST_WORDS];
+SECTION(".sram12") static uint32_t dma_test_buf[DMA_TEST_WORDS] = {0};
 
 static void dma_test_start(void) {
   uint32_t len = DMA_TEST_WORDS;

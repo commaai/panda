@@ -3,8 +3,6 @@
 
 #include "board/drivers/drivers.h"
 
-typedef struct board board;
-typedef struct harness_configuration harness_configuration;
 
 // ********************* Globals **********************
 static uint8_t hw_type = 0;

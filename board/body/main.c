@@ -26,7 +26,6 @@ static volatile bool ignition = false;
 static volatile bool plug_charging = false;
 
 // called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s
-void initialize_hardware_early(void);
 void initialize_hardware_early(void) {
   early_initialization();
 }
@@ -82,21 +81,21 @@ int main(void) {
   clock_init();
   peripherals_init();
 
-  hw_type = HW_TYPE_BODY;
+  detect_board_type();
 
   print("MCU UID: "); hexdump((const uint8_t *)UID_BASE, 12);
 
   current_board->init();
 
-  REGISTER_INTERRUPT(EXTI15_10_IRQn, exti15_10_handler, 10000U, FAULT_INTERRUPT_RATE_EXTI);
+  REGISTER_INTERRUPT(EXTI15_10_IRQn, &exti15_10_handler, 10000U, FAULT_INTERRUPT_RATE_EXTI);
   NVIC_ClearPendingIRQ(EXTI15_10_IRQn);
   nvic_enable(EXTI15_10_IRQn);
 
-  REGISTER_INTERRUPT(TIM8_UP_TIM13_IRQn, bldc_tim8_handler, 100000U, FAULT_INTERRUPT_RATE_TICK);
+  REGISTER_INTERRUPT(TIM8_UP_TIM13_IRQn, &bldc_tim8_handler, 100000U, FAULT_INTERRUPT_RATE_TICK);
   NVIC_ClearPendingIRQ(TIM8_UP_TIM13_IRQn);
   nvic_enable(TIM8_UP_TIM13_IRQn);
 
-  REGISTER_INTERRUPT(TICK_TIMER_IRQ, tick_handler, 10U, FAULT_INTERRUPT_RATE_TICK);
+  REGISTER_INTERRUPT(TICK_TIMER_IRQ, &tick_handler, 10U, FAULT_INTERRUPT_RATE_TICK);
 
   led_init();
   microsecond_timer_init();
@@ -124,7 +123,7 @@ int main(void) {
 
     if (ignition_on) {
       motor_set_enable(true);
-      body_can_periodic(now, ignition_on, charging);
+      body_can_periodic(now, charging);
     } else {
       motor_set_enable(false);
     }

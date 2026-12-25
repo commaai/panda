@@ -4,6 +4,8 @@
 // from the linker script
 #define APP_START_ADDRESS 0x8020000U
 #define APP_FLASH_SIZE 0xE0000U  // sectors 1 to 7
+// the app's length in bytes, its vector table, and the signature at its end
+extern const uint8_t app_start[APP_FLASH_SIZE];
 
 _Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in one USB packet");
 
@@ -26,6 +28,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
   resp[7] = 0x0dU;
   WORD_TO_BYTE_ARRAY(&resp[8], prog_addr);
 
+  bool reset = false;
   switch (req->request) {
     // **** 0xb0: flasher echo
     case 0xb0:
@@ -81,6 +84,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
         enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
         NVIC_SystemReset();
       } else {
+        // unknown mode
         print("Bootloader mode invalid\n");
       }
       break;
@@ -91,28 +95,25 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
       break;
     // **** 0xd8: reset ST
     case 0xd8:
-      flush_write_buffer();
-      NVIC_SystemReset();
+      reset = true;
       break;
     default:
       // unknown request, only the header above
       break;
   }
+  if (reset) {
+    flush_write_buffer();
+    NVIC_SystemReset();
+  }
   return resp_len;
 }
 
-void comms_can_write(const uint8_t *data, uint32_t len) {
-  UNUSED(data);
-  UNUSED(len);
-}
-
+// cppcheck-suppress misra-c2012-8.13 ; the app's writes to data, and they share the prototype
 uint32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   UNUSED(data);
   UNUSED(max_len);
   return 0U;
 }
-
-static void refresh_can_tx_slots_available(void) {}
 
 static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
   led_set(LED_RED, false);
@@ -141,10 +142,12 @@ static void soft_flasher_start(void) {
 
   // enable comms
   usb_init();
+#ifndef PANDA_BODY
   if (current_board->has_spi) {
     gpio_spi_init();
     spi_init();
   }
+#endif
 
   // green LED on for flashing
   led_set(LED_GREEN, true);

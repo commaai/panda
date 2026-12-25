@@ -12,7 +12,7 @@ typedef struct {
 
 #define CHECK_COLLISION(hash, addr) (((uint32_t) register_map[(hash)].address != 0U) && (register_map[(hash)].address != (addr)))
 
-static reg register_map[REGISTER_MAP_SIZE];
+static reg register_map[REGISTER_MAP_SIZE] = {0};
 
 // Hash spread in first and second iterations seems to be reasonable.
 // See: tests/development/register_hashmap_spread.py

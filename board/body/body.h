@@ -23,7 +23,7 @@ static void bldc_step(void);
 // CAN communication
 static void body_can_rx(const CANPacket_t *msg);
 static void body_can_init(void);
-static void body_can_periodic(uint32_t now, bool ignition_on, bool charging);
+static void body_can_periodic(uint32_t now, bool charging);
 
 // Status LEDs
 typedef struct {

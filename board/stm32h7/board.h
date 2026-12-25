@@ -10,11 +10,11 @@
 // ///// Board definition and detection ///// //
 #include "board/drivers/pwm.h"
 #include "board/stm32h7/lladc.h"
+#include "board/boards/red.h"  // first, the drivers below use current_board
 #include "board/drivers/harness.h"
 #include "board/stm32h7/sound.h"
 #include "board/drivers/fake_siren.h"
 #include "board/drivers/clock_source.h"
-#include "board/boards/red.h"
 #include "board/boards/tres.h"
 #include "board/boards/cuatro.h"
 

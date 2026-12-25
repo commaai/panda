@@ -4,9 +4,9 @@
 #include "board/drivers/drivers.h"
 
 // H7 DMA2 located in D2 domain, so we need to use SRAM1/SRAM2
-SECTION(".sram12") static uint8_t spi_buf_rx[SPI_BUF_SIZE];
-SECTION(".sram12") static uint8_t spi_buf_tx[SPI_BUF_SIZE];
-SECTION(".sram12") static uint8_t spi_buf_ready[1];
+SECTION(".sram12") static uint8_t spi_buf_rx[SPI_BUF_SIZE] = {0};
+SECTION(".sram12") static uint8_t spi_buf_tx[SPI_BUF_SIZE] = {0};
+SECTION(".sram12") static uint8_t spi_buf_ready[1] = {0};
 
 // SPI protocol, see python/spi.py for the host side.
 //
@@ -52,7 +52,9 @@ static void llspi_init(void);
 static void llspi_queue(const uint8_t *tx, uint16_t tx_len);
 static uint16_t llspi_rx_count(void);
 
+#ifndef BOOTSTUB
 static bool spi_can_tx_ready = false;
+#endif
 
 // Handle one endpoint. Returns whether to ACK, and writes the response data length
 static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t data_len, uint16_t max_resp_len,
@@ -80,6 +82,7 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
     comms_endpoint2_write(data, data_len);
 #endif
     ack = true;
+#ifndef BOOTSTUB
   } else if (endpoint == 3U) {
     // NACK while the CAN TX buffers are full, the host retries
     if (spi_can_tx_ready) {
@@ -87,6 +90,7 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
       comms_can_write(data, data_len);
       ack = true;
     }
+#endif
   } else if (endpoint == SPI_ENDPOINT_INFO) {
     // serial, HW type, bootstub
     (void)memcpy(resp, ((uint8_t *)UID_BASE), 12);
@@ -99,7 +103,7 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
     *resp_len = max_resp_len;
     ack = true;
   } else {
-    // 0xAC is a test endpoint that always NACKs
+    // 0xAC is a test endpoint that always NACKs. the bootstub has no CAN and NACKs endpoint 3 too
   }
 
   return ack;
@@ -196,8 +200,10 @@ static inline void spi_init(void) {
   llspi_queue(spi_buf_ready, 1U);
 }
 
-static inline void can_tx_comms_resume_spi(void) {
+#ifndef BOOTSTUB
+static void can_tx_comms_resume_spi(void) {
   spi_can_tx_ready = true;
 }
+#endif
 
 #endif  // BOARD_DRIVERS_SPI_H

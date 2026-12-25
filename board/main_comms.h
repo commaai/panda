@@ -53,15 +53,14 @@ static uint32_t get_health_pkt(uint8_t *resp) {
   health.car_harness_status_pkt = harness.status;
   health.safety_mode_pkt = (uint8_t)(safety_setup.current_safety_mode);
   health.safety_param_pkt = safety_setup.current_safety_param;
-  health.alternative_experience_pkt = safety_setup.alternative_experience;
+  health.alternative_experience_pkt = (uint16_t)safety_setup.alternative_experience;
 
   health.spi_error_count_pkt = spi_error_count;
 
   health.fault_status_pkt = fault_status;
   health.faults_pkt = faults;
 
-  float interrupt_load_scaled = (clamp_f32(interrupt_load, 0.0f, 1.0f) * 255.0f) + 0.5f;
-  health.interrupt_load_pkt = (uint8_t)interrupt_load_scaled;
+  health.interrupt_load_pkt = interrupt_load;
 
   health.fan_power = fan_state.power;
 
@@ -97,6 +96,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
   uint32_t resp_len = 0;
   uint32_t time;
 
+  bool reset = false;
   switch (req->request) {
     // **** 0xa8: get microsecond timer
     case 0xa8:
@@ -230,7 +230,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
       break;
     // **** 0xd8: reset ST
     case 0xd8:
-      NVIC_SystemReset();
+      reset = true;
       break;
     // **** 0xdb: set OBD CAN multiplexing mode
     case 0xdb:
@@ -260,7 +260,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
       // you can only set this if you are in a non car safety mode
       if (!is_car_safety_mode(safety_setup.current_safety_mode)) {
         mpu_safety_open();
-        safety_alternative_experience(req->param1);
+        safety_alternative_experience((int32_t)req->param1);
         mpu_safety_close();
       }
       break;
@@ -435,6 +435,9 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
       puth(req->request);
       print("\n");
       break;
+  }
+  if (reset) {
+    NVIC_SystemReset();
   }
   return resp_len;
 }

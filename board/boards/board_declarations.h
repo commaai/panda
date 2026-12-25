@@ -23,7 +23,7 @@ typedef void (*board_set_bootkick)(BootState state);
 typedef bool (*board_read_som_gpio)(void);
 typedef void (*board_set_amp_enabled)(bool enabled);
 
-struct board {
+typedef struct {
   const harness_configuration *harness_config;
   GPIO_TypeDef * const led_GPIO[3];
   const uint8_t led_pin[3];
@@ -43,11 +43,7 @@ struct board {
   board_set_bootkick set_bootkick;
   board_read_som_gpio read_som_gpio;
   board_set_amp_enabled set_amp_enabled;
-};
-
-// never NULL: detect_board_type() picks the board before anything uses it, and doesn't return without one
-static const board board_red;
-static const board *current_board = &board_red;
+} board;
 
 // ******************* Definitions ********************
 // These should match the enums in cereal/log.capnp and __init__.py

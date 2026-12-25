@@ -84,7 +84,7 @@ struct harness_t {
   bool sbu_adc_lock;
 };
 
-struct harness_configuration {
+typedef struct {
   GPIO_TypeDef * const GPIO_SBU1;
   GPIO_TypeDef * const GPIO_SBU2;
   GPIO_TypeDef * const GPIO_relay_SBU1;
@@ -95,7 +95,7 @@ struct harness_configuration {
   const uint8_t pin_relay_SBU2;
   const adc_signal_t adc_signal_SBU1;
   const adc_signal_t adc_signal_SBU2;
-};
+} harness_configuration;
 
 // ******************** interrupts ********************
 
@@ -149,12 +149,16 @@ typedef struct {
 #define SPI_BUF_SIZE 4096U
 
 // ******************** debug ********************
+#ifndef BOOTSTUB
 static void print(const char *a);
 static void puth(unsigned int i);
+#endif
 
 // ******************** usb ********************
 
+#ifndef BOOTSTUB
 static void refresh_can_tx_slots_available(void);
+#endif
 
 // ******************** comms ********************
 // USB and SPI hand requests to these. The firmware, the bootstub and the body each implement them
@@ -173,8 +177,10 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
 static void comms_endpoint2_write(const uint8_t *data, uint32_t len);
 #endif
 // not static, tests/libpanda calls these
-void comms_can_write(const uint8_t *data, uint32_t len);
 uint32_t comms_can_read(uint8_t *data, uint32_t max_len);
+#ifndef BOOTSTUB
+void comms_can_write(const uint8_t *data, uint32_t len);
 void comms_can_reset(void);
+#endif
 
 #endif  // BOARD_DRIVERS_DRIVERS_H

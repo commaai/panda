@@ -12,7 +12,7 @@ static void EXTI2_IRQ_Handler(void) {
 
 static void llfan_init(void) {
   // 12000RPM * 4 tach edges / 60 seconds
-  REGISTER_INTERRUPT(EXTI2_IRQn, EXTI2_IRQ_Handler, 1000U, FAULT_INTERRUPT_RATE_TACH)
+  REGISTER_INTERRUPT(EXTI2_IRQn, &EXTI2_IRQ_Handler, 1000U, FAULT_INTERRUPT_RATE_TACH)
 
   // Init PWM speed control
   pwm_init(TIM3, 3);

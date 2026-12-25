@@ -83,7 +83,7 @@ static void EXTI15_10_IRQ_Handler(void) {
 
 static void llspi_init(void) {
   // one interrupt per transfer, on CS going high
-  REGISTER_INTERRUPT(EXTI15_10_IRQn, EXTI15_10_IRQ_Handler, (SPI_IRQ_RATE * 2U), FAULT_INTERRUPT_RATE_SPI)
+  REGISTER_INTERRUPT(EXTI15_10_IRQn, &EXTI15_10_IRQ_Handler, (SPI_IRQ_RATE * 2U), FAULT_INTERRUPT_RATE_SPI)
 
   // MOSI DMA, peripheral -> memory
   register_set(&(DMAMUX1_Channel10->CCR), 83U, 0xFFFFFFFFU);

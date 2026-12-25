@@ -54,7 +54,6 @@ static bool fdcan_exit_init(FDCAN_GlobalTypeDef *FDCANx) {
 }
 
 static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_speed, bool non_iso, bool loopback, bool silent) {
-  UNUSED(speed);
   bool ret = fdcan_request_init(FDCANx);
 
   if (ret) {

@@ -25,15 +25,15 @@ static bool can_loopback = false;
 
 #ifdef STM32H7
 // ITCM RAM and DTCM RAM are the fastest for Cortex-M7 core access
-SECTION(".axisram") static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE];
-SECTION(".itcmram") static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE];
-SECTION(".itcmram") static CANPacket_t elems_tx2_q[CAN_TX_BUFFER_SIZE];
+SECTION(".axisram") static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE] = {0};
+SECTION(".itcmram") static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE] = {0};
+SECTION(".itcmram") static CANPacket_t elems_tx2_q[CAN_TX_BUFFER_SIZE] = {0};
 #else  // kept for PC
-static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE];
-static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE];
-static CANPacket_t elems_tx2_q[CAN_TX_BUFFER_SIZE];
+static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE] = {0};
+static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE] = {0};
+static CANPacket_t elems_tx2_q[CAN_TX_BUFFER_SIZE] = {0};
 #endif
-static CANPacket_t elems_tx3_q[CAN_TX_BUFFER_SIZE];
+static CANPacket_t elems_tx3_q[CAN_TX_BUFFER_SIZE] = {0};
 
 static can_ring can_rx_q = { .w_ptr = 0U, .r_ptr = 0U, .fifo_size = CAN_RX_BUFFER_SIZE, .elems = elems_rx_q };
 static can_ring can_tx1_q = { .w_ptr = 0U, .r_ptr = 0U, .fifo_size = CAN_TX_BUFFER_SIZE, .elems = elems_tx1_q };

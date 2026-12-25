@@ -105,7 +105,6 @@ static bool is_car_safety_mode(uint16_t mode) {
 // ***************************** main code *****************************
 
 // called by the startup code
-void initialize_hardware_early(void);
 void initialize_hardware_early(void) {
   early_initialization();
 }
@@ -154,7 +153,7 @@ static void tick_handler(void) {
     // re-init everything that uses harness status
     if (harness.status != prev_harness_status) {
       prev_harness_status = harness.status;
-      can_set_orientation(harness.status == HARNESS_STATUS_FLIPPED);
+      can_set_orientation(harness_flipped());
 
       // re-init everything that uses harness status
       can_init_all();
@@ -327,7 +326,7 @@ int main(void) {
   simple_watchdog_init(FAULT_HEARTBEAT_LOOP_WATCHDOG, (3U * 1000000U / 8U));
 
   // 8Hz timer
-  REGISTER_INTERRUPT(TICK_TIMER_IRQ, tick_handler, 10U, FAULT_INTERRUPT_RATE_TICK)
+  REGISTER_INTERRUPT(TICK_TIMER_IRQ, &tick_handler, 10U, FAULT_INTERRUPT_RATE_TICK)
   interrupts[TICK_TIMER_IRQ].min_call_rate = 4U;
   tick_timer_init();
 

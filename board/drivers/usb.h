@@ -6,7 +6,6 @@
 // IRQs: OTG_FS
 
 typedef struct {
-  uint8_t  bmRequestType;
   uint8_t  bRequest;
   uint16_t wValue;
   uint16_t wIndex;
@@ -77,13 +76,15 @@ typedef struct {
 #define ENDPOINT_RCV 0x80U
 #define ENDPOINT_SND 0x00U
 
-static uint8_t response[USBPACKET_MAX_SIZE];
+static uint8_t response[USBPACKET_MAX_SIZE] = {0};
 
-// current packet
-static USB_Setup_TypeDef setup;
+// current packet, without bmRequestType: bRequest alone picks the handler
+static USB_Setup_TypeDef setup = {0};
 static const uint8_t *ep0_txdata = NULL;
 static uint32_t ep0_txlen = 0;
+#ifndef BOOTSTUB
 static bool outep3_processing = false;
+#endif
 
 // Store the current interface alt setting.
 static uint16_t current_int0_alt_setting = 0U;
@@ -494,7 +495,7 @@ static void usb_setup(void) {
                 uint8_t cc = (*(const uint8_t (*)[12])UID_BASE)[i];
                 response[2 + (i * 4)] = (uint8_t)to_hex_char((cc >> 4) & 0xFU);
                 response[2 + (i * 4) + 1] = 0U;
-                response[2 + (i * 4) + 2] = (uint8_t)to_hex_char((cc >> 0) & 0xFU);
+                response[2 + (i * 4) + 2] = (uint8_t)to_hex_char(cc & 0xFU);
                 response[2 + (i * 4) + 3] = 0U;
               }
 
@@ -604,16 +605,15 @@ static void usb_irqhandler(void) {
       if (endpoint == 2U) {
         comms_endpoint2_write((uint8_t *)usbdata, len);
       }
-#endif
-
+#else
       if (endpoint == 3U) {
         outep3_processing = true;
         comms_can_write((uint8_t *)usbdata, len);
       }
+#endif
     } else if (status == STS_SETUP_UPDT) {
       uint32_t packet[2] = {0U, 0U};
       USB_ReadPacket(packet, sizeof(packet));
-      setup.bmRequestType = (uint8_t)packet[0];
       setup.bRequest = (uint8_t)(packet[0] >> 8);
       setup.wValue = (uint16_t)(packet[0] >> 16);
       setup.wIndex = (uint16_t)packet[1];
@@ -635,11 +635,13 @@ static void usb_irqhandler(void) {
       USBx_OUTEP(2U)->DOEPCTL |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
     }
 
+#ifndef BOOTSTUB
     if ((USBx_OUTEP(3U)->DOEPINT & USB_OTG_DOEPINT_XFRC) != 0U) {
       // NAK cleared by process_can (if tx buffers have room)
       outep3_processing = false;
       refresh_can_tx_slots_available();
     }
+#endif
 
     if ((USBx_OUTEP(0U)->DOEPINT & USB_OTG_DIEPINT_XFRC) != 0U) {
       // ready for next packet
@@ -720,7 +722,8 @@ static void usb_irqhandler(void) {
   USBx->GINTSTS = gintsts;
 }
 
-static inline void can_tx_comms_resume_usb(void) {
+#ifndef BOOTSTUB
+static void can_tx_comms_resume_usb(void) {
   ENTER_CRITICAL();
   bool nak = (USBx_OUTEP(3U)->DOEPCTL & USB_OTG_DOEPCTL_NAKSTS) != 0U;
   if (!outep3_processing && nak) {
@@ -729,5 +732,6 @@ static inline void can_tx_comms_resume_usb(void) {
   }
   EXIT_CRITICAL();
 }
+#endif
 
 #endif  // BOARD_DRIVERS_USB_H

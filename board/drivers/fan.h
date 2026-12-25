@@ -6,7 +6,7 @@
 // defined in llfan.h, which is included after this
 static void llfan_init(void);
 
-static struct fan_state_t fan_state;
+static struct fan_state_t fan_state = {0};
 
 #define FAN_TICK_FREQ 8U
 

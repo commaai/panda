@@ -117,20 +117,20 @@ static const board board_cuatro = {
   .has_fan = true,
   .avdd_mV = 1800U,
   .fan_enable_cooldown_time = 3U,
-  .init = cuatro_init,
-  .enable_can_transceiver = cuatro_enable_can_transceiver,
+  .init = &cuatro_init,
+  .enable_can_transceiver = &cuatro_enable_can_transceiver,
   .led_GPIO = {GPIOC, GPIOC, GPIOC},
   .led_pin = {6, 7, 9},
   .led_pwm_channels = {1, 2, 4},
-  .set_can_mode = red_set_can_mode,
-  .read_voltage_mV = cuatro_read_voltage_mV,
-  .read_current_mA = cuatro_read_current_mA,
-  .set_fan_enabled = cuatro_set_fan_enabled,
-  .set_ir_power = unused_set_ir_power,
-  .set_siren = fake_siren_set,
-  .set_bootkick = cuatro_set_bootkick,
-  .read_som_gpio = tres_read_som_gpio,
-  .set_amp_enabled = cuatro_set_amp_enabled
+  .set_can_mode = &red_set_can_mode,
+  .read_voltage_mV = &cuatro_read_voltage_mV,
+  .read_current_mA = &cuatro_read_current_mA,
+  .set_fan_enabled = &cuatro_set_fan_enabled,
+  .set_ir_power = &unused_set_ir_power,
+  .set_siren = &fake_siren_set,
+  .set_bootkick = &cuatro_set_bootkick,
+  .read_som_gpio = &tres_read_som_gpio,
+  .set_amp_enabled = &cuatro_set_amp_enabled
 };
 
 #endif  // BOARD_BOARDS_CUATRO_H

@@ -6,18 +6,18 @@
 #define MIC_RX_BUF_SIZE 512U
 #define MIC_TX_BUF_SIZE (MIC_RX_BUF_SIZE * 2U)
 // the DMAs can't reach the DTCM where .bss lives, and BDMA only reaches SRAM4
-SECTION(".sram4") static uint16_t sound_rx_buf[2][SOUND_RX_BUF_SIZE];
-SECTION(".sram4") static uint16_t sound_tx_buf[2][SOUND_TX_BUF_SIZE];
-SECTION(".sram4") static uint32_t mic_rx_buf[2][MIC_RX_BUF_SIZE];
-SECTION(".sram4") static uint16_t mic_tx_buf[2][MIC_TX_BUF_SIZE];
+SECTION(".sram4") static uint16_t sound_rx_buf[2][SOUND_RX_BUF_SIZE] = {0};
+SECTION(".sram4") static uint16_t sound_tx_buf[2][SOUND_TX_BUF_SIZE] = {0};
+SECTION(".sram4") static uint32_t mic_rx_buf[2][MIC_RX_BUF_SIZE] = {0};
+SECTION(".sram4") static uint16_t mic_tx_buf[2][MIC_TX_BUF_SIZE] = {0};
 
 #define SOUND_IDLE_TIMEOUT 4U
 #define MIC_PLL_FRAC 3867U // 5 MHz * (65 + 3867/8192) / 62 / 2 / 55 is approximately 48 kHz
 #define MIC_SKIP_BUFFERS 2U // Skip first 2 buffers (1024 samples = ~21ms at 48kHz)
-static uint8_t sound_idle_count;
-static uint8_t mic_idle_count;
-static uint8_t mic_buffer_count;
-static uint16_t sound_output_level;
+static uint8_t sound_idle_count = 0U;
+static uint8_t mic_idle_count = 0U;
+static uint8_t mic_buffer_count = 0U;
+static uint16_t sound_output_level = 0U;
 
 static inline void sound_tick(void) {
   if (sound_idle_count > 0U) {
@@ -175,8 +175,8 @@ static void sound_stop_dac(void) {
 }
 
 static void sound_init(void) {
-  REGISTER_INTERRUPT(BDMA_Channel0_IRQn, BDMA_Channel0_IRQ_Handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
-  REGISTER_INTERRUPT(DMA1_Stream0_IRQn, DMA1_Stream0_IRQ_Handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
+  REGISTER_INTERRUPT(BDMA_Channel0_IRQn, &BDMA_Channel0_IRQ_Handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
+  REGISTER_INTERRUPT(DMA1_Stream0_IRQn, &DMA1_Stream0_IRQ_Handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
 
   // Init DAC and its DMA
   sound_init_dac();

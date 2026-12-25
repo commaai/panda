@@ -9,10 +9,10 @@ static void unused_interrupt_handler(void) {
   fault_occurred_value(FAULT_UNUSED_INTERRUPT_HANDLED, __get_IPSR());
 }
 
-static interrupt interrupts[NUM_INTERRUPTS];
+static interrupt interrupts[NUM_INTERRUPTS] = {0};
 
 // NVIC_SM_0: every IRQ enable goes through nvic_enable/nvic_disable, except the stop mode wakeups, which exit through a reset
-static uint32_t nvic_expected[8];
+static uint32_t nvic_expected[8] = {0};
 
 static void nvic_enable(IRQn_Type irq) {
   ENTER_CRITICAL();
@@ -54,10 +54,10 @@ static inline void nvic_check(void) {
 
 static bool check_interrupt_rate = false;
 
+#ifdef INTERRUPT_MONITORING
 static uint32_t idle_time = 0U;
 static uint32_t busy_time = 0U;
-#if !defined(BOOTSTUB)
-static float interrupt_load = 0.0f;
+static uint8_t interrupt_load = 0U;  // 255 is all of the time
 #endif
 
 // every IRQ vector in board/stm32h7/startup_stm32h7x5xx.s points here
@@ -65,6 +65,7 @@ void handle_interrupt(void);
 void handle_interrupt(void) {
   // exceptions 0 to 15 are the core's, IRQ n is exception 16 + n
   uint32_t irq_type = __get_IPSR() - 16U;
+#ifdef INTERRUPT_MONITORING
   static uint8_t interrupt_depth = 0U;
   static uint32_t last_time = 0U;
   ENTER_CRITICAL();
@@ -75,6 +76,7 @@ void handle_interrupt(void) {
   }
   interrupt_depth += 1U;
   EXIT_CRITICAL();
+#endif
 
   if (irq_type < NUM_INTERRUPTS) {
     interrupts[irq_type].call_counter++;
@@ -86,6 +88,7 @@ void handle_interrupt(void) {
     }
   }
 
+#ifdef INTERRUPT_MONITORING
   ENTER_CRITICAL();
   interrupt_depth -= 1U;
   if (interrupt_depth == 0U) {
@@ -94,9 +97,12 @@ void handle_interrupt(void) {
     last_time = time;
   }
   EXIT_CRITICAL();
+#endif
 }
 
+#ifdef INTERRUPT_MONITORING
 static uint32_t interrupt_timer_windows = 0U;
+#endif
 
 // Every second
 static void interrupt_timer_handler(void) {
@@ -104,7 +110,9 @@ static void interrupt_timer_handler(void) {
   if (INTERRUPT_TIMER->SR != 0U) {
     // cleared first, a flag cleared on the way out can retrigger the vector
     INTERRUPT_TIMER->SR = 0;
+#ifdef INTERRUPT_MONITORING
     interrupt_timer_windows += 1U;
+#endif
     uint32_t dt = 0U;
     if (timer_check(&interrupt_timer_period, &dt)) {
       fault_occurred_value(FAULT_TIMER, dt);
@@ -115,33 +123,35 @@ static void interrupt_timer_handler(void) {
         print("Interrupt 0x"); puth(i); print(" fired too often (0x"); puth(interrupts[i].call_counter); print("/s)!\n");
       }
 
+#ifdef INTERRUPT_MONITORING
       // the first window spans boot
       if (check_interrupt_rate && (interrupt_timer_windows > 1U) && (interrupts[i].call_counter < interrupts[i].min_call_rate)) {
         print("Interrupt 0x"); puth(i); print(" stopped firing (0x"); puth(interrupts[i].call_counter); print("/s)!\n");
         fault_occurred(FAULT_INTERRUPT_MISSING);
       }
+#endif
 
       // Reset interrupt counters
       interrupts[i].call_rate = interrupts[i].call_counter;
       interrupts[i].call_counter = 0U;
     }
 
+#ifdef INTERRUPT_MONITORING
     // Calculate interrupt load
-    // the bootstub doesn't report the load
-#if !defined(BOOTSTUB)
     uint32_t total_time = busy_time + idle_time;
-    interrupt_load = (total_time > 0U) ? (((float) busy_time) / ((float) total_time)) : 0.0f;
-#endif
+    interrupt_load = (total_time > 0U) ? (uint8_t)min_u32(((busy_time * 255U) + (total_time / 2U)) / total_time, 255U) : 0U;
     idle_time = 0U;
     busy_time = 0U;
+#endif
   } else {
     // TIM6 shares the vector with the DAC, which has no interrupts enabled
     fault_occurred_value(FAULT_UNUSED_INTERRUPT_HANDLED, __get_IPSR());
   }
 }
 
+#ifdef INTERRUPT_MONITORING
 // called at 1Hz from the tick, one miss is normal since the two timers drift
-static inline void interrupt_timer_check(void) {
+static void interrupt_timer_check(void) {
   static uint32_t last_windows = 0U;
   static uint32_t misses = 0U;
   misses = (interrupt_timer_windows == last_windows) ? (misses + 1U) : 0U;
@@ -150,13 +160,13 @@ static inline void interrupt_timer_check(void) {
     fault_occurred(FAULT_INTERRUPT_MISSING);
   }
 }
+#endif
 
 static void init_interrupts(bool check_rate_limit){
   check_interrupt_rate = check_rate_limit;
 
   for(uint16_t i=0U; i<NUM_INTERRUPTS; i++){
-    interrupts[i].handler = unused_interrupt_handler;
-    interrupts[i].min_call_rate = 0U;
+    interrupts[i].handler = &unused_interrupt_handler;
   }
 
   // Init interrupt timer for a 1s interval

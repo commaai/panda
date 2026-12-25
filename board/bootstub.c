@@ -17,13 +17,9 @@
 #include "board/obj/cert.h"
 #include "board/flasher.h"
 
-// linker symbol, see stm32h7x5_flash.ld. the app's length in bytes, its vector table, and the signature at its end
-extern const uint8_t app_start[APP_FLASH_SIZE];
-
 typedef void (*app_reset_handler)(void);
 
 // called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s
-void initialize_hardware_early(void);
 void initialize_hardware_early(void) {
   early_initialization();
 }
@@ -40,11 +36,11 @@ static bool app_verify(void) {
   // validate length, the version is in the last bytes of the signed area
   uint32_t len;
   BYTE_ARRAY_TO_WORD(len, &app_start[0]);
-  if ((len >= 12U) && (len <= (APP_FLASH_SIZE - (uint32_t)RSANUMBYTES))) {
+  if ((len >= 12U) && (len <= (APP_FLASH_SIZE - RSANUMBYTES))) {
     // compute SHA hash, without the length word
     uint32_t signed_len = len - 4U;
     uint8_t digest[SHA_DIGEST_SIZE] = {0};
-    (void)SHA_hash(&app_start[4], (int)signed_len, digest);
+    SHA_hash(&app_start[4], signed_len, digest);
 
     uint32_t tag;
     uint32_t version;
@@ -52,12 +48,12 @@ static bool app_verify(void) {
     BYTE_ARRAY_TO_WORD(version, &app_start[len - 4U]);
     if ((tag == VERS_TAG) && (version >= MIN_VERSION)) {
       // verify RSA signature
-      ret = RSA_verify(&release_rsa_key, &app_start[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0;
+      ret = RSA_verify(&release_rsa_key, &app_start[len], digest);
 
       // allow debug if built from source
 #ifdef ALLOW_DEBUG
       if (!ret) {
-        ret = RSA_verify(&debug_rsa_key, &app_start[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0;
+        ret = RSA_verify(&debug_rsa_key, &app_start[len], digest);
       }
 #endif
     }
