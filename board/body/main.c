@@ -16,59 +16,58 @@
 
 #include "board/body/main_comms.h"
 
+#if PERMANENT_FAULTS != 0U
 // body has no safety modes
-void fault_safe_state(void) {
+static void fault_safe_state(void) {
 }
+#endif
 
-static volatile uint32_t tick_count = 0U;
-static volatile uint32_t ignition_press_timestamp_us = 0U;
 static volatile bool ignition = false;
 static volatile bool plug_charging = false;
 
-
+// called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s
+void initialize_hardware_early(void);
 void initialize_hardware_early(void) {
   early_initialization();
 }
 
-void bldc_tim8_handler(void) {
-  if ((LEFT_TIM->SR & TIM_SR_UIF) != 0) {
+static void bldc_tim8_handler(void) {
+  if ((LEFT_TIM->SR & TIM_SR_UIF) != 0U) {
     LEFT_TIM->SR = ~TIM_SR_UIF;
     bldc_step();
   }
 }
 
-void tick_handler(void) {
-  if (TICK_TIMER->SR != 0) {
-    if (can_health[0].transmit_error_cnt >= 128) {
+static void tick_handler(void) {
+  if (TICK_TIMER->SR != 0U) {
+    if (can_health[0].transmit_error_cnt >= 128U) {
       (void)llcan_init(CANIF_FROM_CAN_NUM(0));
     }
     static bool led_on = false;
     led_set(LED_RED, led_on);
     led_on = !led_on;
-    tick_count++;
   }
   TICK_TIMER->SR = 0;
 }
 
 static void exti15_10_handler(void) {
-  if ((EXTI->PR1 & (1U << CHARGING_DETECT_PIN)) != 0U) {
-    EXTI->PR1 = (1U << CHARGING_DETECT_PIN);
-    plug_charging = (get_gpio_input(CHARGING_DETECT_PORT, CHARGING_DETECT_PIN) != 0);
+  if ((EXTI->PR1 & (1UL << CHARGING_DETECT_PIN)) != 0U) {
+    EXTI->PR1 = (1UL << CHARGING_DETECT_PIN);
+    plug_charging = get_gpio_input(CHARGING_DETECT_PORT, CHARGING_DETECT_PIN);
   }
 
-  if ((EXTI->PR1 & (1U << IGNITION_SW_PIN)) != 0U) {
-    EXTI->PR1 = (1U << IGNITION_SW_PIN);
+  if ((EXTI->PR1 & (1UL << IGNITION_SW_PIN)) != 0U) {
+    EXTI->PR1 = (1UL << IGNITION_SW_PIN);
 
     static uint32_t last_press_event_us = 0U;
     const uint32_t debounce_us = 200000U; // 200 ms
 
     uint32_t now = microsecond_timer_get();
-    bool pressed = (get_gpio_input(IGNITION_SW_PORT, IGNITION_SW_PIN) == 0);
+    bool pressed = !get_gpio_input(IGNITION_SW_PORT, IGNITION_SW_PIN);
 
     if (pressed) {
       if (get_ts_elapsed(now, last_press_event_us) > debounce_us) {
         last_press_event_us = now;
-        ignition_press_timestamp_us = now;
         ignition = !ignition;
         set_gpio_output(OBDC_IGNITION_ON_PORT, OBDC_IGNITION_ON_PIN, ignition);
       }
@@ -108,22 +107,24 @@ int main(void) {
   bldc_init();
   enable_interrupts();
 
-  plug_charging = (get_gpio_input(CHARGING_DETECT_PORT, CHARGING_DETECT_PIN) != 0);
+  plug_charging = get_gpio_input(CHARGING_DETECT_PORT, CHARGING_DETECT_PIN);
 
   while (true) {
     uint32_t now = microsecond_timer_get();
-    if (plug_charging) {
+    bool charging = plug_charging;
+    bool ignition_on = ignition;
+    if (charging) {
       motor_set_enable(false);
       dotstar_apply_breathe((dotstar_rgb_t){255U, 40U, 0U}, now, 2000000U);
-    } else if (ignition) {
+    } else if (ignition_on) {
       dotstar_run_rainbow(now);
     } else {
       dotstar_apply_breathe((dotstar_rgb_t){0U, 255U, 10U}, now, 1500000U);
     }
 
-    if (ignition) {
+    if (ignition_on) {
       motor_set_enable(true);
-      body_can_periodic(now, ignition, plug_charging);
+      body_can_periodic(now, ignition_on, charging);
     } else {
       motor_set_enable(false);
     }
@@ -131,5 +132,4 @@ int main(void) {
     dotstar_show();
   }
 
-  return 0;
 }

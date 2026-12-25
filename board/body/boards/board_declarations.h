@@ -9,7 +9,6 @@
 
 // ******************** Prototypes ********************
 typedef void (*board_init)(void);
-typedef void (*board_enable_can_transceiver)(uint8_t transceiver, bool enabled);
 
 struct board {
   GPIO_TypeDef * const led_GPIO[3];
@@ -39,9 +38,9 @@ struct board {
 
 // Dotstar LED
 #define DOTSTAR_CLK_PORT  GPIOB
-#define DOTSTAR_CLK_PIN   3
+#define DOTSTAR_CLK_PIN   3U
 #define DOTSTAR_DATA_PORT GPIOB
-#define DOTSTAR_DATA_PIN  5
+#define DOTSTAR_DATA_PIN  5U
 
 // Mici Power On
 #define OBDC_POWER_ON_PORT GPIOB
@@ -55,7 +54,7 @@ struct board {
 #define OBDC_IGNITION_ON_PORT GPIOB
 #define OBDC_IGNITION_ON_PIN  11
 
-extern struct board board_body;
+static const board board_body;
 static const board *current_board = &board_body;
 
 #endif  // BOARD_BODY_BOARDS_BOARD_DECLARATIONS_H

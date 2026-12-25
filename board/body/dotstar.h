@@ -12,35 +12,34 @@
 #define DOTSTAR_GLOBAL_BRIGHTNESS_MAX 31U
 
 typedef struct {
-  bool initialized;
   uint8_t global_brightness;
   dotstar_rgb_t pixels[DOTSTAR_LED_COUNT];
 } dotstar_state_t;
 
 static dotstar_state_t dotstar_state = {
-  .initialized = false,
   .global_brightness = DOTSTAR_GLOBAL_BRIGHTNESS_MAX,
 };
 
 static inline void dotstar_set_clk(bool high) {
   if (high) {
-    DOTSTAR_CLK_PORT->BSRR = (uint32_t)(1U << DOTSTAR_CLK_PIN);
+    DOTSTAR_CLK_PORT->BSRR = 1UL << DOTSTAR_CLK_PIN;
   } else {
-    DOTSTAR_CLK_PORT->BSRR = (uint32_t)(1U << (DOTSTAR_CLK_PIN + 16U));
+    DOTSTAR_CLK_PORT->BSRR = 1UL << (DOTSTAR_CLK_PIN + 16U);
   }
 }
 
 static inline void dotstar_set_data(bool high) {
   if (high) {
-    DOTSTAR_DATA_PORT->BSRR = (uint32_t)(1U << DOTSTAR_DATA_PIN);
+    DOTSTAR_DATA_PORT->BSRR = 1UL << DOTSTAR_DATA_PIN;
   } else {
-    DOTSTAR_DATA_PORT->BSRR = (uint32_t)(1U << (DOTSTAR_DATA_PIN + 16U));
+    DOTSTAR_DATA_PORT->BSRR = 1UL << (DOTSTAR_DATA_PIN + 16U);
   }
 }
 
 static inline void dotstar_write_byte(uint8_t value) {
-  for (int8_t bit = 7; bit >= 0; bit--) {
-    dotstar_set_data(((value >> bit) & 0x1U) != 0U);
+  // most significant bit first
+  for (uint8_t mask = 0x80U; mask != 0U; mask >>= 1U) {
+    dotstar_set_data((value & mask) != 0U);
     delay(15);
     dotstar_set_clk(true);
     delay(15);
@@ -49,51 +48,39 @@ static inline void dotstar_write_byte(uint8_t value) {
   }
 }
 
-static inline uint16_t dotstar_latch_len(uint16_t led_count) {
-  uint16_t len = (uint16_t)((led_count + 15U) / 16U);
-  if (len < led_count) {
-    len = led_count;
-  }
-  return (len < 4U) ? 4U : len;
-}
-
 static inline void dotstar_send_start_frame(void) {
   for (uint8_t i = 0U; i < 4U; i++) {
     dotstar_write_byte(0x00U);
   }
 }
 
-static inline void dotstar_send_end_frame(uint16_t led_count) {
-  uint16_t latch_len = dotstar_latch_len(led_count);
-  for (uint16_t i = 0U; i < latch_len; i++) {
+static inline void dotstar_send_end_frame(void) {
+  // at least a clock edge for every two LEDs
+  for (uint16_t i = 0U; i < DOTSTAR_LED_COUNT; i++) {
     dotstar_write_byte(0xFFU);
   }
 }
 
-void dotstar_show(void) {
-  if (!dotstar_state.initialized) {
-    return;
-  }
-
+static void dotstar_show(void) {
   dotstar_send_start_frame();
 
   uint8_t prefix = (uint8_t)(0xE0U | dotstar_state.global_brightness);
   for (uint16_t i = 0U; i < DOTSTAR_LED_COUNT; i++) {
-    dotstar_rgb_t *pixel = &dotstar_state.pixels[i];
+    const dotstar_rgb_t *pixel = &dotstar_state.pixels[i];
     dotstar_write_byte(prefix);
     dotstar_write_byte(pixel->b);
     dotstar_write_byte(pixel->g);
     dotstar_write_byte(pixel->r);
   }
 
-  dotstar_send_end_frame(DOTSTAR_LED_COUNT);
+  dotstar_send_end_frame();
 }
 
 static void set_gpio_push_pull(GPIO_TypeDef *GPIO, unsigned int pin) {
   register_clear_bits(&(GPIO->OTYPER), (1UL << pin));
 }
 
-void dotstar_init(void) {
+static void dotstar_init(void) {
   set_gpio_pullup(DOTSTAR_CLK_PORT, DOTSTAR_CLK_PIN, PULL_NONE);
   set_gpio_push_pull(DOTSTAR_CLK_PORT, DOTSTAR_CLK_PIN);
   set_gpio_mode(DOTSTAR_CLK_PORT, DOTSTAR_CLK_PIN, MODE_OUTPUT);
@@ -106,7 +93,6 @@ void dotstar_init(void) {
   register_set(&(DOTSTAR_DATA_PORT->OSPEEDR), GPIO_OSPEEDR_OSPEED5, GPIO_OSPEEDR_OSPEED5_Msk);
   dotstar_set_data(false);
 
-  dotstar_state.initialized = true;
   dotstar_state.global_brightness = DOTSTAR_GLOBAL_BRIGHTNESS_MAX;
 
   for (uint16_t i = 0U; i < DOTSTAR_LED_COUNT; i++) {
@@ -118,23 +104,9 @@ void dotstar_init(void) {
   dotstar_show();
 }
 
-static inline void dotstar_set_pixel(uint16_t index, uint8_t r, uint8_t g, uint8_t b) {
-  if (!dotstar_state.initialized || (index >= DOTSTAR_LED_COUNT)) {
-    return;
-  }
-  dotstar_state.pixels[index].r = r;
-  dotstar_state.pixels[index].g = g;
-  dotstar_state.pixels[index].b = b;
-}
-
-static inline void dotstar_fill(uint8_t r, uint8_t g, uint8_t b) {
-  if (!dotstar_state.initialized) {
-    return;
-  }
+static inline void dotstar_fill(dotstar_rgb_t color) {
   for (uint16_t i = 0U; i < DOTSTAR_LED_COUNT; i++) {
-    dotstar_state.pixels[i].r = r;
-    dotstar_state.pixels[i].g = g;
-    dotstar_state.pixels[i].b = b;
+    dotstar_state.pixels[i] = color;
   }
 }
 
@@ -142,71 +114,48 @@ static inline void dotstar_set_global_brightness(uint8_t brightness) {
   dotstar_state.global_brightness = (brightness > DOTSTAR_GLOBAL_BRIGHTNESS_MAX) ? DOTSTAR_GLOBAL_BRIGHTNESS_MAX : brightness;
 }
 
-static inline void dotstar_hue_to_rgb(uint16_t hue, uint8_t *r, uint8_t *g, uint8_t *b) {
-  hue %= 765U;
+// hue is 0 to 764
+static inline dotstar_rgb_t dotstar_hue_to_rgb(uint32_t hue) {
+  dotstar_rgb_t color = {0};
   if (hue < 255U) {
-    *r = (uint8_t)(255U - hue);
-    *g = (uint8_t)hue;
-    *b = 0U;
+    color.r = (uint8_t)(255U - hue);
+    color.g = (uint8_t)hue;
   } else if (hue < 510U) {
-    hue -= 255U;
-    *r = 0U;
-    *g = (uint8_t)(255U - hue);
-    *b = (uint8_t)hue;
+    color.g = (uint8_t)(510U - hue);
+    color.b = (uint8_t)(hue - 255U);
   } else {
-    hue -= 510U;
-    *r = (uint8_t)hue;
-    *g = 0U;
-    *b = (uint8_t)(255U - hue);
+    color.r = (uint8_t)(hue - 510U);
+    color.b = (uint8_t)(765U - hue);
   }
+  return color;
 }
 
-void dotstar_run_rainbow(uint32_t now_us) {
+static void dotstar_run_rainbow(uint32_t now_us) {
   uint32_t brightness_phase = (now_us / 40000U) % 62U;
-  uint8_t brightness = (brightness_phase <= 31U) ? (uint8_t)(brightness_phase + 1U) : (uint8_t)(62U - brightness_phase);
-  if (brightness == 0U) {
-    brightness = 1U;
-  }
-  dotstar_set_global_brightness(brightness);
+  uint32_t brightness = (brightness_phase <= 31U) ? (brightness_phase + 1U) : (62U - brightness_phase);
+  dotstar_set_global_brightness((uint8_t)brightness);
 
   uint32_t base_hue = (now_us / 10000U) % 765U;
   for (uint16_t i = 0U; i < DOTSTAR_LED_COUNT; i++) {
-    uint16_t hue = (uint16_t)((base_hue + (i * 70U)) % 765U);
-    uint8_t r, g, b;
-    dotstar_hue_to_rgb(hue, &r, &g, &b);
-    dotstar_set_pixel(i, r, g, b);
+    uint32_t hue = (base_hue + ((uint32_t)i * 70U)) % 765U;
+    dotstar_state.pixels[i] = dotstar_hue_to_rgb(hue);
   }
 }
 
-void dotstar_apply_breathe(dotstar_rgb_t color, uint32_t now_us, uint32_t cycle_us) {
-  if (!dotstar_state.initialized) {
-    return;
-  }
-
-  if (cycle_us == 0U) {
-    dotstar_set_global_brightness(DOTSTAR_GLOBAL_BRIGHTNESS_MAX);
-    dotstar_fill(color.r, color.g, color.b);
-    return;
-  }
-
+// cycle_us is at least 2
+static void dotstar_apply_breathe(dotstar_rgb_t color, uint32_t now_us, uint32_t cycle_us) {
   uint32_t phase = now_us % cycle_us;
   uint32_t half_cycle = cycle_us / 2U;
-  if (half_cycle == 0U) {
-    half_cycle = 1U;
-  }
-
   uint32_t amplitude = (phase <= half_cycle) ? phase : (cycle_us - phase);
-  uint32_t scale = (amplitude * 255U) / half_cycle;
-  if (scale > 255U) {
-    scale = 255U;
-  }
+  uint32_t scale = min_u32((amplitude * 255U) / half_cycle, 255U);
 
-  uint8_t r = (uint8_t)((color.r * scale) / 255U);
-  uint8_t g = (uint8_t)((color.g * scale) / 255U);
-  uint8_t b = (uint8_t)((color.b * scale) / 255U);
+  uint32_t r = ((uint32_t)color.r * scale) / 255U;
+  uint32_t g = ((uint32_t)color.g * scale) / 255U;
+  uint32_t b = ((uint32_t)color.b * scale) / 255U;
+  dotstar_rgb_t scaled = {.r = (uint8_t)r, .g = (uint8_t)g, .b = (uint8_t)b};
 
   dotstar_set_global_brightness(DOTSTAR_GLOBAL_BRIGHTNESS_MAX);
-  dotstar_fill(r, g, b);
+  dotstar_fill(scaled);
 }
 
 #endif  // BOARD_BODY_DOTSTAR_H

@@ -12,7 +12,10 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
   switch (req->request) {
     // **** 0xb6: read debug logs
     case 0xb6:
-      while ((resp_len < req->length) && (resp_len < USBPACKET_MAX_SIZE) && debug_get_char((char*)&resp[resp_len])) {
+      while ((resp_len < req->length) && (resp_len < USBPACKET_MAX_SIZE)) {
+        if (!debug_get_char((char*)&resp[resp_len])) {
+          break;
+        }
         ++resp_len;
       }
       break;
@@ -24,20 +27,16 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
 
     // **** 0xd1: enter bootloader mode
     case 0xd1:
-      switch (req->param1) {
-        case 0:
-          print("-> entering bootloader\n");
-          enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
-          NVIC_SystemReset();
-          break;
-        case 1:
-          print("-> entering softloader\n");
-          enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
-          NVIC_SystemReset();
-          break;
-        default:
-          print("Bootloader mode invalid\n");
-          break;
+      if (req->param1 == 0U) {
+        print("-> entering bootloader\n");
+        enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
+        NVIC_SystemReset();
+      } else if (req->param1 == 1U) {
+        print("-> entering softloader\n");
+        enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
+        NVIC_SystemReset();
+      } else {
+        print("Bootloader mode invalid\n");
       }
       break;
 
@@ -77,7 +76,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
     // **** 0xb4: enable/disable motors
     case 0xb4:
       enable_motors = (req->param1 == 1U);
-      if (enable_motors == 0) {
+      if (req->param1 != 1U) {
         rpm_left = 0;
         rpm_right = 0;
       }
