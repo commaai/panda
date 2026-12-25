@@ -17,11 +17,6 @@
   #define USB_PID 0xDDCCU
 #endif
 
-// only the panda app reports the interrupt load, and knows how often its interrupts have to fire
-#if !defined(BOOTSTUB) && !defined(PANDA_BODY)
-  #define INTERRUPT_MONITORING
-#endif
-
 // platform includes
 #ifdef STM32H7
   #include "board/stm32h7/stm32h7_config.h"

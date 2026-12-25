@@ -37,15 +37,13 @@ typedef struct {
 // helpers
 #define WORD_TO_BYTE_ARRAY(dst8, src32) (dst8)[0] = (uint8_t)((src32) & 0xFFU); (dst8)[1] = (uint8_t)(((src32) >> 8U) & 0xFFU); (dst8)[2] = (uint8_t)(((src32) >> 16U) & 0xFFU); (dst8)[3] = (uint8_t)(((src32) >> 24U) & 0xFFU)
 #define BYTE_ARRAY_TO_WORD(dst32, src8) ((dst32) = (uint32_t)(src8)[0] | ((uint32_t)(src8)[1] << 8U) | ((uint32_t)(src8)[2] << 16U) | ((uint32_t)(src8)[3] << 24U))
-static inline uint16_t read_u16_le(const uint8_t *src8) {
-  return src8[0] | ((uint16_t)src8[1] << 8U);
-}
 
 // ********************* interrupt safe queue *********************
 // not static, tests/libpanda calls these
 bool can_pop(can_ring *q, CANPacket_t *elem);
 bool can_push(can_ring *q, const CANPacket_t *elem);
 uint32_t can_slots_empty(const can_ring *q);
+void can_set_checksum(CANPacket_t *packet);
 
 #define CANIF_FROM_CAN_NUM(num) (cans[(num)])
 #define BUS_NUM_FROM_CAN_NUM(num) (bus_config[(num)].bus_lookup)
@@ -156,31 +154,6 @@ static void puth(unsigned int i);
 
 // ******************** usb ********************
 
-#ifndef BOOTSTUB
 static void refresh_can_tx_slots_available(void);
-#endif
-
-// ******************** comms ********************
-// USB and SPI hand requests to these. The firmware, the bootstub and the body each implement them
-
-// A control request. USB fills it from the setup packet, SPI decodes it from its endpoint 0 data
-typedef struct {
-  uint8_t request;
-  uint16_t param1;
-  uint16_t param2;
-  uint16_t length;
-} ControlPacket_t;
-
-static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp);
-#ifdef BOOTSTUB
-// flashing, the app acks and ignores writes to this endpoint
-static void comms_endpoint2_write(const uint8_t *data, uint32_t len);
-#endif
-// not static, tests/libpanda calls these
-uint32_t comms_can_read(uint8_t *data, uint32_t max_len);
-#ifndef BOOTSTUB
-void comms_can_write(const uint8_t *data, uint32_t len);
-void comms_can_reset(void);
-#endif
 
 #endif  // BOARD_DRIVERS_DRIVERS_H

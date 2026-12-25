@@ -60,7 +60,10 @@ static uint32_t get_health_pkt(uint8_t *resp) {
   health.fault_status_pkt = fault_status;
   health.faults_pkt = faults;
 
-  health.interrupt_load_pkt = interrupt_load;
+  // cppcheck-suppress-begin misra-c2025-1.3 ; a share of the time, from 0 to 1
+  float interrupt_load_scaled = (clamp_f32(interrupt_load, 0.0f, 1.0f) * 255.0f) + 0.5f;
+  health.interrupt_load_pkt = (uint8_t)interrupt_load_scaled;
+  // cppcheck-suppress-end misra-c2025-1.3
 
   health.fan_power = fan_state.power;
 
@@ -76,8 +79,14 @@ static uint32_t get_health_pkt(uint8_t *resp) {
   return sizeof(health);
 }
 
+// Endpoint 2 is only used by the bootstub for flashing.
+void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
+  UNUSED(data);
+  UNUSED(len);
+}
+
 #ifdef ALLOW_DEBUG
-// cppcheck-suppress misra-c2012-1.2 ; must not be inlined, the call has to push onto the stack that 0xf0 moves into the guard
+// cppcheck-suppress misra-c2025-dir-1.2 ; must not be inlined, the call has to push onto the stack that 0xf0 moves into the guard
 static void __attribute__((noinline)) stack_guard_hit(void) {
   volatile uint32_t frame[4];
   frame[0] = 0U;
@@ -88,7 +97,8 @@ static void __attribute__((noinline)) stack_guard_hit(void) {
 }
 #endif
 
-static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp) {
+// cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
+int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
   static const char version[] = GITVERSION;
   // kbps multiplied by 10
   static const uint32_t speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U};
@@ -295,7 +305,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
       break;
     // **** 0xeb: inject HardFault, for testing
     case 0xeb:
-      // cppcheck-suppress misra-c2012-1.2 ; an undefined instruction, the one fault C can't cause on purpose
+      // cppcheck-suppress misra-c2025-dir-1.2 ; an undefined instruction, the one fault C can't cause on purpose
       __builtin_trap();
       break;
     // **** 0xec: inject NMI, for testing
@@ -439,7 +449,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
   if (reset) {
     NVIC_SystemReset();
   }
-  return resp_len;
+  return (int)resp_len;
 }
 
 #endif  // BOARD_MAIN_COMMS_H

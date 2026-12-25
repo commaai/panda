@@ -3,86 +3,83 @@
 
 /*
   CAN transactions to and from the host come in the form of
-  a certain number of CAN packets in the wire format of can_wire.h.
-  The transaction is split into multiple transfers or chunks.
+  a certain number of CANPacket_t. The transaction is split
+  into multiple transfers or chunks.
+
+  CAN packet byte layout (wire format used by comms_can_{read,write}):
+  +--------+--------+--------+--------+--------+--------+--------+------------------------------+
+  | byte 0 | byte 1 | byte 2 | byte 3 | byte 4 | byte 5 | byte 6 | ... byte 13 / byte 69        |
+  +--------+--------+--------+--------+--------+--------+--------+------------------------------+
+  | DLC    | addr   | addr   | addr   | flags  | cksum  | data0  | ... data7 / data63           |
+  | bus    |        |        |        |        |        |        | (classic CAN / CAN FD)       |
+  | fd     |        |        |        |        |        |        |                              |
+  +--------+--------+--------+--------+--------+--------+--------+------------------------------+
+  Byte/bit fields:
+    byte 0: DLC[7:4], bus[3:1], fd[0]
+    bytes 1..4: (addr << 3) | (extended << 2) | (returned << 1) | rejected
+    byte 5: checksum = XOR(header[0..4] + payload)
+    bytes 6..13 (classic CAN, up to 8 bytes) / bytes 6..69 (CAN FD, up to 64 bytes): payload
 
   USB/SPI transfer chunking used by this file:
   +--------------------------------------------+   ...   +--------------------------------------------+
   | transport chunk 0                          |         | transport chunk N                          |
   +--------------------------------------------+         +--------------------------------------------+
-  | concatenated CAN packets                   |         | continuation and/or next CAN packets       |
+  | concatenated CANPacket_t bytes             |         | continuation and/or next CANPacket_t bytes |
   | (no per-64-byte counter/header in protocol)|         |                                            |
   +--------------------------------------------+         +--------------------------------------------+
 
   * comms_can_read outputs this buffer in chunks of a specified length.
     chunks are always the given length, except the last one.
   * comms_can_write reads in this buffer in chunks.
-  * both functions maintain an overflow buffer for a partial CAN packet that
+  * both functions maintain an overflow buffer for a partial CANPacket_t that
     spans multiple transfers/chunks.
   * the overflow buffers are reset by a dedicated control transfer handler,
     which is sent by the host on each start of a connection.
 */
 
-#include "board/can_wire.h"
-
 typedef struct {
-  uint32_t ptr;        // where the next byte goes to or comes from
-  uint32_t tail_size;  // bytes left until the end of the packet
-  uint8_t data[CANPACKET_HEAD_SIZE + CANPACKET_DATA_SIZE_MAX];
+  uint32_t ptr;
+  uint32_t tail_size;
+  uint8_t data[72];
 } asm_buffer;
-
-static void comms_can_send(const uint8_t *buf) {
-  CANPacket_t to_push = {0};
-  bool valid = can_packet_deserialize(buf, &to_push);
-  uint8_t bus = to_push.bus;
-  if (valid) {
-    can_send(&to_push, bus, false);
-  } else if (bus < PANDA_CAN_CNT) {
-    can_health[CAN_NUM_FROM_BUS_NUM(bus)].total_tx_checksum_error_cnt += 1U;
-  } else {
-    // no CAN to count a corrupt bus number against
-  }
-}
 
 static asm_buffer can_read_buffer = {.ptr = 0U, .tail_size = 0U};
 
-uint32_t comms_can_read(uint8_t *data, uint32_t max_len) {
+int comms_can_read(uint8_t *data, uint32_t max_len) {
   uint32_t pos = 0U;
 
   // Send tail of previous message if it is in buffer
-  if (can_read_buffer.tail_size > 0U) {
-    uint32_t overflow_len = min_u32(max_len, can_read_buffer.tail_size);
-    (void)memcpy(data, &can_read_buffer.data[can_read_buffer.ptr], overflow_len);
-    can_read_buffer.ptr += overflow_len;
-    can_read_buffer.tail_size -= overflow_len;
+  if (can_read_buffer.ptr > 0U) {
+    uint32_t overflow_len = min_u32(max_len - pos, can_read_buffer.ptr);
+    (void)memcpy(&data[pos], can_read_buffer.data, overflow_len);
     pos += overflow_len;
+    can_read_buffer.ptr -= overflow_len;
+    // the rest moves to the start, memcpy can't since they may overlap
+    for (uint32_t i = 0U; i < can_read_buffer.ptr; i++) {
+      // cppcheck-suppress misra-c2025-18.1 ; ptr is at most what's left of one packet
+      can_read_buffer.data[i] = can_read_buffer.data[i + overflow_len];
+    }
   }
 
-  if (can_read_buffer.tail_size == 0U) {
+  if (can_read_buffer.ptr == 0U) {
     // Fill rest of buffer with new data
     CANPacket_t can_packet = {0};
-    while (pos < max_len) {
-      if (!can_pop(&can_rx_q, &can_packet)) {
-        break;
-      }
-      uint32_t pckt_len = CANPACKET_HEAD_SIZE + GET_LEN(&can_packet);
+    // cppcheck-suppress misra-c2025-13.5 ; only takes a packet when there's room for it
+    while ((pos < max_len) && can_pop(&can_rx_q, &can_packet)) {
+      uint32_t pckt_len = CANPACKET_HEAD_SIZE + (uint32_t)dlc_to_len[can_packet.data_len_code];
       if ((pos + pckt_len) <= max_len) {
-        can_packet_serialize(&can_packet, &data[pos]);
+        (void)memcpy(&data[pos], (uint8_t*)&can_packet, pckt_len);
         pos += pckt_len;
       } else {
-        uint8_t pckt[CANPACKET_HEAD_SIZE + CANPACKET_DATA_SIZE_MAX] = {0};
-        can_packet_serialize(&can_packet, pckt);
-        (void)memcpy(&data[pos], pckt, max_len - pos);
-        // the rest goes in the next transfers
-        can_read_buffer.ptr = 0U;
-        can_read_buffer.tail_size = pckt_len - (max_len - pos);
-        (void)memcpy(can_read_buffer.data, &pckt[(max_len - pos)], can_read_buffer.tail_size);
+        (void)memcpy(&data[pos], (uint8_t*)&can_packet, max_len - pos);
+        can_read_buffer.ptr += pckt_len - (max_len - pos);
+        (void)memcpy(can_read_buffer.data, &((uint8_t*)&can_packet)[(max_len - pos)], can_read_buffer.ptr);
         pos = max_len;
       }
     }
   }
 
-  return pos;
+  return (int)pos;
 }
 
 static asm_buffer can_write_buffer = {.ptr = 0U, .tail_size = 0U};
@@ -95,12 +92,14 @@ void comms_can_write(const uint8_t *data, uint32_t len) {
   if (can_write_buffer.ptr != 0U) {
     if (can_write_buffer.tail_size <= (len - pos)) {
       // we have enough data to complete the buffer
+      CANPacket_t to_push = {0};
       (void)memcpy(&can_write_buffer.data[can_write_buffer.ptr], &data[pos], can_write_buffer.tail_size);
       can_write_buffer.ptr += can_write_buffer.tail_size;
       pos += can_write_buffer.tail_size;
 
       // send out
-      comms_can_send(can_write_buffer.data);
+      (void)memcpy((uint8_t*)&to_push, can_write_buffer.data, can_write_buffer.ptr);
+      can_send(&to_push, to_push.bus, false);
 
       // reset overflow buffer
       can_write_buffer.ptr = 0U;
@@ -119,7 +118,9 @@ void comms_can_write(const uint8_t *data, uint32_t len) {
   while (pos < len) {
     uint32_t pckt_len = CANPACKET_HEAD_SIZE + (uint32_t)dlc_to_len[(data[pos] >> 4U)];
     if ((pos + pckt_len) <= len) {
-      comms_can_send(&data[pos]);
+      CANPacket_t to_push = {0};
+      (void)memcpy((uint8_t*)&to_push, &data[pos], pckt_len);
+      can_send(&to_push, to_push.bus, false);
       pos += pckt_len;
     } else {
       (void)memcpy(can_write_buffer.data, &data[pos], len - pos);

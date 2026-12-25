@@ -16,7 +16,7 @@ static uint32_t rx_buffer_overflow = 0;
 static can_health_t can_health[PANDA_CAN_CNT] = {{0}, {0}, {0}};
 
 static bool can_silent = true;
-// cppcheck-suppress misra-c2012-8.9 ; also set by the 0xe5 control request in ALLOW_DEBUG builds
+// cppcheck-suppress misra-c2025-8.9 ; also set by the 0xe5 control request in ALLOW_DEBUG builds
 static bool can_loopback = false;
 
 // ********************* instantiate queues *********************
@@ -148,6 +148,23 @@ static bool can_tx_check_min_slots_free(uint32_t min) {
   return ret;
 }
 
+static uint8_t calculate_checksum(const uint8_t *dat, uint32_t len) {
+  uint8_t checksum = 0U;
+  for (uint32_t i = 0U; i < len; i++) {
+    checksum ^= dat[i];
+  }
+  return checksum;
+}
+
+void can_set_checksum(CANPacket_t *packet) {
+  packet->checksum = 0U;
+  packet->checksum = calculate_checksum((uint8_t *) packet, CANPACKET_HEAD_SIZE + GET_LEN(packet));
+}
+
+static bool can_check_checksum(CANPacket_t *packet) {
+  return (calculate_checksum((uint8_t *) packet, CANPACKET_HEAD_SIZE + GET_LEN(packet)) == 0U);
+}
+
 static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook) {
   bool tx_allowed = skip_tx_hook;
   if (!tx_allowed) {
@@ -165,6 +182,9 @@ static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook
     safety_tx_blocked += 1U;
     to_push->returned = 0U;
     to_push->rejected = 1U;
+
+    // data changed
+    can_set_checksum(to_push);
     rx_buffer_overflow += can_push(&can_rx_q, to_push) ? 0U : 1U;
   }
 }
