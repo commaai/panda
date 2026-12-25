@@ -27,7 +27,7 @@
 
 // Optimized for minimal code size.
 
-void *memcpy(void *str1, const void *str2, unsigned int n);
+void *memcpy(void *dest, const void *src, unsigned int len);
 
 #include "sha.h"
 
@@ -40,7 +40,7 @@ static void SHA1_Transform(SHA_CTX* ctx) {
     int t;
 
     for(t = 0; t < 16; ++t) {
-        uint32_t tmp =  *p++ << 24;
+        uint32_t tmp =  (uint32_t)*p++ << 24;
         tmp |= *p++ << 16;
         tmp |= *p++ << 8;
         tmp |= *p++;

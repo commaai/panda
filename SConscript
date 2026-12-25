@@ -46,7 +46,7 @@ def get_key_header(name):
   n0inv = 2**32 - pow(n, -1, 2**32)
 
   r = [
-    f"RSAPublicKey {name}_rsa_key = {{",
+    f"static const RSAPublicKey {name}_rsa_key = {{",
     f"  .len = 0x20,",
     f"  .n0inv = {n0inv}U,",
     f"  .n = {to_c_uint32(n)},",
@@ -149,9 +149,10 @@ common_flags += [f'-DGITVERSION=\\"{get_version(BUILDER, BUILD_TYPE)}\\"']
 
 certs = [get_key_header(n) for n in ["debug", "release"]]
 with open("board/obj/cert.h", "w") as f:
-  f.write("#pragma once\n\n")
+  f.write("#ifndef BOARD_OBJ_CERT_H\n#define BOARD_OBJ_CERT_H\n\n")
   for cert in certs:
     f.write("\n".join(cert) + "\n")
+  f.write("\n#endif  // BOARD_OBJ_CERT_H\n")
 
 # Packet version defines: SHA hash of the files that define the health and CAN packet formats
 def version_hash(path):

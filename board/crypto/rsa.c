@@ -104,7 +104,7 @@ static void modpow(const RSAPublicKey* key,
     // Convert from big endian byte array to little endian word array.
     for (i = 0; i < key->len; ++i) {
         uint32_t tmp =
-            (inout[((key->len - 1 - i) * 4) + 0] << 24) |
+            ((uint32_t)inout[((key->len - 1 - i) * 4) + 0] << 24) |
             (inout[((key->len - 1 - i) * 4) + 1] << 16) |
             (inout[((key->len - 1 - i) * 4) + 2] << 8) |
             (inout[((key->len - 1 - i) * 4) + 3] << 0);

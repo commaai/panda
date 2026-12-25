@@ -1,5 +1,5 @@
-#define VERS_TAG 0x53524556
-#define MIN_VERSION 2
+#define VERS_TAG 0x53524556U
+#define MIN_VERSION 2U
 
 // ********************* Includes *********************
 #include "board/config.h"
@@ -17,20 +17,53 @@
 #include "board/obj/cert.h"
 #include "board/flasher.h"
 
+// linker symbol, see stm32h7x5_flash.ld. the app's length in bytes, its vector table, and the signature at its end
+extern const uint8_t app_start[APP_FLASH_SIZE];
+
+typedef void (*app_reset_handler)(void);
+
+// called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s
+void initialize_hardware_early(void);
 void initialize_hardware_early(void) {
   early_initialization();
 }
 
+#if PERMANENT_FAULTS != 0U
 // no CAN or safety mode in the bootstub
-void fault_safe_state(void) {
+static void fault_safe_state(void) {
 }
+#endif
 
-void fail(void) {
-  soft_flasher_start();
+static bool app_verify(void) {
+  bool ret = false;
+
+  // validate length, the version is in the last bytes of the signed area
+  uint32_t len;
+  BYTE_ARRAY_TO_WORD(len, &app_start[0]);
+  if ((len >= 12U) && (len <= (APP_FLASH_SIZE - (uint32_t)RSANUMBYTES))) {
+    // compute SHA hash, without the length word
+    uint32_t signed_len = len - 4U;
+    uint8_t digest[SHA_DIGEST_SIZE] = {0};
+    (void)SHA_hash(&app_start[4], (int)signed_len, digest);
+
+    uint32_t tag;
+    uint32_t version;
+    BYTE_ARRAY_TO_WORD(tag, &app_start[len - 8U]);
+    BYTE_ARRAY_TO_WORD(version, &app_start[len - 4U]);
+    if ((tag == VERS_TAG) && (version >= MIN_VERSION)) {
+      // verify RSA signature
+      ret = RSA_verify(&release_rsa_key, &app_start[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0;
+
+      // allow debug if built from source
+#ifdef ALLOW_DEBUG
+      if (!ret) {
+        ret = RSA_verify(&debug_rsa_key, &app_start[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0;
+      }
+#endif
+    }
+  }
+  return ret;
 }
-
-// know where to sig check
-extern void *app_start[];
 
 int main(void) {
   // Init interrupt table
@@ -40,45 +73,19 @@ int main(void) {
   clock_init();
   detect_board_type();
 
-
   if (enter_bootloader_mode == ENTER_SOFTLOADER_MAGIC) {
     enter_bootloader_mode = 0;
     soft_flasher_start();
   }
 
-  // validate length
-  int len = (int)app_start[0];
-  if ((len < 8) || (len > (0x1000000 - 0x4000 - 4 - RSANUMBYTES))) goto fail;
-
-  // compute SHA hash
-  uint8_t digest[SHA_DIGEST_SIZE];
-  SHA_hash(&app_start[1], len-4, digest);
-
-  // verify version, last bytes in the signed area
-  uint32_t vers[2] = {0};
-  memcpy(&vers, ((void*)&app_start[0]) + len - sizeof(vers), sizeof(vers));
-  if (vers[0] != VERS_TAG || vers[1] < MIN_VERSION) {
-    goto fail;
+  if (app_verify()) {
+    // jump to flash
+    app_reset_handler app_reset = *(const app_reset_handler *)(APP_START_ADDRESS + 4U);
+    if (app_reset != NULL) {
+      app_reset();
+    }
+  } else {
+    soft_flasher_start();
   }
-
-  // verify RSA signature
-  if (RSA_verify(&release_rsa_key, ((void*)&app_start[0]) + len, RSANUMBYTES, digest, SHA_DIGEST_SIZE)) {
-    goto good;
-  }
-
-  // allow debug if built from source
-#ifdef ALLOW_DEBUG
-  if (RSA_verify(&debug_rsa_key, ((void*)&app_start[0]) + len, RSANUMBYTES, digest, SHA_DIGEST_SIZE)) {
-    goto good;
-  }
-#endif
-
-// here is a failure
-fail:
-  fail();
-  return 0;
-good:
-  // jump to flash
-  ((void(*)(void)) app_start[1])();
   return 0;
 }

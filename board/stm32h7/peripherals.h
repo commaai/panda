@@ -2,7 +2,7 @@
 #define BOARD_STM32H7_PERIPHERALS_H
 
 #ifdef BOOTSTUB
-void gpio_usb_init(void) {
+static void gpio_usb_init(void) {
 #else
 static void gpio_usb_init(void) {
 #endif
@@ -54,7 +54,7 @@ static inline void common_init_gpio(void) {
 }
 
 #ifdef BOOTSTUB
-void flasher_peripherals_init(void) {
+static void flasher_peripherals_init(void) {
   RCC->AHB1ENR |= RCC_AHB1ENR_USB1OTGHSEN;
 
   // SPI + DMA
