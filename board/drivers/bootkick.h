@@ -21,7 +21,7 @@ static void bootkick_tick(bool ignition, bool recent_heartbeat) {
     // disable bootkick once openpilot is up
     boot_state = BOOT_STANDBY;
   } else {
-
+    // no change
   }
 
   /*

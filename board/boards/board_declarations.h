@@ -46,8 +46,8 @@ struct board {
 };
 
 // never NULL: detect_board_type() picks the board before anything uses it, and doesn't return without one
-static const struct board board_red;
-static const struct board *current_board = &board_red;
+static const board board_red;
+static const board *current_board = &board_red;
 
 // ******************* Definitions ********************
 // These should match the enums in cereal/log.capnp and __init__.py

@@ -18,6 +18,14 @@
 #include "BLDC_controller_data.c"
 #include "rtwtypes.h"
 
+static inline int32_t clamp_i32(int32_t x, int32_t low, int32_t high) {
+  return (x > high) ? high : ((x < low) ? low : x);
+}
+
+static inline float abs_f32(float a) {
+  return (a > 0.0f) ? a : -a;
+}
+
 static RT_MODEL rtM_Left_Obj;
 static RT_MODEL rtM_Right_Obj;
 

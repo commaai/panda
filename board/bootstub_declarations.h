@@ -5,7 +5,6 @@
 static void print(const char *a){ UNUSED(a); }
 static void puth(unsigned int i){ UNUSED(i); }
 static void hexdump(const uint8_t *a, int l){ UNUSED(a); UNUSED(l); }
-__attribute__((unused)) static void puth4(unsigned int i){ UNUSED(i); }
 typedef struct board board;
 typedef struct harness_configuration harness_configuration;
 

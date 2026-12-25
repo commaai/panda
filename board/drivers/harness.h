@@ -141,8 +141,8 @@ static inline void harness_tick(void) {
 
 static inline void harness_init(void) {
   // init OBD_SBUx_RELAY
-  set_gpio_output_type(current_board->harness_config->GPIO_relay_SBU1, current_board->harness_config->pin_relay_SBU1, OUTPUT_TYPE_OPEN_DRAIN);
-  set_gpio_output_type(current_board->harness_config->GPIO_relay_SBU2, current_board->harness_config->pin_relay_SBU2, OUTPUT_TYPE_OPEN_DRAIN);
+  set_gpio_open_drain(current_board->harness_config->GPIO_relay_SBU1, current_board->harness_config->pin_relay_SBU1);
+  set_gpio_open_drain(current_board->harness_config->GPIO_relay_SBU2, current_board->harness_config->pin_relay_SBU2);
   set_gpio_output(current_board->harness_config->GPIO_relay_SBU1, current_board->harness_config->pin_relay_SBU1, true);
   set_gpio_output(current_board->harness_config->GPIO_relay_SBU2, current_board->harness_config->pin_relay_SBU2, true);
 

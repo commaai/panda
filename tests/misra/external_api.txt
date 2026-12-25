@@ -53,5 +53,7 @@ comms_can_write
 comms_can_reset
 
 # shared driver macros that only the body firmware uses
-OUTPUT_TYPE_PUSH_PULL
 FAULT_INTERRUPT_RATE_EXTI
+
+# only used when PERMANENT_FAULTS isn't 0
+FAULT_STATUS_PERMANENT

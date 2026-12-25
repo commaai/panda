@@ -27,7 +27,7 @@ static bool fdcan_request_init(FDCAN_GlobalTypeDef *FDCANx) {
 
 // CAN_SM_0
 static void fdcan_track_config(FDCAN_GlobalTypeDef *FDCANx) {
-  volatile uint32_t *regs[] = {&(FDCANx->NBTP), &(FDCANx->DBTP), &(FDCANx->IE), &(FDCANx->ILS), &(FDCANx->ILE), &(FDCANx->GFC),
+  volatile uint32_t *const regs[] = {&(FDCANx->NBTP), &(FDCANx->DBTP), &(FDCANx->IE), &(FDCANx->ILS), &(FDCANx->ILE), &(FDCANx->GFC),
                                &(FDCANx->SIDFC), &(FDCANx->XIDFC), &(FDCANx->RXF0C), &(FDCANx->RXESC), &(FDCANx->TXBC), &(FDCANx->TXESC)};
   for (uint8_t i = 0U; i < (sizeof(regs) / sizeof(regs[0])); i++) {
     register_set(regs[i], *regs[i], 0xFFFFFFFFU);
@@ -187,10 +187,9 @@ static bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
     FDCANx->GFC &= ~(FDCAN_GFC_ANFS); // Accept standard frames to FIFO 0
 
     uint32_t RxFIFO0SA = FDCAN_START_ADDRESS + (can_number * FDCAN_OFFSET);
-    uint32_t TxFIFOSA = RxFIFO0SA + (FDCAN_RX_FIFO_0_EL_CNT * FDCAN_RX_FIFO_0_EL_SIZE);
 
     // RX FIFO 0
-    FDCANx->RXF0C |= (FDCAN_RX_FIFO_0_OFFSET + (can_number * FDCAN_OFFSET_W)) << FDCAN_RXF0C_F0SA_Pos;
+    FDCANx->RXF0C |= (can_number * FDCAN_OFFSET_W) << FDCAN_RXF0C_F0SA_Pos;
     FDCANx->RXF0C |= FDCAN_RX_FIFO_0_EL_CNT << FDCAN_RXF0C_F0S_Pos;
     // RX FIFO 0 switch to non-blocking (overwrite) mode
     FDCANx->RXF0C |= FDCAN_RXF0C_F0OM;
@@ -200,7 +199,7 @@ static bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
     FDCANx->TXBC |= FDCAN_TX_FIFO_EL_CNT << FDCAN_TXBC_TFQS_Pos;
 
     // Flush allocated RAM
-    uint32_t EndAddress = TxFIFOSA + (FDCAN_TX_FIFO_EL_CNT * FDCAN_TX_FIFO_EL_SIZE);
+    uint32_t EndAddress = RxFIFO0SA + FDCAN_OFFSET;
     for (uint32_t RAMcounter = RxFIFO0SA; RAMcounter < EndAddress; RAMcounter += 4U) {
         *(uint32_t *)(RAMcounter) = 0x00000000;
     }

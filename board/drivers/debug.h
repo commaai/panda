@@ -15,9 +15,7 @@ static bool debug_get_char(char *elem) {
 
   ENTER_CRITICAL();
   if (debug_write_ptr != debug_read_ptr) {
-    if (elem != NULL) {
-      *elem = debug_buffer[debug_read_ptr];
-    }
+    *elem = debug_buffer[debug_read_ptr];
     debug_read_ptr = (debug_read_ptr + 1U) % DEBUG_BUFFER_SIZE;
     ret = true;
   }
@@ -39,11 +37,13 @@ static void putch(const char a) {
 }
 
 static void print(const char *a) {
-  for (const char *in = a; *in != '\0'; in++) {
+  const char *in = a;
+  while (*in != '\0') {
     if (*in == '\n') {
       putch('\r');
     }
     putch(*in);
+    in++;
   }
 }
 
@@ -59,20 +59,14 @@ static void puth(unsigned int i) {
 }
 
 static void hexdump(const uint8_t *a, int l) {
-  if (a != NULL) {
-    for (int i=0; i < l; i++) {
-      if ((i != 0) && ((i % 16) == 0)) {
-        print("\n");
-      }
-      puthx(a[i], 2U);
-      print(" ");
+  for (int i=0; i < l; i++) {
+    if ((i != 0) && ((i % 16) == 0)) {
+      print("\n");
     }
+    puthx(a[i], 2U);
+    print(" ");
   }
   print("\n");
-}
-
-static inline void puth4(unsigned int i) {
-  puthx(i, 4U);
 }
 
 #endif  // BOARD_DRIVERS_DEBUG_H

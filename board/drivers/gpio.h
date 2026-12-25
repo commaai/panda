@@ -10,8 +10,6 @@
 #define PULL_UP 1
 #define PULL_DOWN 2
 
-#define OUTPUT_TYPE_PUSH_PULL 0U
-#define OUTPUT_TYPE_OPEN_DRAIN 1U
 #define GPIO_PIN_COUNT 16U
 
 static void set_gpio_mode(GPIO_TypeDef *GPIO, unsigned int pin, unsigned int mode) {
@@ -37,14 +35,8 @@ static void set_gpio_output(GPIO_TypeDef *GPIO, unsigned int pin, bool enabled) 
   EXIT_CRITICAL();
 }
 
-static void set_gpio_output_type(GPIO_TypeDef *GPIO, unsigned int pin, unsigned int output_type){
-  ENTER_CRITICAL();
-  if(output_type == OUTPUT_TYPE_OPEN_DRAIN) {
-    register_set_bits(&(GPIO->OTYPER), (1UL << pin));
-  } else {
-    register_clear_bits(&(GPIO->OTYPER), (1UL << pin));
-  }
-  EXIT_CRITICAL();
+static void set_gpio_open_drain(GPIO_TypeDef *GPIO, unsigned int pin) {
+  register_set_bits(&(GPIO->OTYPER), (1UL << pin));
 }
 
 static void set_gpio_alternate(GPIO_TypeDef *GPIO, unsigned int pin, unsigned int mode) {
@@ -75,11 +67,11 @@ static bool get_gpio_input(const GPIO_TypeDef *GPIO, unsigned int pin) {
 
 
 // Detection with internal pullup
-#define PULL_EFFECTIVE_DELAY 4096
+#define PULL_EFFECTIVE_DELAY 4096U
 static inline bool detect_with_pull(GPIO_TypeDef *GPIO, unsigned int pin, unsigned int mode) {
   set_gpio_mode(GPIO, pin, MODE_INPUT);
   set_gpio_pullup(GPIO, pin, mode);
-  volatile int i = 0;
+  volatile uint32_t i = 0U;
   while (i < PULL_EFFECTIVE_DELAY) {
     i++;
   }

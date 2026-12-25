@@ -96,7 +96,7 @@ static void red_init(void) {
   set_gpio_mode(GPIOB, 1, MODE_ANALOG);
 
   // B14: usb load switch, enabled by pull resistor on board, obsolete for red panda
-  set_gpio_output_type(GPIOB, 14, OUTPUT_TYPE_OPEN_DRAIN);
+  set_gpio_open_drain(GPIOB, 14);
   set_gpio_pullup(GPIOB, 14, PULL_UP);
   set_gpio_mode(GPIOB, 14, MODE_OUTPUT);
   set_gpio_output(GPIOB, 14, true);

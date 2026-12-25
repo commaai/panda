@@ -89,15 +89,19 @@ void dotstar_show(void) {
   dotstar_send_end_frame(DOTSTAR_LED_COUNT);
 }
 
+static void set_gpio_push_pull(GPIO_TypeDef *GPIO, unsigned int pin) {
+  register_clear_bits(&(GPIO->OTYPER), (1UL << pin));
+}
+
 void dotstar_init(void) {
   set_gpio_pullup(DOTSTAR_CLK_PORT, DOTSTAR_CLK_PIN, PULL_NONE);
-  set_gpio_output_type(DOTSTAR_CLK_PORT, DOTSTAR_CLK_PIN, OUTPUT_TYPE_PUSH_PULL);
+  set_gpio_push_pull(DOTSTAR_CLK_PORT, DOTSTAR_CLK_PIN);
   set_gpio_mode(DOTSTAR_CLK_PORT, DOTSTAR_CLK_PIN, MODE_OUTPUT);
   register_set(&(DOTSTAR_CLK_PORT->OSPEEDR), GPIO_OSPEEDR_OSPEED5, GPIO_OSPEEDR_OSPEED5_Msk);
   dotstar_set_clk(false);
 
   set_gpio_pullup(DOTSTAR_DATA_PORT, DOTSTAR_DATA_PIN, PULL_NONE);
-  set_gpio_output_type(DOTSTAR_DATA_PORT, DOTSTAR_DATA_PIN, OUTPUT_TYPE_PUSH_PULL);
+  set_gpio_push_pull(DOTSTAR_DATA_PORT, DOTSTAR_DATA_PIN);
   set_gpio_mode(DOTSTAR_DATA_PORT, DOTSTAR_DATA_PIN, MODE_OUTPUT);
   register_set(&(DOTSTAR_DATA_PORT->OSPEEDR), GPIO_OSPEEDR_OSPEED5, GPIO_OSPEEDR_OSPEED5_Msk);
   dotstar_set_data(false);

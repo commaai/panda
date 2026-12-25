@@ -95,7 +95,7 @@ static bool i2c_read_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg_addr, uint8
 }
 
 static bool i2c_set_reg_bits(I2C_TypeDef *I2C, uint8_t address, uint8_t reg_addr, uint8_t bits) {
-  uint8_t value;
+  uint8_t value = 0U;
   bool ret = i2c_read_reg(I2C, address, reg_addr, &value);
   if(ret) {
     ret = i2c_write_reg(I2C, address, reg_addr, value | bits);
@@ -104,7 +104,7 @@ static bool i2c_set_reg_bits(I2C_TypeDef *I2C, uint8_t address, uint8_t reg_addr
 }
 
 static bool i2c_clear_reg_bits(I2C_TypeDef *I2C, uint8_t address, uint8_t reg_addr, uint8_t bits) {
-  uint8_t value;
+  uint8_t value = 0U;
   bool ret = i2c_read_reg(I2C, address, reg_addr, &value);
   if (ret) {
     ret = i2c_write_reg(I2C, address, reg_addr, value & (uint8_t) (~bits));
@@ -113,7 +113,7 @@ static bool i2c_clear_reg_bits(I2C_TypeDef *I2C, uint8_t address, uint8_t reg_ad
 }
 
 static bool i2c_set_reg_mask(I2C_TypeDef *I2C, uint8_t address, uint8_t reg_addr, uint8_t value, uint8_t mask) {
-  uint8_t old_value;
+  uint8_t old_value = 0U;
   bool ret = i2c_read_reg(I2C, address, reg_addr, &old_value);
   if(ret) {
     ret = i2c_write_reg(I2C, address, reg_addr, (old_value & (uint8_t) (~mask)) | (value & mask));

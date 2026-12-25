@@ -6,6 +6,7 @@ static void process_can(uint8_t can_number) { }
 //int safety_tx_hook(CANPacket_t *to_send) { return 1; }
 
 typedef struct harness_configuration harness_configuration;
+typedef struct board board;
 static void can_tx_comms_resume_usb(void) { };
 static void can_tx_comms_resume_spi(void) { };
 static void mpu_safety_open(void) { }

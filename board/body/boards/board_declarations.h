@@ -56,6 +56,6 @@ struct board {
 #define OBDC_IGNITION_ON_PIN  11
 
 extern struct board board_body;
-static const struct board *current_board = &board_body;
+static const board *current_board = &board_body;
 
 #endif  // BOARD_BODY_BOARDS_BOARD_DECLARATIONS_H

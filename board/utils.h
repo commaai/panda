@@ -20,20 +20,12 @@ static inline uint8_t clamp_u8(uint8_t x, uint8_t low, uint8_t high) {
   return (x > high) ? high : ((x < low) ? low : x);
 }
 
-static inline int32_t clamp_i32(int32_t x, int32_t low, int32_t high) {
-  return (x > high) ? high : ((x < low) ? low : x);
-}
-
 static inline float clamp_f32(float x, float low, float high) {
   return (x > high) ? high : ((x < low) ? low : x);
 }
 
 static inline int32_t abs_i32(int32_t a) {
   return (a > 0) ? a : -a;
-}
-
-static inline float abs_f32(float a) {
-  return (a > 0.0f) ? a : -a;
 }
 
 // STM32 HAL defines this
