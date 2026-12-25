@@ -57,7 +57,10 @@
 #define PERMANENT_FAULTS 0U
 
 // a bit can be raised from several places, so each logs where it was raised
-#define fault_occurred_value(fault, value) fault_occurred_at((fault), (value), __FILE__, __LINE__)
+// cppcheck-suppress misra-c2025-20.10 ; the only way to have the line number in the log string
+#define FAULT_STR(x) #x
+#define FAULT_XSTR(x) FAULT_STR(x)
+#define fault_occurred_value(fault, value) fault_occurred_at((fault), (value), __FILE__ ":" FAULT_XSTR(__LINE__))
 #if PERMANENT_FAULTS != 0U
 static void fault_safe_state(void);
 #endif

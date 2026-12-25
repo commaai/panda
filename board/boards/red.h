@@ -99,6 +99,8 @@ static const board board_red = {
 };
 
 // never NULL: detect_board_type() picks the board before anything uses it, and doesn't return without one
+// detect_board_type() sets it before the first use, and halts on unknown boards. It isn't NULL until then, since address 0
+// is ITCM RAM: reading it wouldn't fault, and each use would need a check for rule 1.3.
 static const board *current_board = &board_red;
 
 // tres and cuatro use the same pins

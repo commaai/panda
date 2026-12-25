@@ -58,11 +58,11 @@ static void set_power_save_state(bool enable) {
 
 // the core sleeps until the next interrupt, in stop mode if SLEEPDEEP is set
 static inline void wait_for_interrupt(void) {
-  // cppcheck-suppress misra-c2012-1.2 ; CMSIS __WFI() is inline assembly
+  // cppcheck-suppress misra-c2025-dir-1.2 ; CMSIS __WFI() is inline assembly
   __WFI();
 }
 
-static void enter_stop_mode(void) {
+static _Noreturn void enter_stop_mode(void) {
   // the SPI CS interrupt shares an IRQ with the FDCAN3 RX wakeup line, and doesn't clear its pending bit
   nvic_disable(EXTI15_10_IRQn);
 

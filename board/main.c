@@ -109,6 +109,12 @@ void initialize_hardware_early(void) {
   early_initialization();
 }
 
+// cppcheck-suppress misra-c2025-dir-1.2 ; not inlined, so nothing uses the FPU before it's enabled
+static void __attribute__ ((noinline)) enable_fpu(void) {
+  // enable the FPU
+  SCB->CPACR |= ((3UL << (10U * 2U)) | (3UL << (11U * 2U)));
+}
+
 // go into SILENT when heartbeat isn't received for this amount of seconds.
 #define HEARTBEAT_IGNITION_CNT_ON 5U
 #define HEARTBEAT_IGNITION_CNT_OFF 2U
@@ -306,6 +312,9 @@ int main(void) {
   current_board->init();
   current_board->set_can_mode(CAN_MODE_NORMAL);
   harness_init();
+
+  // panda has an FPU, let's use it!
+  enable_fpu();
 
   microsecond_timer_init();
 
