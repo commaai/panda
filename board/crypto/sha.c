@@ -25,90 +25,155 @@
 ** ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-// Reduced from mincrypt to the one-shot hash that the bootstub uses. Optimized for minimal code size.
+// Optimized for minimal code size.
+
+void *memcpy(void *str1, const void *str2, unsigned int n);
 
 #include "sha.h"
 
-typedef struct {
-  uint32_t state[5];
-  uint32_t w[16];   // the current block, as big endian words
-  uint32_t count;   // bytes so far
-} sha_ctx;
+#define rol(bits, value) (((value) << (bits)) | ((value) >> (32 - (bits))))
 
-static uint32_t rol(uint32_t value, uint32_t bits) {
-  return (value << bits) | (value >> (32U - bits));
-}
+static void SHA1_Transform(SHA_CTX* ctx) {
+    uint32_t W[80] = {0};
+    uint32_t A, B, C, D, E;
+    uint8_t* p = ctx->buf;
+    int t;
 
-static void sha_transform(sha_ctx *ctx) {
-  uint32_t a = ctx->state[0];
-  uint32_t b = ctx->state[1];
-  uint32_t c = ctx->state[2];
-  uint32_t d = ctx->state[3];
-  uint32_t e = ctx->state[4];
-
-  for (uint32_t t = 0U; t < 80U; t++) {
-    // the message schedule only looks back 16 words, so it's expanded in place
-    if (t >= 16U) {
-      uint32_t x = ctx->w[(t + 13U) % 16U] ^ ctx->w[(t + 8U) % 16U] ^ ctx->w[(t + 2U) % 16U] ^ ctx->w[t % 16U];
-      ctx->w[t % 16U] = rol(x, 1U);
+    for(t = 0; t < 16; ++t) {
+        uint32_t tmp =  *p++ << 24;
+        tmp |= *p++ << 16;
+        tmp |= *p++ << 8;
+        tmp |= *p++;
+        W[t] = tmp;
     }
 
-    uint32_t tmp = rol(a, 5U) + e + ctx->w[t % 16U];
-    if (t < 20U) {
-      tmp += (d ^ (b & (c ^ d))) + 0x5A827999U;
-    } else if (t < 40U) {
-      tmp += (b ^ c ^ d) + 0x6ED9EBA1U;
-    } else if (t < 60U) {
-      tmp += ((b & c) | (d & (b | c))) + 0x8F1BBCDCU;
-    } else {
-      tmp += (b ^ c ^ d) + 0xCA62C1D6U;
+    for(; t < 80; t++) {
+        W[t] = rol(1,W[t-3] ^ W[t-8] ^ W[t-14] ^ W[t-16]);
     }
 
-    e = d;
-    d = c;
-    c = rol(b, 30U);
-    b = a;
-    a = tmp;
-  }
+    A = ctx->state[0];
+    B = ctx->state[1];
+    C = ctx->state[2];
+    D = ctx->state[3];
+    E = ctx->state[4];
 
-  ctx->state[0] += a;
-  ctx->state[1] += b;
-  ctx->state[2] += c;
-  ctx->state[3] += d;
-  ctx->state[4] += e;
+    for(t = 0; t < 80; t++) {
+        uint32_t tmp = rol(5,A) + E + W[t];
+
+        if (t < 20)
+            tmp += (D^(B&(C^D))) + 0x5A827999;
+        else if ( t < 40)
+            tmp += (B^C^D) + 0x6ED9EBA1;
+        else if ( t < 60)
+            tmp += ((B&C)|(D&(B|C))) + 0x8F1BBCDC;
+        else
+            tmp += (B^C^D) + 0xCA62C1D6;
+
+        E = D;
+        D = C;
+        C = rol(30,B);
+        B = A;
+        A = tmp;
+    }
+
+    ctx->state[0] += A;
+    ctx->state[1] += B;
+    ctx->state[2] += C;
+    ctx->state[3] += D;
+    ctx->state[4] += E;
 }
 
-static void sha_update(sha_ctx *ctx, uint8_t byte) {
-  uint32_t i = (ctx->count / 4U) % 16U;
-  ctx->w[i] = (ctx->w[i] << 8U) | byte;
-  ctx->count += 1U;
-  if ((ctx->count % 64U) == 0U) {
-    sha_transform(ctx);
-  }
+static const HASH_VTAB SHA_VTAB = {
+    SHA_init,
+    SHA_update,
+    SHA_final,
+    SHA_hash,
+    SHA_DIGEST_SIZE
+};
+
+void SHA_init(SHA_CTX* ctx) {
+    ctx->f = &SHA_VTAB;
+    ctx->state[0] = 0x67452301;
+    ctx->state[1] = 0xEFCDAB89;
+    ctx->state[2] = 0x98BADCFE;
+    ctx->state[3] = 0x10325476;
+    ctx->state[4] = 0xC3D2E1F0;
+    ctx->count = 0;
 }
 
-void SHA_hash(const uint8_t *data, uint32_t len, uint8_t *digest) {
-  sha_ctx ctx = {
-    .state = {0x67452301U, 0xEFCDAB89U, 0x98BADCFEU, 0x10325476U, 0xC3D2E1F0U},
-    .w = {0},
-    .count = 0U,
-  };
 
-  for (uint32_t i = 0U; i < len; i++) {
-    sha_update(&ctx, data[i]);
-  }
+void SHA_update(SHA_CTX* ctx, const void* data, int len) {
+    int i = (int) (ctx->count & 63);
+    const uint8_t* p = (const uint8_t*)data;
 
-  // pad with a 1 bit and zeros up to the length in bits, 64 bits big endian
-  sha_update(&ctx, 0x80U);
-  while ((ctx.count % 64U) != 56U) {
-    sha_update(&ctx, 0U);
-  }
-  const uint32_t bits[2] = {len >> 29U, len << 3U};
-  for (uint32_t i = 0U; i < 8U; i++) {
-    sha_update(&ctx, (uint8_t)(bits[i / 4U] >> (24U - (8U * (i % 4U)))));
-  }
+    ctx->count += len;
 
-  for (uint32_t i = 0U; i < SHA_DIGEST_SIZE; i++) {
-    digest[i] = (uint8_t)(ctx.state[i / 4U] >> (24U - (8U * (i % 4U))));
-  }
+    while (len--) {
+        ctx->buf[i++] = *p++;
+        if (i == 64) {
+            SHA1_Transform(ctx);
+            i = 0;
+        }
+    }
+}
+
+
+const uint8_t* SHA_final(SHA_CTX* ctx) {
+    uint8_t *p = ctx->buf;
+    uint64_t cnt = ctx->count * 8;
+    int i;
+
+    SHA_update(ctx, (uint8_t*)"\x80", 1);
+    while ((ctx->count & 63) != 56) {
+        SHA_update(ctx, (uint8_t*)"\0", 1);
+    }
+
+    /* Hack - right shift operator with non const argument requires
+     *        libgcc.a which is missing in EON
+     *        thus expanding for loop from
+
+              for (i = 0; i < 8; ++i) {
+                  uint8_t tmp = (uint8_t) (cnt >> ((7 - i) * 8));
+                  SHA_update(ctx, &tmp, 1);
+              }
+
+              to
+     */
+
+    uint8_t tmp = 0;
+    tmp = (uint8_t) (cnt >> ((7 - 0) * 8));
+    SHA_update(ctx, &tmp, 1);
+    tmp = (uint8_t) (cnt >> ((7 - 1) * 8));
+    SHA_update(ctx, &tmp, 1);
+    tmp = (uint8_t) (cnt >> ((7 - 2) * 8));
+    SHA_update(ctx, &tmp, 1);
+    tmp = (uint8_t) (cnt >> ((7 - 3) * 8));
+    SHA_update(ctx, &tmp, 1);
+    tmp = (uint8_t) (cnt >> ((7 - 4) * 8));
+    SHA_update(ctx, &tmp, 1);
+    tmp = (uint8_t) (cnt >> ((7 - 5) * 8));
+    SHA_update(ctx, &tmp, 1);
+    tmp = (uint8_t) (cnt >> ((7 - 6) * 8));
+    SHA_update(ctx, &tmp, 1);
+    tmp = (uint8_t) (cnt >> ((7 - 7) * 8));
+    SHA_update(ctx, &tmp, 1);
+
+    for (i = 0; i < 5; i++) {
+        uint32_t tmp = ctx->state[i];
+        *p++ = tmp >> 24;
+        *p++ = tmp >> 16;
+        *p++ = tmp >> 8;
+        *p++ = tmp >> 0;
+    }
+
+    return ctx->buf;
+}
+
+/* Convenience function */
+const uint8_t* SHA_hash(const void* data, int len, uint8_t* digest) {
+    SHA_CTX ctx = {0};
+    SHA_init(&ctx);
+    SHA_update(&ctx, data, len);
+    memcpy(digest, SHA_final(&ctx), SHA_DIGEST_SIZE);
+    return digest;
 }
