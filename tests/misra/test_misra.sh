@@ -14,6 +14,7 @@ if [ -z "${SKIP_BUILD}" ]; then
   scons
 fi
 
+FAILED=0
 misra() {
   # exits with 1 on findings and 2 on analysis or usage errors
   # opendbc's safety code is checked by opendbc's own MISRA test
@@ -23,16 +24,29 @@ misra() {
          -D__GNUC__=9 -DGITVERSION='"misra"' -DHEALTH_PACKET_VERSION=0x1U -DCAN_PACKET_VERSION_HASH=0x1U \
          --inline-suppr \
          --suppressions-list $DIR/suppressions.txt \
-         --external-api $DIR/external_api.txt \
          "$@"; then
     printf "${RED}** FAILED: MISRA violations or analysis errors!${NC}\n"
-    exit 1
+    FAILED=1
   fi
 }
 
 printf "\n${GREEN}** PANDA H7 CODE **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx $PANDA_DIR/board/main.c
+misra -DSTM32H7 -DSTM32H725xx --external-api $DIR/external_api.txt $PANDA_DIR/board/main.c
 printf "\n${GREEN}** PANDA H7 CODE with ALLOW_DEBUG **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG $PANDA_DIR/board/main.c
+misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG --external-api $DIR/external_api.txt $PANDA_DIR/board/main.c
+
+# the other builds share headers and adopted code, see the suppressions
+SHARED="--suppressions-list $DIR/suppressions_builds.txt --suppressions-list $DIR/suppressions_adopted.txt"
+BOOTSTUB="$PANDA_DIR/board/bootstub.c $PANDA_DIR/board/crypto/rsa.c $PANDA_DIR/board/crypto/sha.c"
+printf "\n${GREEN}** BODY H7 CODE **${NC}\n"
+misra -DSTM32H7 -DSTM32H725xx -DPANDA_BODY $SHARED --external-api $DIR/external_api_body.txt $PANDA_DIR/board/body/main.c
+printf "\n${GREEN}** PANDA H7 BOOTSTUB **${NC}\n"
+misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB $SHARED --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
+printf "\n${GREEN}** BODY H7 BOOTSTUB **${NC}\n"
+misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB -DPANDA_BODY $SHARED --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
+
+if [ "$FAILED" -ne 0 ]; then
+  exit 1
+fi
 
 printf "\n${GREEN}Success!${NC} took $SECONDS seconds\n"

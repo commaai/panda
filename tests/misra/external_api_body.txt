@@ -1,0 +1,35 @@
+# external_api.txt for the body firmware, board/body/main.c
+
+# called from the vector table, fault handlers and reset handler in board/stm32h7/startup_stm32h7x5xx.s
+handle_interrupt
+hardfault_record
+initialize_hardware_early
+nmi_record
+
+# linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
+app_start
+enter_bootloader_mode
+fault_cookie
+fault_cfsr
+fault_addr
+fault_pc
+safety_start
+stack_guard
+
+# the vector table in board/stm32h7/startup_stm32h7x5xx.s
+g_pfnVectors
+
+# memset and memcpy are also called by code that the compiler generates
+memset
+memcpy
+
+# declared with external linkage by opendbc's safety code, which uses it
+microsecond_timer_get
+
+# called by the CAN tests through tests/libpanda
+can_pop
+can_push
+can_slots_empty
+comms_can_read
+comms_can_write
+comms_can_reset

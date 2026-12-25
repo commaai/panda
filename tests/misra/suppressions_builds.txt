@@ -1,0 +1,22 @@
+# For the body and the bootstubs, on top of suppressions.txt.
+#
+# Advisory: these builds share headers with board/main.c and use only a part of them. The run on board/main.c reports
+# what no build uses.
+misra-c2012-2.3:*/board/drivers/*.h
+misra-c2012-2.4:*/board/drivers/*.h
+misra-c2012-2.5:*/board/drivers/*.h
+misra-c2012-2.5:*/board/stm32h7/*.h
+misra-c2012-2.5:*/board/sys/sys.h
+misra-c2012-2.3:*/board/health.h
+misra-c2012-2.4:*/board/health.h
+misra-c2012-2.5:*/board/health.h
+misra-c2012-2.5:*/board/config.h
+misra-c2012-2.5:*/board/can.h
+misra-c2012-2.3:*/board/main_definitions.h
+misra-c2012-2.3:*/board/bootstub_declarations.h
+misra-c2012-2.5:*/board/body/bldc/bldc_defs.h
+misra-c2012-2.5:*/board/body/boards/board_declarations.h
+misra-c2012-8.9:*/board/drivers/*.h
+misra-c2012-8.9:*/board/sys/faults.h
+misra-c2012-8.9:*/board/stm32h7/lladc.h
+misra-c2012-8.13:*/board/drivers/drivers.h

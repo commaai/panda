@@ -15,15 +15,11 @@ ROOT = os.path.join(HERE, "../../")
 # skip mutating these paths
 IGNORED_PATHS = (
   'board/obj',
-  'board/body',
   'board/stm32h7/inc',
   'board/fake_stm.h',
 
-  # bootstub only files
-  'board/flasher.h',
-  'board/bootstub.c',
-  'board/bootstub_declarations.h',
-  'board/stm32h7/llflash.h',
+  # adopted code, and the only headers of ours in its directory
+  'board/body/bldc',
   'board/crypto',
 )
 
