@@ -26,8 +26,8 @@
 #include "board/can_wire.h"
 
 typedef struct {
-  uint32_t ptr;
-  uint32_t tail_size;
+  uint32_t ptr;        // where the next byte goes to or comes from
+  uint32_t tail_size;  // bytes left until the end of the packet
   uint8_t data[CANPACKET_HEAD_SIZE + CANPACKET_DATA_SIZE_MAX];
 } asm_buffer;
 
@@ -50,15 +50,15 @@ uint32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   uint32_t pos = 0U;
 
   // Send tail of previous message if it is in buffer
-  if (can_read_buffer.ptr > 0U) {
-    uint32_t overflow_len = min_u32(max_len - pos, can_read_buffer.ptr);
-    (void)memcpy(&data[pos], can_read_buffer.data, overflow_len);
+  if (can_read_buffer.tail_size > 0U) {
+    uint32_t overflow_len = min_u32(max_len, can_read_buffer.tail_size);
+    (void)memcpy(data, &can_read_buffer.data[can_read_buffer.ptr], overflow_len);
+    can_read_buffer.ptr += overflow_len;
+    can_read_buffer.tail_size -= overflow_len;
     pos += overflow_len;
-    (void)memcpy(can_read_buffer.data, &can_read_buffer.data[overflow_len], can_read_buffer.ptr - overflow_len);
-    can_read_buffer.ptr -= overflow_len;
   }
 
-  if (can_read_buffer.ptr == 0U) {
+  if (can_read_buffer.tail_size == 0U) {
     // Fill rest of buffer with new data
     CANPacket_t can_packet = {0};
     while (pos < max_len) {
@@ -73,8 +73,10 @@ uint32_t comms_can_read(uint8_t *data, uint32_t max_len) {
         uint8_t pckt[CANPACKET_HEAD_SIZE + CANPACKET_DATA_SIZE_MAX] = {0};
         can_packet_serialize(&can_packet, pckt);
         (void)memcpy(&data[pos], pckt, max_len - pos);
-        can_read_buffer.ptr += pckt_len - (max_len - pos);
-        (void)memcpy(can_read_buffer.data, &pckt[(max_len - pos)], can_read_buffer.ptr);
+        // the rest goes in the next transfers
+        can_read_buffer.ptr = 0U;
+        can_read_buffer.tail_size = pckt_len - (max_len - pos);
+        (void)memcpy(can_read_buffer.data, &pckt[(max_len - pos)], can_read_buffer.tail_size);
         pos = max_len;
       }
     }
