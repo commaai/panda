@@ -5,7 +5,14 @@
 #include "board/body/body.h"
 #include "board/signature.h"
 
-static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp) {
+// Endpoint 2 is only used by the bootstub for flashing.
+void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
+  UNUSED(data);
+  UNUSED(len);
+}
+
+// cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
+int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
   static const char version[] = GITVERSION;
   uint32_t resp_len = 0;
 
@@ -90,7 +97,7 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
   if (reset) {
     NVIC_SystemReset();
   }
-  return resp_len;
+  return (int)resp_len;
 }
 
 #endif  // BOARD_BODY_MAIN_COMMS_H

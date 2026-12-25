@@ -38,6 +38,7 @@ static void body_can_send_motor_speeds(uint8_t bus, float left_speed_rpm, float 
   pkt.data[4] = 0U;
   pkt.data[5] = 0U;
   pkt.data[6] = counter;
+  can_set_checksum(&pkt);
   can_send(&pkt, bus, true);
   counter++;
 }
@@ -51,6 +52,7 @@ static void body_can_send_var_values(uint8_t bus, bool motors_enabled, uint8_t f
                  (motors_enabled ? 2U : 0U) | ((fault & 0x3FU) << 2U);
   pkt.data[1] = left_z_errcode;
   pkt.data[2] = right_z_errcode;
+  can_set_checksum(&pkt);
   can_send(&pkt, bus, true);
 }
 
@@ -63,6 +65,7 @@ static void body_can_send_body_data(uint8_t bus, uint8_t mcu_temp_raw, uint16_t 
   pkt.data[1] = (uint8_t)(voltage_raw >> 8U);
   pkt.data[2] = (uint8_t)(voltage_raw & 0xFFU);
   pkt.data[3] = (charger_connected ? 1U : 0U) | ((percentage & 0x7FU) << 1U);
+  can_set_checksum(&pkt);
   can_send(&pkt, bus, true);
 }
 
@@ -115,6 +118,7 @@ static void body_can_periodic(uint32_t now, bool charging) {
     id_pkt.addr = BODY_CAN_ADDR_V2_ID;
     id_pkt.data_len_code = 1U;
     id_pkt.data[0] = 1U;
+    can_set_checksum(&id_pkt);
     can_send(&id_pkt, BODY_BUS_NUMBER, true);
 
     last_motor_speed_tx_us = now;

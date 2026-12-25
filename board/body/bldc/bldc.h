@@ -15,8 +15,11 @@
 // Matlab includes and defines - from auto-code generation
 #include "BLDC_controller.h"           /* Model's header file */
 #include "BLDC_controller.c"
+extern P    rtP_Left; // This is defined in BLDC_controller_data.c
+// cppcheck-suppress-begin misra-c2025-20.1 ; the generated files are one translation unit with this one
 #include "BLDC_controller_data.c"
 #include "rtwtypes.h"
+// cppcheck-suppress-end misra-c2025-20.1
 
 static inline int32_t clamp_i32(int32_t x, int32_t low, int32_t high) {
   return (x > high) ? high : ((x < low) ? low : x);
@@ -26,36 +29,49 @@ static inline float abs_f32(float a) {
   return (a > 0.0f) ? a : -a;
 }
 
-static DW   rtDW_Left = {0};            /* Observable states */
-static ExtU rtU_Left = {0};             /* External inputs */
-static ExtY rtY_Left = {0};             /* External outputs */
+static RT_MODEL rtM_Left_Obj = {0};
+static RT_MODEL rtM_Right_Obj = {0};
 
-static DW   rtDW_Right = {0};           /* Observable states */
-static ExtU rtU_Right = {0};            /* External inputs */
-static ExtY rtY_Right = {0};            /* External outputs */
-static P    rtP_Right = {0};            /* Parameters */
+static RT_MODEL *const rtM_Left = &rtM_Left_Obj;
+static RT_MODEL *const rtM_Right = &rtM_Right_Obj;
 
-static RT_MODEL rtM_Left = {.defaultParam = &rtP_Left, .inputs = &rtU_Left, .outputs = &rtY_Left, .dwork = &rtDW_Left};
-static RT_MODEL rtM_Right = {.defaultParam = &rtP_Right, .inputs = &rtU_Right, .outputs = &rtY_Right, .dwork = &rtDW_Right};
+static DW   rtDW_Left = {0};              /* Observable states */
+static ExtU rtU_Left = {0};               /* External inputs */
+static ExtY rtY_Left = {0};               /* External outputs */
+
+static DW   rtDW_Right = {0};             /* Observable states */
+static ExtU rtU_Right = {0};              /* External inputs */
+static ExtY rtY_Right = {0};              /* External outputs */
+static P    rtP_Right = {0};              /* Parameters */
+
+static int16_t curL_phaA = 0;
+static int16_t curL_phaC = 0;
+static int16_t curL_DC = 0;
+static int16_t curR_phaA = 0;
+static int16_t curR_phaC = 0;
+static int16_t curR_DC = 0;
+
+static bool enableFin = false;
 
 static const uint16_t pwm_res = (uint16_t)((((uint32_t)CORE_FREQ * 1000000U) / 2U) / PWM_FREQ);
 
+static uint16_t offsetcount = 0U;
+static uint32_t offsetrlA = 0U;
+static uint32_t offsetrlC = 0U;
+static uint32_t offsetrrA = 0U;
+static uint32_t offsetrrC = 0U;
+static uint32_t offsetdcl = 0U;
+static uint32_t offsetdcr = 0U;
+
 #define ADC_CHANNEL_BLDC(a, c) {.adc = (a), .channel = (c), .sample_time = SAMPLETIME_16_CYCLES, .oversampling = OVERSAMPLING_4}
 
-// compare value for a phase voltage around the middle of the period
-static uint16_t bldc_duty(int16_t phase) {
-  const int32_t res = (int32_t)pwm_res;
-  return (uint16_t)clamp_i32((int32_t)phase + (res / 2), PWM_MARGIN, res - PWM_MARGIN);
-}
-
-// commanded speed as the controller's input
-static int16_t bldc_speed_target(int rpm) {
-  int32_t target = clamp_i32(rpm, -MAX_RPM, MAX_RPM);
-  if (abs_i32(target) < RPM_DEADBAND) {
-    target = 0;
-  }
-  return (int16_t)(target * RPM_TO_UNIT);
-}
+static const adc_signal_t adc_curL_phaA = ADC_CHANNEL_BLDC(ADC2, 10U);
+static const adc_signal_t adc_curL_phaC = ADC_CHANNEL_BLDC(ADC2, 11U);
+static const adc_signal_t adc_curL_DC = ADC_CHANNEL_BLDC(ADC2, 18U);
+static const adc_signal_t adc_curR_phaA = ADC_CHANNEL_BLDC(ADC1, 7U);
+static const adc_signal_t adc_curR_phaC = ADC_CHANNEL_BLDC(ADC1, 15U);
+static const adc_signal_t adc_curR_DC = ADC_CHANNEL_BLDC(ADC1, 5U);
+static const adc_signal_t adc_batVoltage = ADC_CHANNEL_BLDC(ADC1, 4U);
 
 static uint8_t motor_get_error_code(uint8_t motor) {
   return (motor == BODY_MOTOR_LEFT) ? rtY_Left.z_errCode : rtY_Right.z_errCode;
@@ -66,8 +82,15 @@ static void motor_set_enable(bool enable) {
 }
 
 static float motor_encoder_get_speed_rpm(uint8_t motor) {
-  int16_t speed = (motor == BODY_MOTOR_LEFT) ? rtY_Left.n_mot : rtY_Right.n_mot;
-  float speed_rpm = (float)speed;
+  float speed_rpm = 0.0f;
+  if (motor == BODY_MOTOR_LEFT) {
+    speed_rpm = (float)rtY_Left.n_mot;
+  // cppcheck-suppress misra-c2025-14.3 ; the callers only ask for these two
+  } else if (motor == BODY_MOTOR_RIGHT) {
+    speed_rpm = (float)rtY_Right.n_mot;
+  } else {
+    // no such motor
+  }
 
   if (abs_f32(speed_rpm) < (float)RPM_DEADBAND) {
     speed_rpm = 0.0f;
@@ -90,10 +113,16 @@ static void bldc_init(void) {
   set_gpio_mode(GPIOA, 1, MODE_INPUT); set_gpio_pullup(GPIOA, 1, PULL_UP);
   set_gpio_mode(GPIOA, 2, MODE_INPUT); set_gpio_pullup(GPIOA, 2, PULL_UP);
 
-  BLDC_controller_initialize(&rtM_Left);
+  // Setup the model pointers for Left motor
+  rtM_Left->defaultParam = &rtP_Left;
+  rtM_Left->inputs = &rtU_Left;
+  rtM_Left->outputs = &rtY_Left;
+  rtM_Left->dwork = &rtDW_Left;
+  BLDC_controller_initialize(rtM_Left);
 
   /* Set BLDC controller parameters */
-  // b_angleMeasEna, the motor angle input, stays at 0 for the estimated angle
+  // cppcheck-suppress misra-c2025-2.2 ; 0 is its initial value too
+  rtP_Left.b_angleMeasEna       = 0;            // Motor angle input: 0 = estimated angle, 1 = measured angle
   rtP_Left.z_selPhaCurMeasABC   = 2;            // Left motor measured current phases {Green, Blue} = {iA, iB}
   rtP_Left.z_ctrlTypSel         = CTRL_TYP_SEL;
   rtP_Left.b_diagEna            = DIAG_ENA;
@@ -109,10 +138,15 @@ static void bldc_init(void) {
   rtP_Left.t_errQual            = 1280U; // 80ms at 16kHz loop rate
   rtP_Left.t_errDequal          = T_ERR_DEQUAL_CYCLES;
 
+  // Setup the model pointers for Right motor
   rtP_Right = rtP_Left; // copy parameters
   // Right motor measured current phases A & C (based on adc_curR_phaA/C definitions)
   rtP_Right.z_selPhaCurMeasABC  = 2;
-  BLDC_controller_initialize(&rtM_Right);
+  rtM_Right->defaultParam = &rtP_Right;
+  rtM_Right->inputs = &rtU_Right;
+  rtM_Right->outputs = &rtY_Right;
+  rtM_Right->dwork = &rtDW_Right;
+  BLDC_controller_initialize(rtM_Right);
 
   // Initialize GPIOs for Motor Control
   // Left Motor (TIM1): PE8(CH1N), PE9(CH1), PE10(CH2N), PE11(CH2), PE12(CH3N), PE13(CH3)
@@ -179,118 +213,122 @@ static void bldc_init(void) {
 }
 
 static void bldc_step(void) {
-  static const adc_signal_t adc_curL_phaA = ADC_CHANNEL_BLDC(ADC2, 10U);
-  static const adc_signal_t adc_curL_phaC = ADC_CHANNEL_BLDC(ADC2, 11U);
-  static const adc_signal_t adc_curL_DC = ADC_CHANNEL_BLDC(ADC2, 18U);
-  static const adc_signal_t adc_curR_phaA = ADC_CHANNEL_BLDC(ADC1, 7U);
-  static const adc_signal_t adc_curR_phaC = ADC_CHANNEL_BLDC(ADC1, 15U);
-  static const adc_signal_t adc_curR_DC = ADC_CHANNEL_BLDC(ADC1, 5U);
-  static const adc_signal_t adc_batVoltage = ADC_CHANNEL_BLDC(ADC1, 4U);
-
-  static uint16_t offsetcount = 0U;
-  static uint16_t offsetrlA = 0U;
-  static uint16_t offsetrlC = 0U;
-  static uint16_t offsetrrA = 0U;
-  static uint16_t offsetrrC = 0U;
-  static uint16_t offsetdcl = 0U;
-  static uint16_t offsetdcr = 0U;
-
   // Calibrate ADC offsets for the first few cycles
   if(offsetcount < 2000U) {  // calibrate ADC offsets
     offsetcount++;
-    uint16_t rawL_A = adc_get_raw(&adc_curL_phaA);
-    uint16_t rawL_C = adc_get_raw(&adc_curL_phaC);
-    uint16_t rawR_A = adc_get_raw(&adc_curR_phaA);
-    uint16_t rawR_C = adc_get_raw(&adc_curR_phaC);
-    uint16_t rawL_DC = adc_get_raw(&adc_curL_DC);
-    uint16_t rawR_DC = adc_get_raw(&adc_curR_DC);
+    uint32_t rawL_A = adc_get_raw(&adc_curL_phaA);
+    uint32_t rawL_C = adc_get_raw(&adc_curL_phaC);
+    uint32_t rawR_A = adc_get_raw(&adc_curR_phaA);
+    uint32_t rawR_C = adc_get_raw(&adc_curR_phaC);
+    uint32_t rawL_DC = adc_get_raw(&adc_curL_DC);
+    uint32_t rawR_DC = adc_get_raw(&adc_curR_DC);
 
     if (offsetcount == 1U) {
       offsetrlA = rawL_A; offsetrlC = rawL_C;
       offsetrrA = rawR_A; offsetrrC = rawR_C;
       offsetdcl = rawL_DC; offsetdcr = rawR_DC;
     } else {
-      offsetrlA = (uint16_t)(((uint32_t)rawL_A + offsetrlA) / 2U);
-      offsetrlC = (uint16_t)(((uint32_t)rawL_C + offsetrlC) / 2U);
-      offsetrrA = (uint16_t)(((uint32_t)rawR_A + offsetrrA) / 2U);
-      offsetrrC = (uint16_t)(((uint32_t)rawR_C + offsetrrC) / 2U);
-      offsetdcl = (uint16_t)(((uint32_t)rawL_DC + offsetdcl) / 2U);
-      offsetdcr = (uint16_t)(((uint32_t)rawR_DC + offsetdcr) / 2U);
+      offsetrlA = (rawL_A + offsetrlA) / 2U;
+      offsetrlC = (rawL_C + offsetrlC) / 2U;
+      offsetrrA = (rawR_A + offsetrrA) / 2U;
+      offsetrrC = (rawR_C + offsetrrC) / 2U;
+      offsetdcl = (rawL_DC + offsetdcl) / 2U;
+      offsetdcr = (rawR_DC + offsetdcr) / 2U;
     }
-  } else {
-    // cppcheck-suppress-begin misra-c2012-10.1 ; GCC shifts arithmetically, and the current scale includes its rounding down
-    // Get Left motor currents
-    int16_t curL_phaA = (int16_t)(((int32_t)offsetrlA - (int32_t)adc_get_raw(&adc_curL_phaA)) >> 5);
-    int16_t curL_phaC = (int16_t)(((int32_t)offsetrlC - (int32_t)adc_get_raw(&adc_curL_phaC)) >> 5);
-    int16_t curL_DC = (int16_t)(((int32_t)offsetdcl - (int32_t)adc_get_raw(&adc_curL_DC)) >> 4);
-
-    // Get Right motor currents
-    int16_t curR_phaA = (int16_t)(((int32_t)offsetrrA - (int32_t)adc_get_raw(&adc_curR_phaA)) >> 5);
-    int16_t curR_phaC = (int16_t)(((int32_t)offsetrrC - (int32_t)adc_get_raw(&adc_curR_phaC)) >> 5);
-    int16_t curR_DC = (int16_t)(((int32_t)offsetdcr - (int32_t)adc_get_raw(&adc_curR_DC)) >> 4);
-    // cppcheck-suppress-end misra-c2012-10.1
-
-    // Safety: Don't enable if offsets are bogus (e.g. ADC failed)
-    bool motors_requested = enable_motors;
-    bool enableFin = (offsetrrA != 0U) && (offsetrrC != 0U) && motors_requested;
-
-    // Read Hall Sensors
-    rtU_Left.b_hallA = get_gpio_input(GPIOB, 6) ? 0U : 1U;
-    rtU_Left.b_hallB = get_gpio_input(GPIOB, 7) ? 0U : 1U;
-    rtU_Left.b_hallC = get_gpio_input(GPIOB, 8) ? 0U : 1U;
-
-    rtU_Right.b_hallA = get_gpio_input(GPIOA, 0) ? 0U : 1U;
-    rtU_Right.b_hallB = get_gpio_input(GPIOA, 1) ? 0U : 1U;
-    rtU_Right.b_hallC = get_gpio_input(GPIOA, 2) ? 0U : 1U;
-
-    if (!enableFin) {
-      LEFT_TIM->BDTR &= ~TIM_BDTR_MOE;
-      RIGHT_TIM->BDTR &= ~TIM_BDTR_MOE;
-    } else {
-      LEFT_TIM->BDTR |= TIM_BDTR_MOE;
-      RIGHT_TIM->BDTR |= TIM_BDTR_MOE;
-    }
-
-    // read battery voltage
-    uint16_t voltage_raw = adc_get_raw(&adc_batVoltage);
-    batt_voltage_raw = voltage_raw;
-
-    uint32_t voltage_calib = ((uint32_t)voltage_raw * BAT_CALIB_REAL_VOLTAGE) / BAT_CALIB_ADC;
-    int32_t cell_deficit = ((420 * BAT_CELLS) - (int32_t)voltage_calib) / BAT_CELLS;
-    float percentage = 100.0f - (((float)cell_deficit / VOLTS_PER_PERCENT) / 100.0f);
-    // an empty or missing battery would be below 0
-    batt_percentage = (percentage > 0.0f) ? (uint16_t)percentage : 0U;
-
-    // ========================= LEFT MOTOR ===========================
-    rtU_Left.b_motEna = enableFin ? 1U : 0U;
-    rtU_Left.z_ctrlModReq  = CTRL_MOD_REQ; // Speed Mode
-    rtU_Left.r_inpTgt = bldc_speed_target(rpm_left);
-
-    rtU_Left.i_phaAB       = curL_phaA;
-    rtU_Left.i_phaBC       = curL_phaC;
-    rtU_Left.i_DCLink      = curL_DC;
-
-    BLDC_controller_step(&rtM_Left);
-
-    LEFT_TIM->CCR1 = bldc_duty(rtY_Left.DC_phaA);
-    LEFT_TIM->CCR2 = bldc_duty(rtY_Left.DC_phaB);
-    LEFT_TIM->CCR3 = bldc_duty(rtY_Left.DC_phaC);
-
-    // ========================= RIGHT MOTOR ===========================
-    rtU_Right.b_motEna = enableFin ? 1U : 0U;
-    rtU_Right.z_ctrlModReq  = CTRL_MOD_REQ; // Speed Mode
-    rtU_Right.r_inpTgt = (int16_t)-bldc_speed_target(rpm_right);
-
-    rtU_Right.i_phaAB       = curR_phaA;
-    rtU_Right.i_phaBC       = curR_phaC;
-    rtU_Right.i_DCLink      = curR_DC;
-
-    BLDC_controller_step(&rtM_Right);
-
-    RIGHT_TIM->CCR1 = bldc_duty(rtY_Right.DC_phaA);
-    RIGHT_TIM->CCR2 = bldc_duty(rtY_Right.DC_phaB);
-    RIGHT_TIM->CCR3 = bldc_duty(rtY_Right.DC_phaC);
+    return;
   }
+
+  // cppcheck-suppress-begin [misra-c2025-10.1, misra-c2025-1.3] ; ADC values are 16 bits, and GCC shifts arithmetically, the current scale includes its rounding down
+  // Get Left motor currents
+  curL_phaA = (int16_t)(((int32_t)offsetrlA - (int32_t)adc_get_raw(&adc_curL_phaA)) >> 5);
+  curL_phaC = (int16_t)(((int32_t)offsetrlC - (int32_t)adc_get_raw(&adc_curL_phaC)) >> 5);
+  curL_DC   = (int16_t)(((int32_t)offsetdcl - (int32_t)adc_get_raw(&adc_curL_DC)) >> 4);
+
+  // Get Right motor currents
+  curR_phaA = (int16_t)(((int32_t)offsetrrA - (int32_t)adc_get_raw(&adc_curR_phaA)) >> 5);
+  curR_phaC = (int16_t)(((int32_t)offsetrrC - (int32_t)adc_get_raw(&adc_curR_phaC)) >> 5);
+  curR_DC   = (int16_t)(((int32_t)offsetdcr - (int32_t)adc_get_raw(&adc_curR_DC)) >> 4);
+  // cppcheck-suppress-end [misra-c2025-10.1, misra-c2025-1.3]
+
+  // Safety: Don't enable if offsets are bogus (e.g. ADC failed)
+  // cppcheck-suppress misra-c2025-13.5 ; reading the flag has no side effect
+  if ((offsetrrA == 0U) || (offsetrrC == 0U) || !enable_motors) {
+    enableFin = false;
+  } else {
+    enableFin = true;
+  }
+
+  // Read Hall Sensors
+  rtU_Left.b_hallA = (((GPIOB->IDR >> 6) & 1U) == 0U) ? 1U : 0U;
+  rtU_Left.b_hallB = (((GPIOB->IDR >> 7) & 1U) == 0U) ? 1U : 0U;
+  rtU_Left.b_hallC = (((GPIOB->IDR >> 8) & 1U) == 0U) ? 1U : 0U;
+
+  rtU_Right.b_hallA = (((GPIOA->IDR >> 0) & 1U) == 0U) ? 1U : 0U;
+  rtU_Right.b_hallB = (((GPIOA->IDR >> 1) & 1U) == 0U) ? 1U : 0U;
+  rtU_Right.b_hallC = (((GPIOA->IDR >> 2) & 1U) == 0U) ? 1U : 0U;
+
+  if (!enableFin) {
+    LEFT_TIM->BDTR &= ~TIM_BDTR_MOE;
+    RIGHT_TIM->BDTR &= ~TIM_BDTR_MOE;
+  } else {
+    LEFT_TIM->BDTR |= TIM_BDTR_MOE;
+    RIGHT_TIM->BDTR |= TIM_BDTR_MOE;
+  }
+
+  // read battery voltage
+  batt_voltage_raw = adc_get_raw(&adc_batVoltage);
+
+  uint32_t batVoltageCalib = ((uint32_t)batt_voltage_raw * BAT_CALIB_REAL_VOLTAGE) / BAT_CALIB_ADC;
+  int32_t cell_deficit = ((420 * BAT_CELLS) - (int32_t)(int16_t)batVoltageCalib) / BAT_CELLS;
+  float percentage = 100.0f - (((float)cell_deficit / VOLTS_PER_PERCENT) / 100.0f);
+  // a conversion of a negative value saturates to 0 on this core, but is undefined in C
+  batt_percentage = (percentage > 0.0f) ? (uint16_t)percentage : 0U;
+
+  // ========================= LEFT MOTOR ===========================
+  rtU_Left.b_motEna      = enableFin ? 1U : 0U;
+  rtU_Left.z_ctrlModReq  = CTRL_MOD_REQ; // Speed Mode
+  int deadband_rpm_left = rpm_left;
+  if (abs_i32(deadband_rpm_left) < RPM_DEADBAND) {
+    deadband_rpm_left = 0;
+  }
+  rtU_Left.r_inpTgt      = (int16_t)(clamp_i32(deadband_rpm_left, -MAX_RPM, MAX_RPM) * RPM_TO_UNIT);
+
+  rtU_Left.i_phaAB       = curL_phaA;
+  rtU_Left.i_phaBC       = curL_phaC;
+  rtU_Left.i_DCLink      = curL_DC;
+
+  BLDC_controller_step(rtM_Left);
+
+  int ul = rtY_Left.DC_phaA;
+  int vl = rtY_Left.DC_phaB;
+  int wl = rtY_Left.DC_phaC;
+
+  LEFT_TIM->CCR1 = (uint16_t)clamp_i32(ul + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
+  LEFT_TIM->CCR2 = (uint16_t)clamp_i32(vl + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
+  LEFT_TIM->CCR3 = (uint16_t)clamp_i32(wl + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
+
+  // ========================= RIGHT MOTOR ===========================
+  rtU_Right.b_motEna      = enableFin ? 1U : 0U;
+  rtU_Right.z_ctrlModReq  = CTRL_MOD_REQ; // Speed Mode
+  int deadband_rpm_right = rpm_right;
+  if (abs_i32(deadband_rpm_right) < RPM_DEADBAND) {
+    deadband_rpm_right = 0;
+  }
+  rtU_Right.r_inpTgt      = (int16_t)-(clamp_i32(deadband_rpm_right, -MAX_RPM, MAX_RPM) * RPM_TO_UNIT);
+
+  rtU_Right.i_phaAB       = curR_phaA;
+  rtU_Right.i_phaBC       = curR_phaC;
+  rtU_Right.i_DCLink      = curR_DC;
+
+  BLDC_controller_step(rtM_Right);
+
+  int ur = rtY_Right.DC_phaA;
+  int vr = rtY_Right.DC_phaB;
+  int wr = rtY_Right.DC_phaC;
+
+  RIGHT_TIM->CCR1 = (uint16_t)clamp_i32(ur + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
+  RIGHT_TIM->CCR2 = (uint16_t)clamp_i32(vr + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
+  RIGHT_TIM->CCR3 = (uint16_t)clamp_i32(wr + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
 }
 
 #endif

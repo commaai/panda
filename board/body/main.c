@@ -25,8 +25,14 @@ static void fault_safe_state(void) {
 static volatile bool ignition = false;
 static volatile bool plug_charging = false;
 
+// cppcheck-suppress misra-c2025-dir-1.2 ; not inlined, so nothing uses the FPU before it's enabled
+static void __attribute__ ((noinline)) enable_fpu(void) {
+  SCB->CPACR |= ((3UL << (10U * 2U)) | (3UL << (11U * 2U)));
+}
+
 // called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s
 void initialize_hardware_early(void) {
+  enable_fpu();
   early_initialization();
 }
 
