@@ -40,7 +40,7 @@ static can_ring can_tx1_q = { .w_ptr = 0U, .r_ptr = 0U, .fifo_size = CAN_TX_BUFF
 static can_ring can_tx2_q = { .w_ptr = 0U, .r_ptr = 0U, .fifo_size = CAN_TX_BUFFER_SIZE, .elems = elems_tx2_q };
 static can_ring can_tx3_q = { .w_ptr = 0U, .r_ptr = 0U, .fifo_size = CAN_TX_BUFFER_SIZE, .elems = elems_tx3_q };
 
-static can_ring *can_queues[PANDA_CAN_CNT] = {&can_tx1_q, &can_tx2_q, &can_tx3_q};
+static can_ring *const can_queues[PANDA_CAN_CNT] = {&can_tx1_q, &can_tx2_q, &can_tx3_q};
 
 // ********************* interrupt safe queue *********************
 bool can_pop(can_ring *q, CANPacket_t *elem) {

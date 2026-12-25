@@ -83,7 +83,6 @@ int main(void) {
   clock_init();
   peripherals_init();
 
-  current_board = &board_body;
   hw_type = HW_TYPE_BODY;
 
   print("MCU UID: "); hexdump((const uint8_t *)UID_BASE, 12);

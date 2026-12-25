@@ -3,8 +3,6 @@
 
 #include "llusb_declarations.h"
 
-static USB_OTG_GlobalTypeDef *USBx = USB_OTG_HS;
-
 static void OTG_HS_IRQ_Handler(void) {
   nvic_disable(OTG_HS_IRQn);
   usb_irqhandler();
