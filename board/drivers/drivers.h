@@ -111,6 +111,7 @@ static bool timer_check(timer_check_t *check, uint32_t *dt_out);
 static void interrupt_timer_init(void);
 uint32_t microsecond_timer_get(void);
 
+// cppcheck-suppress-macro misra-c2025-2.2 ; only the panda app reads call_rate, for the host
 #define REGISTER_INTERRUPT(irq_num, func_ptr, call_rate_max, rate_fault) \
   interrupts[(irq_num)].handler = (func_ptr);  \
   interrupts[(irq_num)].call_counter = 0U;   \

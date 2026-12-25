@@ -35,6 +35,9 @@ misra-c2025-18.1:*/board/crypto/*
 misra-c2025-18.6:*/board/crypto/*
 #
 # Advisory
+misra-c2025-dir-4.4:*/board/crypto/*
+misra-c2025-dir-4.5:*/board/crypto/*
+misra-c2025-dir-4.6:*/board/crypto/*
 misra-c2025-2.4:*/board/crypto/*
 misra-c2025-2.5:*/board/crypto/*
 misra-c2025-8.7:*/board/crypto/*

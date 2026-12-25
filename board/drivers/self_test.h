@@ -250,6 +250,7 @@ static uint32_t flash_crc_len(void) {
 }
 
 static uint32_t flash_crc_stored(void) {
+  // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
   const uint8_t *p = &((const uint8_t *)app_start)[flash_crc_len()];
   return (uint32_t)p[0] | ((uint32_t)p[1] << 8U) | ((uint32_t)p[2] << 16U) | ((uint32_t)p[3] << 24U);
 }
@@ -261,6 +262,7 @@ static bool flash_test_next(uint32_t *crc_out) {
   bool ok = true;
   uint32_t len = flash_crc_len();
   uint32_t n = min_u32(FLASH_CRC_CHUNK, len - offset);
+  // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
   crc = crc32_update(crc, &((const uint8_t *)app_start)[offset], n);
   offset += n;
   if (offset >= len) {
@@ -386,6 +388,7 @@ static void self_test_init(void) {
   bool ram_ok = (self_test_cookie == SELF_TEST_PASS);
   self_test_cookie = 0U;
   uint32_t len = flash_crc_len();
+  // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
   uint32_t crc = crc32((const uint8_t *)app_start, len);
   bool flash_ok = (len != 0U) && (crc == flash_crc_stored());
   self_test_check(cpu_fpu_ok(), ram_ok, 0U, flash_ok, crc);

@@ -76,13 +76,12 @@ extern uint32_t fault_cfsr;
 extern uint32_t fault_addr;
 extern uint32_t fault_pc;
 
-// cppcheck-suppress-begin [misra-c2025-dir-1.2, misra-c2025-2.1, misra-c2025-8.4, misra-c2025-8.7] ; only called by the vector table, through inline assembly
+// cppcheck-suppress-begin [misra-c2025-dir-1.2, misra-c2025-8.4] ; only called by the vector table, through inline assembly
 // frame is the stacked r0-r3, r12, lr, pc and xpsr, panda only runs on the MSP
 static _Noreturn void fault_record(uint32_t cookie, const uint32_t *frame) {
   fault_cookie = cookie;
   if (cookie == HARDFAULT_COOKIE) {
     fault_cfsr = SCB->CFSR;
-    // cppcheck-suppress misra-c2025-13.2 ; only one of the two registers is read
     fault_addr = ((fault_cfsr & SCB_CFSR_MMARVALID_Msk) != 0U) ? SCB->MMFAR : SCB->BFAR;
   }
   // a failed stacking leaves no frame to read
@@ -106,6 +105,6 @@ __attribute__((naked)) void NMI_Handler(void) {
 __attribute__((naked)) void HardFault_Handler(void) {
   __asm volatile ("mrs r0, msp\n b hardfault_record");
 }
-// cppcheck-suppress-end [misra-c2025-dir-1.2, misra-c2025-2.1, misra-c2025-8.4, misra-c2025-8.7]
+// cppcheck-suppress-end [misra-c2025-dir-1.2, misra-c2025-8.4]
 
 #endif  // BOARD_EARLY_INIT_H

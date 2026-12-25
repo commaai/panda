@@ -23,6 +23,8 @@ misra-c2025-18.6:*/board/body/bldc/BLDC_controller.c
 # Required: the model supports control types that bldc.h doesn't select
 misra-c2025-2.1:*/board/body/bldc/BLDC_controller.c
 misra-c2025-14.3:*/board/body/bldc/BLDC_controller.c
+# Required: values that it writes on leaving a state are overwritten by the next one
+misra-c2025-2.2:*/board/body/bldc/BLDC_controller.c
 # Required: the layout of its if chains and switches
 misra-c2025-15.7:*/board/body/bldc/BLDC_controller.c
 misra-c2025-16.1:*/board/body/bldc/BLDC_controller.c
@@ -39,4 +41,8 @@ misra-c2025-8.7:*/board/body/bldc/BLDC_controller_data.c
 misra-c2025-8.9:*/board/body/bldc/BLDC_controller_data.c
 misra-c2025-8.13:*/board/body/bldc/BLDC_controller.c
 misra-c2025-2.3:*/board/body/bldc/rtwtypes.h
+# Advisory: the generator's own names for the basic types, and numbered signals
+misra-c2025-dir-4.5:*/board/body/bldc/rtwtypes.h
+misra-c2025-dir-4.5:*/board/body/bldc/BLDC_controller.h
+misra-c2025-dir-4.6:*/board/body/bldc/rtwtypes.h
 misra-c2025-2.5:*/board/body/bldc/rtwtypes.h

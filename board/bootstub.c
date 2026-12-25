@@ -46,6 +46,7 @@ int main(void) {
   }
 
   // validate length, the version is in the last bytes of the signed area and the signature follows it
+  // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
   const uint8_t *app = (const uint8_t *)app_start;
   uint32_t len = app_start[0];
   if ((len < 12U) || (len > (APP_FLASH_SIZE - (uint32_t)RSANUMBYTES))) {

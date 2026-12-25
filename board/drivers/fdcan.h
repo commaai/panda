@@ -188,7 +188,6 @@ static void can_rx(uint8_t can_number) {
     to_push.returned = 0U;
     to_push.rejected = 0U;
     to_push.extended = (uint8_t)((fifo->header[0] >> 30) & 0x1U);
-    // cppcheck-suppress misra-c2025-13.2 ; the header is in the message RAM, reading it has no side effect
     to_push.addr = ((to_push.extended != 0U) ? (fifo->header[0] & 0x1FFFFFFFU) : ((fifo->header[0] >> 18) & 0x7FFU));
     to_push.bus = bus_number;
     to_push.data_len_code = (uint8_t)((fifo->header[1] >> 16) & 0xFU);

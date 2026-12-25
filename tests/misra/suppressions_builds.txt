@@ -9,7 +9,6 @@
 misra-c2025-2.1:*/board/crc.h
 misra-c2025-2.1:*/board/drivers/can_common.h
 misra-c2025-2.1:*/board/drivers/clock_source.h
-misra-c2025-2.1:*/board/drivers/drivers.h
 misra-c2025-2.1:*/board/drivers/gpio.h
 misra-c2025-2.1:*/board/drivers/harness.h
 misra-c2025-2.1:*/board/drivers/interrupts.h

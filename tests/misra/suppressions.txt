@@ -6,8 +6,6 @@
 # reported where the macros are used, all over the drivers, so it can't be scoped to the CMSIS headers.
 misra-c2025-11.4
 #
-# Required: _Noreturn is on the list of features to avoid, but rule 17.11 asks for it on functions that don't return
-misra-c2025-1.4
 # Advisory: each board is one object in its own header, and detect_board_type() is the only function
 # that names them, to pick the one current_board points to
 misra-c2025-8.9:*/board/boards/*.h

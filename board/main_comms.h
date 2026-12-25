@@ -307,6 +307,7 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
     case 0xeb:
       // cppcheck-suppress misra-c2025-dir-1.2 ; an undefined instruction, the one fault C can't cause on purpose
       __builtin_trap();
+      // cppcheck-suppress misra-c2025-2.1 ; a trap doesn't return, but rule 16.3 needs the break after it
       break;
     // **** 0xec: inject NMI, for testing
     case 0xec:
