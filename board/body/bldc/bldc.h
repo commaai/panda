@@ -26,21 +26,17 @@ static inline float abs_f32(float a) {
   return (a > 0.0f) ? a : -a;
 }
 
-static RT_MODEL rtM_Left_Obj;
-static RT_MODEL rtM_Right_Obj;
+static DW   rtDW_Left = {0};            /* Observable states */
+static ExtU rtU_Left = {0};             /* External inputs */
+static ExtY rtY_Left = {0};             /* External outputs */
 
-static RT_MODEL *const rtM_Left = &rtM_Left_Obj;
-static RT_MODEL *const rtM_Right = &rtM_Right_Obj;
+static DW   rtDW_Right = {0};           /* Observable states */
+static ExtU rtU_Right = {0};            /* External inputs */
+static ExtY rtY_Right = {0};            /* External outputs */
+static P    rtP_Right = {0};            /* Parameters */
 
-static DW   rtDW_Left;                  /* Observable states */
-static ExtU rtU_Left;                   /* External inputs */
-static ExtY rtY_Left;                   /* External outputs */
-extern P    rtP_Left; // This is defined in BLDC_controller_data.c
-
-static DW   rtDW_Right;                 /* Observable states */
-static ExtU rtU_Right;                  /* External inputs */
-static ExtY rtY_Right;                  /* External outputs */
-static P    rtP_Right;                  /* Parameters */
+static RT_MODEL rtM_Left = {.defaultParam = &rtP_Left, .inputs = &rtU_Left, .outputs = &rtY_Left, .dwork = &rtDW_Left};
+static RT_MODEL rtM_Right = {.defaultParam = &rtP_Right, .inputs = &rtU_Right, .outputs = &rtY_Right, .dwork = &rtDW_Right};
 
 static const uint16_t pwm_res = (uint16_t)((((uint32_t)CORE_FREQ * 1000000U) / 2U) / PWM_FREQ);
 
@@ -54,8 +50,11 @@ static uint16_t bldc_duty(int16_t phase) {
 
 // commanded speed as the controller's input
 static int16_t bldc_speed_target(int rpm) {
-  int32_t target = (abs_i32(rpm) < RPM_DEADBAND) ? 0 : rpm;
-  return (int16_t)(clamp_i32(target, -MAX_RPM, MAX_RPM) * RPM_TO_UNIT);
+  int32_t target = clamp_i32(rpm, -MAX_RPM, MAX_RPM);
+  if (abs_i32(target) < RPM_DEADBAND) {
+    target = 0;
+  }
+  return (int16_t)(target * RPM_TO_UNIT);
 }
 
 static uint8_t motor_get_error_code(uint8_t motor) {
@@ -91,15 +90,10 @@ static void bldc_init(void) {
   set_gpio_mode(GPIOA, 1, MODE_INPUT); set_gpio_pullup(GPIOA, 1, PULL_UP);
   set_gpio_mode(GPIOA, 2, MODE_INPUT); set_gpio_pullup(GPIOA, 2, PULL_UP);
 
-  // Setup the model pointers for Left motor
-  rtM_Left->defaultParam = &rtP_Left;
-  rtM_Left->inputs = &rtU_Left;
-  rtM_Left->outputs = &rtY_Left;
-  rtM_Left->dwork = &rtDW_Left;
-  BLDC_controller_initialize(rtM_Left);
+  BLDC_controller_initialize(&rtM_Left);
 
   /* Set BLDC controller parameters */
-  rtP_Left.b_angleMeasEna       = 0;            // Motor angle input: 0 = estimated angle, 1 = measured angle
+  // b_angleMeasEna, the motor angle input, stays at 0 for the estimated angle
   rtP_Left.z_selPhaCurMeasABC   = 2;            // Left motor measured current phases {Green, Blue} = {iA, iB}
   rtP_Left.z_ctrlTypSel         = CTRL_TYP_SEL;
   rtP_Left.b_diagEna            = DIAG_ENA;
@@ -115,15 +109,10 @@ static void bldc_init(void) {
   rtP_Left.t_errQual            = 1280U; // 80ms at 16kHz loop rate
   rtP_Left.t_errDequal          = T_ERR_DEQUAL_CYCLES;
 
-  // Setup the model pointers for Right motor
   rtP_Right = rtP_Left; // copy parameters
   // Right motor measured current phases A & C (based on adc_curR_phaA/C definitions)
   rtP_Right.z_selPhaCurMeasABC  = 2;
-  rtM_Right->defaultParam = &rtP_Right;
-  rtM_Right->inputs = &rtU_Right;
-  rtM_Right->outputs = &rtY_Right;
-  rtM_Right->dwork = &rtDW_Right;
-  BLDC_controller_initialize(rtM_Right);
+  BLDC_controller_initialize(&rtM_Right);
 
   // Initialize GPIOs for Motor Control
   // Left Motor (TIM1): PE8(CH1N), PE9(CH1), PE10(CH2N), PE11(CH2), PE12(CH3N), PE13(CH3)
@@ -199,34 +188,34 @@ static void bldc_step(void) {
   static const adc_signal_t adc_batVoltage = ADC_CHANNEL_BLDC(ADC1, 4U);
 
   static uint16_t offsetcount = 0U;
-  static uint32_t offsetrlA = 0U;
-  static uint32_t offsetrlC = 0U;
-  static uint32_t offsetrrA = 0U;
-  static uint32_t offsetrrC = 0U;
-  static uint32_t offsetdcl = 0U;
-  static uint32_t offsetdcr = 0U;
+  static uint16_t offsetrlA = 0U;
+  static uint16_t offsetrlC = 0U;
+  static uint16_t offsetrrA = 0U;
+  static uint16_t offsetrrC = 0U;
+  static uint16_t offsetdcl = 0U;
+  static uint16_t offsetdcr = 0U;
 
   // Calibrate ADC offsets for the first few cycles
   if(offsetcount < 2000U) {  // calibrate ADC offsets
     offsetcount++;
-    uint32_t rawL_A = adc_get_raw(&adc_curL_phaA);
-    uint32_t rawL_C = adc_get_raw(&adc_curL_phaC);
-    uint32_t rawR_A = adc_get_raw(&adc_curR_phaA);
-    uint32_t rawR_C = adc_get_raw(&adc_curR_phaC);
-    uint32_t rawL_DC = adc_get_raw(&adc_curL_DC);
-    uint32_t rawR_DC = adc_get_raw(&adc_curR_DC);
+    uint16_t rawL_A = adc_get_raw(&adc_curL_phaA);
+    uint16_t rawL_C = adc_get_raw(&adc_curL_phaC);
+    uint16_t rawR_A = adc_get_raw(&adc_curR_phaA);
+    uint16_t rawR_C = adc_get_raw(&adc_curR_phaC);
+    uint16_t rawL_DC = adc_get_raw(&adc_curL_DC);
+    uint16_t rawR_DC = adc_get_raw(&adc_curR_DC);
 
     if (offsetcount == 1U) {
       offsetrlA = rawL_A; offsetrlC = rawL_C;
       offsetrrA = rawR_A; offsetrrC = rawR_C;
       offsetdcl = rawL_DC; offsetdcr = rawR_DC;
     } else {
-      offsetrlA = (rawL_A + offsetrlA) / 2U;
-      offsetrlC = (rawL_C + offsetrlC) / 2U;
-      offsetrrA = (rawR_A + offsetrrA) / 2U;
-      offsetrrC = (rawR_C + offsetrrC) / 2U;
-      offsetdcl = (rawL_DC + offsetdcl) / 2U;
-      offsetdcr = (rawR_DC + offsetdcr) / 2U;
+      offsetrlA = (uint16_t)(((uint32_t)rawL_A + offsetrlA) / 2U);
+      offsetrlC = (uint16_t)(((uint32_t)rawL_C + offsetrlC) / 2U);
+      offsetrrA = (uint16_t)(((uint32_t)rawR_A + offsetrrA) / 2U);
+      offsetrrC = (uint16_t)(((uint32_t)rawR_C + offsetrrC) / 2U);
+      offsetdcl = (uint16_t)(((uint32_t)rawL_DC + offsetdcl) / 2U);
+      offsetdcr = (uint16_t)(((uint32_t)rawR_DC + offsetdcr) / 2U);
     }
   } else {
     // cppcheck-suppress-begin misra-c2012-10.1 ; GCC shifts arithmetically, and the current scale includes its rounding down
@@ -281,7 +270,7 @@ static void bldc_step(void) {
     rtU_Left.i_phaBC       = curL_phaC;
     rtU_Left.i_DCLink      = curL_DC;
 
-    BLDC_controller_step(rtM_Left);
+    BLDC_controller_step(&rtM_Left);
 
     LEFT_TIM->CCR1 = bldc_duty(rtY_Left.DC_phaA);
     LEFT_TIM->CCR2 = bldc_duty(rtY_Left.DC_phaB);
@@ -296,7 +285,7 @@ static void bldc_step(void) {
     rtU_Right.i_phaBC       = curR_phaC;
     rtU_Right.i_DCLink      = curR_DC;
 
-    BLDC_controller_step(rtM_Right);
+    BLDC_controller_step(&rtM_Right);
 
     RIGHT_TIM->CCR1 = bldc_duty(rtY_Right.DC_phaA);
     RIGHT_TIM->CCR2 = bldc_duty(rtY_Right.DC_phaB);

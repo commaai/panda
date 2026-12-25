@@ -384,6 +384,9 @@ struct tag_RTM {
   DW *dwork;
 };
 
+/* Parameters of the left motor, in BLDC_controller_data.c */
+extern P rtP_Left;
+
 /* Constant parameters (auto storage) */
 extern const ConstP rtConstP;
 

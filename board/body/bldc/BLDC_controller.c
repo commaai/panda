@@ -391,8 +391,8 @@ void Debounce_Filter_Init(DW_Debounce_Filter *localDW)
 void Debounce_Filter(boolean_T rtu_u, uint16_T rtu_tAcv, uint16_T rtu_tDeacv,
                      boolean_T *rty_y, DW_Debounce_Filter *localDW)
 {
-  uint16_T rtb_Sum1_n;
-  boolean_T rtb_RelationalOperator_g;
+  uint16_T rtb_Sum1_n = 0U;
+  boolean_T rtb_RelationalOperator_g = 0U;
 
   /* Outputs for Atomic SubSystem: '<S21>/either_edge' */
   either_edge(rtu_u, &rtb_RelationalOperator_g, &localDW->either_edge_p);
