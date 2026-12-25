@@ -5,7 +5,7 @@
 
 // **** libc ****
 
-// cppcheck-suppress misra-c2012-1.2 ; no inlining keeps the busy loop timing constant
+// cppcheck-suppress misra-c2025-dir-1.2 ; no inlining keeps the busy loop timing constant
 FLASH_LINE_ALIGNED __attribute__((noinline)) static void delay(uint32_t a) {
   // loop is 2.6x faster when 32-byte aligned (ART accelerator prefetches flash in 32-byte chunks)
   uint32_t n = a * 13U / 5U;
@@ -28,7 +28,7 @@ static inline void assert_fatal(bool condition, const char *msg) {
 // GCC emits calls to memset and memcpy for struct copies and initializers, even with -fno-builtin.
 // They keep the standard names and signatures, so their void pointers become byte and word pointers.
 // Nothing in them can bound the pointers: like the standard's, they rely on the size the caller passes.
-// cppcheck-suppress-begin [misra-c2012-21.2, misra-c2012-11.5, misra-c2012-1.3, misra-c2012-18.1] ; the standard functions GCC calls
+// cppcheck-suppress-begin [misra-c2025-5.10, misra-c2025-11.5, misra-c2025-1.3, misra-c2025-18.1, misra-c2025-8.3, misra-c2025-8.5] ; the standard functions GCC calls, crypto/sha.c declares memcpy itself
 void *memset(void *str, int c, unsigned int n);
 void *memcpy(void *dest, const void *src, unsigned int len);
 
@@ -76,11 +76,12 @@ void *memcpy(void *dest, const void *src, unsigned int len) {
   }
   return dest;
 }
-// cppcheck-suppress-end [misra-c2012-21.2, misra-c2012-11.5, misra-c2012-1.3, misra-c2012-18.1]
+// cppcheck-suppress-end [misra-c2025-5.10, misra-c2025-11.5, misra-c2025-1.3, misra-c2025-18.1, misra-c2025-8.3, misra-c2025-8.5]
 
 static inline bool bytes_equal(const uint8_t *a, const uint8_t *b, uint32_t len) {
   bool equal = true;
   for (uint32_t i = 0U; (i < len) && equal; i++) {
+    // cppcheck-suppress misra-c2025-18.1 ; len is the size of both, the caller passes it
     equal = (a[i] == b[i]);
   }
   return equal;

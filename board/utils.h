@@ -3,13 +3,15 @@
 
 #include <stddef.h>
 
-// places an object in a linker section, for buffers that must live in a RAM region other than the DTCM
-// cppcheck-suppress-macro misra-c2012-1.2 ; ISO C has no way to choose the section of an object
+// places an object in a linker section, for buffers that must live in a RAM region other than the DTCM.
+// These sections are NOLOAD and the startup code doesn't clear them: an initializer there has to be zero, which is what
+// ram_test_startup leaves in all of the RAM
+// cppcheck-suppress-macro misra-c2025-dir-1.2 ; ISO C has no way to choose the section of an object
 #define SECTION(name) __attribute__((section(name)))
 
 // code runs from flash without an instruction cache, and flash is read in 32-byte lines: a small loop that
 // crosses a line boundary fetches two lines on every iteration, so hot loops start on a line instead
-// cppcheck-suppress-macro misra-c2012-1.2 ; ISO C has no way to align a function
+// cppcheck-suppress-macro misra-c2025-dir-1.2 ; ISO C has no way to align a function
 #define FLASH_LINE_ALIGNED __attribute__((aligned(32)))
 
 static inline uint32_t min_u32(uint32_t a, uint32_t b) {
@@ -25,6 +27,7 @@ static inline float clamp_f32(float x, float low, float high) {
 }
 
 static inline int32_t abs_i32(int32_t a) {
+  // cppcheck-suppress misra-c2025-1.3 ; the callers' values come from 16 bits, far from INT32_MIN
   return (a > 0) ? a : -a;
 }
 

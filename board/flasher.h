@@ -3,21 +3,21 @@
 
 // from the linker script
 #define APP_START_ADDRESS 0x8020000U
-#define APP_FLASH_SIZE 0xE0000U  // sectors 1 to 7
-// the app's length in bytes, its vector table, and the signature at its end
-extern const uint8_t app_start[APP_FLASH_SIZE];
+extern const uint32_t app_start[APP_FLASH_SIZE / 4U];
 
 _Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in one USB packet");
 
-// where the next write goes, NULL until the flash is unlocked
+// flasher state variables
 static uint32_t *prog_ptr = NULL;
+// cppcheck-suppress misra-c2025-8.9 ; next to prog_ptr, they're set together
+static bool unlocked = false;
 
-static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp) {
+// cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
+int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
   static const char version[] = GITVERSION;
-  uint32_t resp_len = 12U;
+  int resp_len = 0xc;
 
   // flasher machine
-  uint32_t prog_addr = (uint32_t)prog_ptr;
   resp[0] = 0xffU;
   resp[1] = 0U;
   resp[2] = req->request;
@@ -26,9 +26,9 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
   resp[5] = 0xadU;
   resp[6] = 0xd0U;
   resp[7] = 0x0dU;
-  WORD_TO_BYTE_ARRAY(&resp[8], prog_addr);
+  WORD_TO_BYTE_ARRAY(&resp[8], (uint32_t)prog_ptr);
 
-  bool reset = false;
+  // cppcheck-suppress-begin misra-c2025-2.1 ; a reset doesn't return, but rule 16.3 needs the break after it
   switch (req->request) {
     // **** 0xb0: flasher echo
     case 0xb0:
@@ -41,14 +41,13 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
         resp[1] = 0xffU;
       }
       led_set(LED_GREEN, true);
+      unlocked = true;
       prog_ptr = (uint32_t *)APP_START_ADDRESS;
       break;
     // **** 0xb2: erase sector
     case 0xb2:
-      if (prog_ptr != NULL) {
-        if (flash_erase_sector((uint8_t)req->param1)) {
-          resp[1] = 0xffU;
-        }
+      if (flash_erase_sector((uint8_t)req->param1, unlocked)) {
+        resp[1] = 0xffU;
       }
       break;
     // **** 0xc1: get hardware type
@@ -75,47 +74,55 @@ static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp)
     // **** 0xd1: enter bootloader mode
     case 0xd1:
       // this allows reflashing of the bootstub
-      if (req->param1 == 0U) {
-        print("-> entering bootloader\n");
-        enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
-        NVIC_SystemReset();
-      } else if (req->param1 == 1U) {
-        print("-> entering softloader\n");
-        enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
-        NVIC_SystemReset();
-      } else {
-        // unknown mode
-        print("Bootloader mode invalid\n");
+      switch (req->param1) {
+        case 0U:
+          print("-> entering bootloader\n");
+          enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
+          NVIC_SystemReset();
+          break;
+        case 1U:
+          print("-> entering softloader\n");
+          enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
+          NVIC_SystemReset();
+          break;
+        default:
+          // no such mode
+          break;
       }
       break;
     // **** 0xd6: get version
     case 0xd6:
       (void)memcpy(resp, version, sizeof(version));
-      resp_len = sizeof(version) - 1U;
+      resp_len = (int)sizeof(version) - 1;
       break;
     // **** 0xd8: reset ST
     case 0xd8:
-      reset = true;
+      flush_write_buffer();
+      NVIC_SystemReset();
       break;
     default:
-      // unknown request, only the header above
+      // unknown request, only the echo above
       break;
   }
-  if (reset) {
-    flush_write_buffer();
-    NVIC_SystemReset();
-  }
+  // cppcheck-suppress-end misra-c2025-2.1
   return resp_len;
 }
 
-// cppcheck-suppress misra-c2012-8.13 ; the app's writes to data, and they share the prototype
-uint32_t comms_can_read(uint8_t *data, uint32_t max_len) {
+void comms_can_write(const uint8_t *data, uint32_t len) {
   UNUSED(data);
-  UNUSED(max_len);
-  return 0U;
+  UNUSED(len);
 }
 
-static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
+// cppcheck-suppress misra-c2025-8.13 ; the app's writes to data, and they share the prototype
+int comms_can_read(uint8_t *data, uint32_t max_len) {
+  UNUSED(data);
+  UNUSED(max_len);
+  return 0;
+}
+
+static void refresh_can_tx_slots_available(void) {}
+
+void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
   led_set(LED_RED, false);
   for (uint32_t i = 0U; i < (len / 4U); i++) {
     // nothing to write to before the unlock or past the end of the flash
@@ -129,7 +136,8 @@ static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
   led_set(LED_RED, true);
 }
 
-static void soft_flasher_start(void) {
+
+static _Noreturn void soft_flasher_start(void) {
   print("\n\n\n************************ FLASHER START ************************\n");
   print("MCU UID: "); hexdump((const uint8_t *)UID_BASE, 12);
 

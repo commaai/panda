@@ -42,9 +42,13 @@ separate IRQs for RX and TX.
 #define INTERRUPT_TIMER TIM6
 
 #define PROVISION_CHUNK_ADDRESS 0x080FFFE0U
+// sectors 1 to 7, the app with its signature at the end
+#define APP_FLASH_SIZE 0xE0000U
+
 #define DEVICE_SERIAL_NUMBER_ADDRESS 0x080FFFC0U
 
 #include "board/can.h"
+#include "board/comms_definitions.h"
 
 #ifndef BOOTSTUB
   #include "board/main_definitions.h"
@@ -62,6 +66,7 @@ separate IRQs for RX and TX.
 
 #include "board/drivers/gpio.h"
 #include "board/stm32h7/peripherals.h"
+#include "board/stm32h7/interrupt_handlers.h"
 #include "board/drivers/timers.h"
 
 #if !defined(BOOTSTUB)
