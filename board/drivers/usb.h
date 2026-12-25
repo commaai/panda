@@ -216,14 +216,14 @@ static void usb_setup(void) {
     0x03, 0x01 // Serial Number, Num Configurations
   };
 
-  static uint8_t device_qualifier[] = {
+  static const uint8_t device_qualifier[] = {
     0x0a, USB_DESC_TYPE_DEVICE_QUALIFIER, //Length, Type
     0x10, 0x02, // bcdUSB max version of USB supported (2.1)
     0xFF, 0xFF, 0xFF, 0x40, // bDeviceClass, bDeviceSubClass, bDeviceProtocol, bMaxPacketSize0
     0x01, 0x00 // bNumConfigurations, bReserved
   };
 
-  static uint8_t configuration_desc[] = {
+  static const uint8_t configuration_desc[] = {
     DSCR_CONFIG_LEN, USB_DESC_TYPE_CONFIGURATION, // Length, Type,
     TOUSBORDER(0x0045U), // Total Len (uint16)
     0x01, 0x01, STRING_OFFSET_ICONFIGURATION, // Num Interface, Config Value, Configuration
@@ -337,7 +337,7 @@ static void usb_setup(void) {
   //   https://wicg.github.io/webusb/#webusb-platform-capability-descriptor
   //   https://github.com/sowbug/weblight/blob/192ad7a0e903542e2aa28c607d98254a12a6399d/firmware/webusb.c
   //   https://os.mbed.com/users/larsgk/code/USBDevice_WebUSB/file/1d8a6665d607/WebUSBDevice/
-  static uint8_t binary_object_store_desc[] = {
+  static const uint8_t binary_object_store_desc[] = {
     // BOS header
     BINARY_OBJECT_STORE_DESCRIPTOR_LENGTH, // bLength, this is only the length of the header
     BINARY_OBJECT_STORE_DESCRIPTOR, // bDescriptorType
