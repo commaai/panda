@@ -89,7 +89,7 @@ static bool cpu_fpu_ok(void) {
 
 // The RAM tests walk every RAM by its address, whatever objects are there. The linker script bounds the regions, and ITCM
 // starts at address 0, so C can't express that these accesses are valid.
-// cppcheck-suppress-begin [misra-c2012-1.3, misra-c2012-18.1] ; accesses by address to the linker script's RAM regions
+// cppcheck-suppress-begin [misra-c2025-1.3, misra-c2025-18.1] ; accesses by address to the linker script's RAM regions
 
 // march c-, word wide
 static bool ram_test_march(volatile uint32_t *p, uint32_t n, uint32_t bg) {
@@ -241,7 +241,7 @@ static void ram_scrub_next(void) {
   }
 }
 
-// cppcheck-suppress-end [misra-c2012-1.3, misra-c2012-18.1]
+// cppcheck-suppress-end [misra-c2025-1.3, misra-c2025-18.1]
 
 // board/crypto/sign.py: length, image, crc32 of everything before it, version tag and version, signature
 static uint32_t flash_crc_len(void) {
