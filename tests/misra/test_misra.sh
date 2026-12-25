@@ -35,15 +35,17 @@ misra -DSTM32H7 -DSTM32H725xx --external-api $DIR/external_api.txt $PANDA_DIR/bo
 printf "\n${GREEN}** PANDA H7 CODE with ALLOW_DEBUG **${NC}\n"
 misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG --external-api $DIR/external_api.txt $PANDA_DIR/board/main.c
 
-# the other builds share headers and adopted code, see the suppressions
-SHARED="--suppressions-list $DIR/suppressions_builds.txt --suppressions-list $DIR/suppressions_adopted.txt"
+# the other builds use a part of the headers they share with board/main.c
+SHARED="--suppressions-list $DIR/suppressions_builds.txt"
 BOOTSTUB="$PANDA_DIR/board/bootstub.c $PANDA_DIR/board/crypto/rsa.c $PANDA_DIR/board/crypto/sha.c"
 printf "\n${GREEN}** BODY H7 CODE **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx -DPANDA_BODY $SHARED --external-api $DIR/external_api_body.txt $PANDA_DIR/board/body/main.c
+misra -DSTM32H7 -DSTM32H725xx -DPANDA_BODY $SHARED --suppressions-list $DIR/suppressions_generated.txt \
+      --external-api $DIR/external_api_body.txt $PANDA_DIR/board/body/main.c
 printf "\n${GREEN}** PANDA H7 BOOTSTUB **${NC}\n"
 misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB $SHARED --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
 printf "\n${GREEN}** BODY H7 BOOTSTUB **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB -DPANDA_BODY $SHARED --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
+misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB -DPANDA_BODY $SHARED --suppressions-list $DIR/suppressions_body_bootstub.txt \
+      --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
 
 if [ "$FAILED" -ne 0 ]; then
   exit 1

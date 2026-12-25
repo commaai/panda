@@ -18,28 +18,28 @@ IGNORED_PATHS = (
   'board/stm32h7/inc',
   'board/fake_stm.h',
 
-  # adopted code, and the only headers of ours in its directory
-  'board/body/bldc',
-  'board/crypto',
+  # generated code, see suppressions_generated.txt
+  'board/body/bldc/BLDC_controller',
+  'board/body/bldc/rtwtypes.h',
 )
 
 mutations = [
   # no mutation, should pass
   (None, None, None, False),
-  ("board/stm32h7/llfdcan.h", "misra-c2012-15.5", lambda s: s.replace("return ret;", "if (true) { return ret; } else { return false; }"), True),
+  ("board/stm32h7/llfdcan.h", "15.6", lambda s: s.replace("return ret;", "if (ret) return true; return false;"), True),
 ]
 
 patterns = [
-  ("misra-c2012-13.3", lambda s: s + "\nvoid test(int tmp) { int tmp2 = tmp++ + 2; if (tmp2) {;}}\n"),
-  ("misra-c2012-13.4", lambda s: s + "\nint test(int x, int y) { return (x=2) && (y=2); }\n"),
-  ("misra-c2012-13.5", lambda s: s + "\nvoid test(int tmp) { if (true && tmp++) {;} }\n"),
-  ("misra-c2012-13.6", lambda s: s + "\nvoid test(int tmp) { if (sizeof(tmp++)) {;} }\n"),
-  ("misra-c2012-14.1", lambda s: s + "\nvoid test(float len) { for (float j = 0; j < len; j++) {;} }\n"),
-  ("misra-c2012-14.4", lambda s: s + "\nvoid test(int len) { if (len - 8) {;} }\n"),
-  ("misra-c2012-16.4", lambda s: s + "\nvoid test(int temp) {switch (temp) { case 1: ; }}\n"),
-  ("misra-c2012-17.8", lambda s: s + "\nvoid test(int cnt) { for (cnt=0;;cnt++) {;} }\n"),
-  ("misra-c2012-20.4", lambda s: s + "\n#define auto 1\n"),
-  ("misra-c2012-20.5", lambda s: s + "\n#define TEST 1\n#undef TEST\n"),
+  ("13.3", lambda s: s + "\nvoid test(int tmp) { int tmp2 = tmp++ + 2; if (tmp2) {;}}\n"),
+  ("13.4", lambda s: s + "\nint test(int x, int y) { return (x=2) && (y=2); }\n"),
+  ("13.5", lambda s: s + "\nvoid test(int tmp) { if (true && tmp++) {;} }\n"),
+  ("13.6", lambda s: s + "\nvoid test(int tmp) { if (sizeof(tmp++)) {;} }\n"),
+  ("14.1", lambda s: s + "\nvoid test(float len) { for (float j = 0; j < len; j++) {;} }\n"),
+  ("14.4", lambda s: s + "\nvoid test(int len) { if (len - 8) {;} }\n"),
+  ("16.4", lambda s: s + "\nvoid test(int temp) {switch (temp) { case 1: ; }}\n"),
+  ("17.8", lambda s: s + "\nvoid test(int cnt) { for (cnt=0;;cnt++) {;} }\n"),
+  ("20.4", lambda s: s + "\n#define auto 1\n"),
+  ("20.5", lambda s: s + "\n#define TEST 1\n#undef TEST\n"),
 ]
 
 all_files = glob.glob('board/**', root_dir=ROOT, recursive=True)
@@ -57,7 +57,7 @@ mutations = [mutations[0]] + rng.sample(mutations[1:], min(2, len(mutations) - 1
 
 def apply_mutation(content, transform):
   # keep the added code inside the include guard, so it is only added once
-  m = re.search(r"^#endif  // BOARD_\w+_H\n\Z", content, re.MULTILINE)
+  m = re.search(r"^#endif(  // \w+_H_?)?\n\Z", content, re.MULTILINE)
   if m is None:
     return transform(content)
   return transform(content[:m.start()]) + "\n" + content[m.start():]
@@ -96,7 +96,8 @@ def mutation_test(index):
     _, rule, _, should_fail = mutations[index]
     self.assertEqual(result.returncode != 0, should_fail, result.stdout)
     if should_fail:
-      self.assertIn(rule, result.stdout, "MISRA test failed but not for the correct violation")
+      # the ID names the edition too, misra-c2012-13.3 or misra-c2025-13.3
+      self.assertRegex(result.stdout, rf": misra-c\d+-{re.escape(rule)} ", "MISRA test failed but not for the correct violation")
   test.__doc__ = f"MISRA mutation: {mutations[index][:2]}"
   return test
 

@@ -1,0 +1,6 @@
+# For the body's bootstub, on top of suppressions_builds.txt.
+#
+# Advisory: it uses only a part of the body's own headers. The run on board/body/main.c includes them and reports what
+# is unused there.
+misra-c2012-2.5:*/board/body/bldc/bldc_defs.h
+misra-c2012-2.5:*/board/body/boards/board_declarations.h

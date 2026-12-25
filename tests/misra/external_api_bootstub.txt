@@ -27,5 +27,3 @@ can_pop
 can_push
 can_slots_empty
 comms_can_read
-comms_can_write
-comms_can_reset
