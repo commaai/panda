@@ -1,40 +1,42 @@
-# Deviations for the motor controller, C code that Simulink Coder generates from its model. The code is only changed by
-# generating it again, so these can't be fixed here. No mandatory rule is listed, a deviation from those isn't possible,
+# Deviations for the motor controller, C code that Simulink Coder generates from its model. The code is changed by
+# generating it again, so these aren't fixed here. The exception is rule 9.1, which is mandatory: the initializers of
+# rtb_Sum1_n and rtb_RelationalOperator_g in Debounce_Filter() are added by hand, add them again after generating it.
+# No mandatory rule is listed, a deviation from those isn't possible,
 # and every rule that isn't listed is checked. What calls it, bldc.h, is checked like the rest.
 #
 # Required: the generator works with its own fixed-point types and scaling rather than the essential types, and shifts
 # negative values to scale them, which GCC defines as arithmetic
-misra-c2012-10.1:*/board/body/bldc/BLDC_controller.c
-misra-c2012-10.3:*/board/body/bldc/BLDC_controller.c
-misra-c2012-10.4:*/board/body/bldc/BLDC_controller.c
-misra-c2012-10.6:*/board/body/bldc/BLDC_controller.c
-misra-c2012-10.7:*/board/body/bldc/BLDC_controller.c
-misra-c2012-10.8:*/board/body/bldc/BLDC_controller.c
-misra-c2012-12.2:*/board/body/bldc/BLDC_controller.c
-misra-c2012-14.4:*/board/body/bldc/BLDC_controller.c
+misra-c2025-10.1:*/board/body/bldc/BLDC_controller.c
+misra-c2025-10.3:*/board/body/bldc/BLDC_controller.c
+misra-c2025-10.4:*/board/body/bldc/BLDC_controller.c
+misra-c2025-10.6:*/board/body/bldc/BLDC_controller.c
+misra-c2025-10.7:*/board/body/bldc/BLDC_controller.c
+misra-c2025-10.8:*/board/body/bldc/BLDC_controller.c
+misra-c2025-12.2:*/board/body/bldc/BLDC_controller.c
+misra-c2025-14.4:*/board/body/bldc/BLDC_controller.c
 # Required: that signed results stay in range, divisors aren't zero and lookups stay in their tables follows from the
 # signal ranges in the model, and can't be shown from the code
-misra-c2012-1.3:*/board/body/bldc/BLDC_controller.c
-misra-c2012-18.1:*/board/body/bldc/BLDC_controller.c
+misra-c2025-1.3:*/board/body/bldc/BLDC_controller.c
+misra-c2025-18.1:*/board/body/bldc/BLDC_controller.c
 # Required: takes an output parameter for the address of a caller's object that outlives it, but only copies the value
-misra-c2012-18.6:*/board/body/bldc/BLDC_controller.c
+misra-c2025-18.6:*/board/body/bldc/BLDC_controller.c
 # Required: the model supports control types that bldc.h doesn't select
-misra-c2012-2.1:*/board/body/bldc/BLDC_controller.c
-misra-c2012-14.3:*/board/body/bldc/BLDC_controller.c
+misra-c2025-2.1:*/board/body/bldc/BLDC_controller.c
+misra-c2025-14.3:*/board/body/bldc/BLDC_controller.c
 # Required: the layout of its if chains and switches
-misra-c2012-15.7:*/board/body/bldc/BLDC_controller.c
-misra-c2012-16.1:*/board/body/bldc/BLDC_controller.c
-misra-c2012-16.4:*/board/body/bldc/BLDC_controller.c
+misra-c2025-15.7:*/board/body/bldc/BLDC_controller.c
+misra-c2025-16.1:*/board/body/bldc/BLDC_controller.c
+misra-c2025-16.4:*/board/body/bldc/BLDC_controller.c
 # Required: these are source files, which bldc.h includes once to keep the firmware a single translation unit
-misra-c2012-dir-4.10:*/board/body/bldc/BLDC_controller.c
-misra-c2012-dir-4.10:*/board/body/bldc/BLDC_controller_data.c
+misra-c2025-dir-4.10:*/board/body/bldc/BLDC_controller.c
+misra-c2025-dir-4.10:*/board/body/bldc/BLDC_controller_data.c
 # Advisory
-misra-c2012-10.5:*/board/body/bldc/BLDC_controller.c
-misra-c2012-12.1:*/board/body/bldc/BLDC_controller.c
-misra-c2012-8.7:*/board/body/bldc/BLDC_controller.c
-misra-c2012-8.19:*/board/body/bldc/BLDC_controller.c
-misra-c2012-8.7:*/board/body/bldc/BLDC_controller_data.c
-misra-c2012-8.9:*/board/body/bldc/BLDC_controller_data.c
-misra-c2012-8.13:*/board/body/bldc/BLDC_controller.c
-misra-c2012-2.3:*/board/body/bldc/rtwtypes.h
-misra-c2012-2.5:*/board/body/bldc/rtwtypes.h
+misra-c2025-10.5:*/board/body/bldc/BLDC_controller.c
+misra-c2025-12.1:*/board/body/bldc/BLDC_controller.c
+misra-c2025-8.7:*/board/body/bldc/BLDC_controller.c
+misra-c2025-8.19:*/board/body/bldc/BLDC_controller.c
+misra-c2025-8.7:*/board/body/bldc/BLDC_controller_data.c
+misra-c2025-8.9:*/board/body/bldc/BLDC_controller_data.c
+misra-c2025-8.13:*/board/body/bldc/BLDC_controller.c
+misra-c2025-2.3:*/board/body/bldc/rtwtypes.h
+misra-c2025-2.5:*/board/body/bldc/rtwtypes.h

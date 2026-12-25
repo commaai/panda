@@ -1,10 +1,7 @@
 # external_api.txt for the body firmware, board/body/main.c
 
-# called from the vector table, fault handlers and reset handler in board/stm32h7/startup_stm32h7x5xx.s
-handle_interrupt
-hardfault_record
+# called from the reset handler in board/stm32h7/startup_stm32h7x5xx.s
 initialize_hardware_early
-nmi_record
 
 # linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
 app_start
@@ -29,7 +26,12 @@ microsecond_timer_get
 # called by the CAN tests through tests/libpanda
 can_pop
 can_push
+can_set_checksum
 can_slots_empty
 comms_can_read
 comms_can_write
 comms_can_reset
+
+# prototypes in board/comms_definitions.h, which the host shares
+comms_control_handler
+comms_endpoint2_write

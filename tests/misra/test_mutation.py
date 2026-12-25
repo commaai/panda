@@ -21,6 +21,9 @@ IGNORED_PATHS = (
   # generated code, see suppressions_generated.txt
   'board/body/bldc/BLDC_controller',
   'board/body/bldc/rtwtypes.h',
+
+  # deviates from most of the mutated rules, see suppressions_crypto.txt
+  'board/crypto',
 )
 
 mutations = [
@@ -96,8 +99,7 @@ def mutation_test(index):
     _, rule, _, should_fail = mutations[index]
     self.assertEqual(result.returncode != 0, should_fail, result.stdout)
     if should_fail:
-      # the ID names the edition too, misra-c2012-13.3 or misra-c2025-13.3
-      self.assertRegex(result.stdout, rf": misra-c\d+-{re.escape(rule)} ", "MISRA test failed but not for the correct violation")
+      self.assertRegex(result.stdout, f": misra-c2025-{re.escape(rule)} ", "MISRA test failed but not for the correct violation")
   test.__doc__ = f"MISRA mutation: {mutations[index][:2]}"
   return test
 

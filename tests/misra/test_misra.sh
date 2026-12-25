@@ -24,6 +24,7 @@ misra() {
          -D__GNUC__=9 -DGITVERSION='"misra"' -DHEALTH_PACKET_VERSION=0x1U -DCAN_PACKET_VERSION_HASH=0x1U \
          --inline-suppr \
          --suppressions-list $DIR/suppressions.txt \
+         --external-api $DIR/external_api_vectors.txt \
          "$@"; then
     printf "${RED}** FAILED: MISRA violations or analysis errors!${NC}\n"
     FAILED=1
@@ -37,7 +38,7 @@ misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG --external-api $DIR/external_api.txt
 
 # the other builds use a part of the headers they share with board/main.c
 SHARED="--suppressions-list $DIR/suppressions_builds.txt"
-BOOTSTUB="$PANDA_DIR/board/bootstub.c $PANDA_DIR/board/crypto/rsa.c $PANDA_DIR/board/crypto/sha.c"
+BOOTSTUB="--suppressions-list $DIR/suppressions_crypto.txt $PANDA_DIR/board/bootstub.c $PANDA_DIR/board/crypto/rsa.c $PANDA_DIR/board/crypto/sha.c"
 printf "\n${GREEN}** BODY H7 CODE **${NC}\n"
 misra -DSTM32H7 -DSTM32H725xx -DPANDA_BODY $SHARED --suppressions-list $DIR/suppressions_generated.txt \
       --external-api $DIR/external_api_body.txt $PANDA_DIR/board/body/main.c
