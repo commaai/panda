@@ -84,7 +84,7 @@ bool can_push(can_ring *q, const CANPacket_t *elem) {
 }
 
 uint32_t can_slots_empty(const can_ring *q) {
-  uint32_t ret = 0;
+  uint32_t ret;
 
   ENTER_CRITICAL();
   if (q->w_ptr >= q->r_ptr) {

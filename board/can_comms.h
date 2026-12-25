@@ -33,10 +33,12 @@ typedef struct {
 
 static void comms_can_send(const uint8_t *buf) {
   CANPacket_t to_push = {0};
-  if (can_packet_deserialize(buf, &to_push)) {
-    can_send(&to_push, to_push.bus, false);
-  } else if (to_push.bus < PANDA_CAN_CNT) {
-    can_health[CAN_NUM_FROM_BUS_NUM(to_push.bus)].total_tx_checksum_error_cnt += 1U;
+  bool valid = can_packet_deserialize(buf, &to_push);
+  uint8_t bus = to_push.bus;
+  if (valid) {
+    can_send(&to_push, bus, false);
+  } else if (bus < PANDA_CAN_CNT) {
+    can_health[CAN_NUM_FROM_BUS_NUM(bus)].total_tx_checksum_error_cnt += 1U;
   } else {
     // no CAN to count a corrupt bus number against
   }
@@ -58,7 +60,7 @@ uint32_t comms_can_read(uint8_t *data, uint32_t max_len) {
 
   if (can_read_buffer.ptr == 0U) {
     // Fill rest of buffer with new data
-    CANPacket_t can_packet;
+    CANPacket_t can_packet = {0};
     while (pos < max_len) {
       if (!can_pop(&can_rx_q, &can_packet)) {
         break;
@@ -68,7 +70,7 @@ uint32_t comms_can_read(uint8_t *data, uint32_t max_len) {
         can_packet_serialize(&can_packet, &data[pos]);
         pos += pckt_len;
       } else {
-        uint8_t pckt[CANPACKET_HEAD_SIZE + CANPACKET_DATA_SIZE_MAX];
+        uint8_t pckt[CANPACKET_HEAD_SIZE + CANPACKET_DATA_SIZE_MAX] = {0};
         can_packet_serialize(&can_packet, pckt);
         (void)memcpy(&data[pos], pckt, max_len - pos);
         can_read_buffer.ptr += pckt_len - (max_len - pos);

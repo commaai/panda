@@ -4,7 +4,7 @@
 #include "board/drivers/drivers.h"
 
 typedef struct {
-  volatile uint32_t *address;
+  const volatile uint32_t *address;
   uint32_t value;
   uint32_t check_mask;
   bool logged_fault;
@@ -59,11 +59,12 @@ static inline void check_registers(void){
   static uint8_t calls = 0U;
   calls = (uint8_t)((calls + 1U) % 60U);
   for(uint16_t i=0U; i<REGISTER_MAP_SIZE; i++){
-    if((uint32_t) register_map[i].address != 0U){
+    const volatile uint32_t *addr = register_map[i].address;
+    if(addr != NULL){
       ENTER_CRITICAL()
-      if((*(register_map[i].address) & register_map[i].check_mask) != (register_map[i].value & register_map[i].check_mask)){
+      if((*addr & register_map[i].check_mask) != (register_map[i].value & register_map[i].check_mask)){
         if(!register_map[i].logged_fault || (calls == 0U)){
-          print("Register 0x"); puth((uint32_t) register_map[i].address); print(" divergent! Map: 0x"); puth(register_map[i].value); print(" Reg: 0x"); puth(*(register_map[i].address));
+          print("Register 0x"); puth((uint32_t) addr); print(" divergent! Map: 0x"); puth(register_map[i].value); print(" Reg: 0x"); puth(*addr);
           print(" CR3: 0x"); puth(PWR->CR3); print("\n");
           register_map[i].logged_fault = true;
         }
@@ -76,7 +77,7 @@ static inline void check_registers(void){
 
 static void init_registers(void) {
   for(uint16_t i=0U; i<REGISTER_MAP_SIZE; i++){
-    register_map[i].address = (volatile uint32_t *) 0U;
+    register_map[i].address = NULL;
     register_map[i].check_mask = 0U;
   }
 }

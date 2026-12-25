@@ -105,7 +105,7 @@ static void process_can(uint8_t can_number) {
         canfd_fifo *fifo;
         fifo = (canfd_fifo *)(TxFIFOSA + (tx_index * FDCAN_TX_FIFO_EL_SIZE));
 
-        fifo->header[0] = ((uint32_t)to_send.extended << 30) | ((to_send.extended != 0U) ? (to_send.addr) : (to_send.addr << 18));
+        fifo->header[0] = ((uint32_t)to_send.extended << 30) | ((to_send.extended != 0U) ? (uint32_t)to_send.addr : ((uint32_t)to_send.addr << 18));
 
         // If canfd_auto is set, outgoing packets will be automatically sent as CAN-FD if an incoming CAN-FD packet was seen
         bool fd = bus_config[can_number].canfd_auto ? bus_config[can_number].canfd_enabled : (bool)(to_send.fd > 0U);
@@ -114,25 +114,19 @@ static void process_can(uint8_t can_number) {
         uint32_t brs_enabled_header = bus_config[can_number].brs_enabled ? (1UL << 20) : 0UL;
         fifo->header[1] = ((uint32_t)to_send.data_len_code << 16) | canfd_enabled_header | brs_enabled_header;
 
-        uint8_t data_len_w = (dlc_to_len[to_send.data_len_code] / 4U);
-        data_len_w += ((dlc_to_len[to_send.data_len_code] % 4U) > 0U) ? 1U : 0U;
-        for (unsigned int i = 0; i < data_len_w; i++) {
+        uint32_t data_len_w = ((uint32_t)dlc_to_len[to_send.data_len_code] + 3U) / 4U;
+        for (uint32_t i = 0U; i < data_len_w; i++) {
           BYTE_ARRAY_TO_WORD(fifo->data_word[i], &to_send.data[i*4U]);
         }
 
         FDCANx->TXBAR = (1UL << tx_index);
 
         // Send back to USB
-        CANPacket_t to_push;
-
+        CANPacket_t to_push = to_send;
         to_push.fd = fd ? 1U : 0U;
         to_push.returned = 1U;
         to_push.rejected = 0U;
-        to_push.extended = to_send.extended;
-        to_push.addr = to_send.addr;
         to_push.bus = bus_number;
-        to_push.data_len_code = to_send.data_len_code;
-        (void)memcpy(to_push.data, to_send.data, dlc_to_len[to_push.data_len_code]);
 
         rx_buffer_overflow += can_push(&can_rx_q, &to_push) ? 0U : 1U;
 
@@ -184,29 +178,18 @@ static void can_rx(uint8_t can_number) {
     to_push.bus = bus_number;
     to_push.data_len_code = (uint8_t)((header1 >> 16) & 0xFU);
 
-    uint8_t data_len_w = (dlc_to_len[to_push.data_len_code] / 4U);
-    data_len_w += ((dlc_to_len[to_push.data_len_code] % 4U) > 0U) ? 1U : 0U;
-    for (unsigned int i = 0; i < data_len_w; i++) {
+    uint32_t data_len_w = ((uint32_t)dlc_to_len[to_push.data_len_code] + 3U) / 4U;
+    for (uint32_t i = 0U; i < data_len_w; i++) {
       WORD_TO_BYTE_ARRAY(&to_push.data[i*4U], fifo->data_word[i]);
     }
 
     // forwarding
     mpu_safety_open();
-    int bus_fwd_num = safety_fwd_hook(bus_number, to_push.addr);
+    int bus_fwd_num = safety_fwd_hook((int)bus_number, (int)to_push.addr);
     safety_rx_invalid += safety_rx_hook(&to_push) ? 0U : 1U;
     mpu_safety_close();
     if (bus_fwd_num >= 0) {
-      CANPacket_t to_send;
-
-      to_send.fd = to_push.fd;
-      to_send.returned = 0U;
-      to_send.rejected = 0U;
-      to_send.extended = to_push.extended;
-      to_send.addr = to_push.addr;
-      to_send.bus = to_push.bus;
-      to_send.data_len_code = to_push.data_len_code;
-      (void)memcpy(to_send.data, to_push.data, dlc_to_len[to_push.data_len_code]);
-
+      CANPacket_t to_send = to_push;
       can_send(&to_send, (uint8_t)bus_fwd_num, true);
       can_health[can_number].total_fwd_cnt += 1U;
     }

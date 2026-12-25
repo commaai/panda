@@ -10,7 +10,7 @@ _Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in on
 uint32_t *prog_ptr = NULL;
 bool unlocked = false;
 
-static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
+static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp) {
   uint32_t resp_len = 0;
 
   // flasher machine

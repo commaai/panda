@@ -1,8 +1,7 @@
 #ifndef BOARD_MAIN_COMMS_H
 #define BOARD_MAIN_COMMS_H
 
-// linker symbol, see stm32h7x5_flash.ld
-extern int app_start[0xc000]; // Only first 3 sectors of size 0x4000 are used
+#include "board/signature.h"
 
 // Prototypes
 static void set_safety_mode(uint16_t mode, uint16_t param);
@@ -54,7 +53,7 @@ static uint32_t get_health_pkt(uint8_t *resp) {
   health.car_harness_status_pkt = harness.status;
   health.safety_mode_pkt = (uint8_t)(safety_setup.current_safety_mode);
   health.safety_param_pkt = safety_setup.current_safety_param;
-  health.alternative_experience_pkt = safety_setup.alternative_experience;
+  health.alternative_experience_pkt = (uint16_t)safety_setup.alternative_experience;
 
   health.spi_error_count_pkt = spi_error_count;
 
@@ -78,22 +77,20 @@ static uint32_t get_health_pkt(uint8_t *resp) {
   return sizeof(health);
 }
 
-// Endpoint 2 is only used by the bootstub for flashing.
-static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
-  UNUSED(data);
-  UNUSED(len);
-}
-
 #ifdef ALLOW_DEBUG
 // cppcheck-suppress misra-c2012-1.2 ; must not be inlined, the call has to push onto the stack that 0xf0 moves into the guard
 static void __attribute__((noinline)) stack_guard_hit(void) {
   volatile uint32_t frame[4];
   frame[0] = 0U;
-  UNUSED(frame);
+  frame[1] = 0U;
+  frame[2] = 0U;
+  frame[3] = 0U;
+  UNUSED(frame[0]);
 }
 #endif
 
-static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
+static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp) {
+  static const char version[] = GITVERSION;
   // kbps multiplied by 10
   static const uint32_t speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U};
   static const uint32_t data_speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U, 20000U, 50000U};
@@ -149,15 +146,18 @@ static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xc2: CAN health stats
     case 0xc2:
-      if (req->param1 < 3U) {
-        update_can_health_pkt((uint8_t)req->param1, 0U);
-        can_health[req->param1].can_speed = (uint16_t)(bus_config[req->param1].can_speed / 10U);
-        can_health[req->param1].can_data_speed = (uint16_t)(bus_config[req->param1].can_data_speed / 10U);
-        can_health[req->param1].canfd_enabled = bus_config[req->param1].canfd_enabled ? 1U : 0U;
-        can_health[req->param1].brs_enabled = bus_config[req->param1].brs_enabled ? 1U : 0U;
-        can_health[req->param1].canfd_non_iso = bus_config[req->param1].canfd_non_iso ? 1U : 0U;
-        resp_len = sizeof(can_health[req->param1]);
-        (void)memcpy(resp, (uint8_t*)(&can_health[req->param1]), resp_len);
+      {
+        uint16_t can_number = req->param1;
+        if (can_number < PANDA_CAN_CNT) {
+          update_can_health_pkt((uint8_t)can_number, 0U);
+          can_health[can_number].can_speed = (uint16_t)(bus_config[can_number].can_speed / 10U);
+          can_health[can_number].can_data_speed = (uint16_t)(bus_config[can_number].can_data_speed / 10U);
+          can_health[can_number].canfd_enabled = bus_config[can_number].canfd_enabled ? 1U : 0U;
+          can_health[can_number].brs_enabled = bus_config[can_number].brs_enabled ? 1U : 0U;
+          can_health[can_number].canfd_non_iso = bus_config[can_number].canfd_non_iso ? 1U : 0U;
+          resp_len = sizeof(can_health[can_number]);
+          (void)memcpy(resp, (const uint8_t *)(&can_health[can_number]), resp_len);
+        }
       }
       break;
     // **** 0xc3: fetch MCU UID
@@ -217,26 +217,16 @@ static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xd3: get first 64 bytes of signature
     case 0xd3:
-      {
-        resp_len = 64;
-        char * code = (char*)app_start;
-        int code_len = app_start[0];
-        (void)memcpy(resp, &code[code_len], resp_len);
-      }
+      resp_len = get_signature_chunk(resp, 0U);
       break;
     // **** 0xd4: get second 64 bytes of signature
     case 0xd4:
-      {
-        resp_len = 64;
-        char * code = (char*)app_start;
-        int code_len = app_start[0];
-        (void)memcpy(resp, &code[code_len + 64], resp_len);
-      }
+      resp_len = get_signature_chunk(resp, SIGNATURE_CHUNK_LEN);
       break;
     // **** 0xd6: get version
     case 0xd6:
-      (void)memcpy(resp, GITVERSION, sizeof(GITVERSION));
-      resp_len = sizeof(GITVERSION) - 1U;
+      (void)memcpy(resp, version, sizeof(version));
+      resp_len = sizeof(version) - 1U;
       break;
     // **** 0xd8: reset ST
     case 0xd8:
@@ -270,7 +260,7 @@ static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       // you can only set this if you are in a non car safety mode
       if (!is_car_safety_mode(safety_setup.current_safety_mode)) {
         mpu_safety_open();
-        safety_alternative_experience(req->param1);
+        safety_alternative_experience((int)req->param1);
         mpu_safety_close();
       }
       break;
@@ -380,19 +370,23 @@ static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
         MPU->RBAR = 0x60000000U;
         MPU->RASR = mpu_rasr(ARM_MPU_AP_FULL, ARM_MPU_REGION_SIZE_32B);
       } else {
+        // no such injection
       }
       break;
     #endif
     // **** 0xf1: Clear CAN ring buffer.
     case 0xf1:
-      if (req->param1 == 0xFFFFU) {
-        print("Clearing CAN Rx queue\n");
-        can_clear(&can_rx_q);
-      } else if (req->param1 < PANDA_CAN_CNT) {
-        print("Clearing CAN Tx queue\n");
-        can_clear(can_queues[req->param1]);
-      } else {
-        print("Clearing CAN CAN ring buffer failed: wrong bus number\n");
+      {
+        uint16_t bus = req->param1;
+        if (bus == 0xFFFFU) {
+          print("Clearing CAN Rx queue\n");
+          can_clear(&can_rx_q);
+        } else if (bus < PANDA_CAN_CNT) {
+          print("Clearing CAN Tx queue\n");
+          can_clear(can_queues[bus]);
+        } else {
+          print("Clearing CAN CAN ring buffer failed: wrong bus number\n");
+        }
       }
       break;
     // **** 0xf3: Heartbeat. Resets heartbeat counter.

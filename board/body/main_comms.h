@@ -3,13 +3,10 @@
 
 #include "board/config.h"
 #include "board/body/body.h"
+#include "board/signature.h"
 
-static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
-  UNUSED(data);
-  UNUSED(len);
-}
-
-static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
+static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp) {
+  static const char version[] = GITVERSION;
   uint32_t resp_len = 0;
 
   switch (req->request) {
@@ -46,19 +43,16 @@ static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
 
     // **** 0xd3/0xd4: signature bytes
     case 0xd3:
-    case 0xd4: {
-      uint8_t offset = (req->request == 0xd3) ? 0U : 64U;
-      resp_len = 64U;
-      char *code = (char *)app_start;
-      int code_len = app_start[0];
-      (void)memcpy(resp, &code[code_len + offset], resp_len);
+      resp_len = get_signature_chunk(resp, 0U);
       break;
-    }
+    case 0xd4:
+      resp_len = get_signature_chunk(resp, SIGNATURE_CHUNK_LEN);
+      break;
 
     // **** 0xd6: get version
     case 0xd6:
-      (void)memcpy(resp, GITVERSION, sizeof(GITVERSION));
-      resp_len = sizeof(GITVERSION) - 1U;
+      (void)memcpy(resp, version, sizeof(version));
+      resp_len = sizeof(version) - 1U;
       break;
 
     // **** 0xd8: reset ST

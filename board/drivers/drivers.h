@@ -167,8 +167,11 @@ typedef struct {
   uint16_t length;
 } ControlPacket_t;
 
-static uint32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp);
+static uint32_t comms_control_handler(const ControlPacket_t *req, uint8_t *resp);
+#ifdef BOOTSTUB
+// flashing, the app acks and ignores writes to this endpoint
 static void comms_endpoint2_write(const uint8_t *data, uint32_t len);
+#endif
 // not static, tests/libpanda calls these
 void comms_can_write(const uint8_t *data, uint32_t len);
 uint32_t comms_can_read(uint8_t *data, uint32_t max_len);

@@ -491,7 +491,7 @@ static void usb_setup(void) {
 
               // 96 bits = 12 bytes
               for (int i = 0; i < 12; i++){
-                uint8_t cc = ((uint8_t *)UID_BASE)[i];
+                uint8_t cc = (*(const uint8_t (*)[12])UID_BASE)[i];
                 response[2 + (i * 4)] = (uint8_t)to_hex_char((cc >> 4) & 0xFU);
                 response[2 + (i * 4) + 1] = 0U;
                 response[2 + (i * 4) + 2] = (uint8_t)to_hex_char((cc >> 0) & 0xFU);
@@ -597,17 +597,21 @@ static void usb_irqhandler(void) {
     if (status == STS_DATA_UPDT) {
       unsigned int endpoint = (rxst & USB_OTG_GRXSTSP_EPNUM);
       uint32_t len = (rxst & USB_OTG_GRXSTSP_BCNT) >> 4;
+      // the byte count comes from the core and is at most the endpoint's packet size
+      len = min_u32(len, sizeof(usbdata));
       USB_ReadPacket(usbdata, len);
+#ifdef BOOTSTUB
       if (endpoint == 2U) {
         comms_endpoint2_write((uint8_t *)usbdata, len);
       }
+#endif
 
       if (endpoint == 3U) {
         outep3_processing = true;
         comms_can_write((uint8_t *)usbdata, len);
       }
     } else if (status == STS_SETUP_UPDT) {
-      uint32_t packet[2];
+      uint32_t packet[2] = {0U, 0U};
       USB_ReadPacket(packet, sizeof(packet));
       setup.bmRequestType = (uint8_t)packet[0];
       setup.bRequest = (uint8_t)(packet[0] >> 8);

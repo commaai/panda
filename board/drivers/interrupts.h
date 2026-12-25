@@ -76,12 +76,14 @@ void handle_interrupt(void) {
   interrupt_depth += 1U;
   EXIT_CRITICAL();
 
-  interrupts[irq_type].call_counter++;
-  interrupts[irq_type].handler();
+  if (irq_type < NUM_INTERRUPTS) {
+    interrupts[irq_type].call_counter++;
+    interrupts[irq_type].handler();
 
-  // Check that the interrupts don't fire too often
-  if (check_interrupt_rate && (interrupts[irq_type].call_counter > interrupts[irq_type].max_call_rate)) {
-    fault_occurred(interrupts[irq_type].call_rate_fault);
+    // Check that the interrupts don't fire too often
+    if (check_interrupt_rate && (interrupts[irq_type].call_counter > interrupts[irq_type].max_call_rate)) {
+      fault_occurred(interrupts[irq_type].call_rate_fault);
+    }
   }
 
   ENTER_CRITICAL();

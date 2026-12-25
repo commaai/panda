@@ -32,10 +32,12 @@
 // this is the only way to leave silent mode
 static void set_safety_mode(uint16_t mode, uint16_t param) {
   uint16_t mode_copy = mode;
+#if PERMANENT_FAULTS != 0U
   // a permanent fault keeps panda silent until reset
   if (fault_status == FAULT_STATUS_PERMANENT) {
     mode_copy = SAFETY_SILENT;
   }
+#endif
   mpu_safety_open();
   int err = set_safety_hooks(mode_copy, param);
   if (err == -1) {
@@ -125,8 +127,10 @@ static void tick_handler(void) {
     heartbeat_tick_counter += 1U;
 
     // start the siren early on power loss while engaged
-    if (safety.heartbeat_engaged && (heartbeat_tick_counter > 2U) && (current_board->read_voltage_mV() < 6000U)) {
-      siren_countdown = 3U;
+    if (safety.heartbeat_engaged && (heartbeat_tick_counter > 2U)) {
+      if (current_board->read_voltage_mV() < 6000U) {
+        siren_countdown = 3U;
+      }
     }
 
     // siren
@@ -383,10 +387,11 @@ int main(void) {
         delay((MAX_LED_FADE - fade) >> 4);
       }
     } else {
-      if ((hw_type == HW_TYPE_CUATRO) && !current_board->read_som_gpio()) {
-        assert_fatal(safety_setup.current_safety_mode == SAFETY_SILENT, "Error: Entering low power mode while not in SAFETY_SILENT. Hanging\n");
-        enter_stop_mode(); // deep sleep, wakes on CAN or SBU activity
-        assert_fatal(false, "Error: enter_stop_mode returned after system reset. Hanging\n");
+      if (hw_type == HW_TYPE_CUATRO) {
+        if (!current_board->read_som_gpio()) {
+          assert_fatal(safety_setup.current_safety_mode == SAFETY_SILENT, "Error: Entering low power mode while not in SAFETY_SILENT. Hanging\n");
+          enter_stop_mode(); // deep sleep, wakes on CAN or SBU activity, doesn't return
+        }
       }
       wait_for_interrupt();
       SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk;

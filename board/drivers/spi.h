@@ -76,7 +76,9 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
     *resp_len = (uint16_t)comms_can_read(resp, max_resp_len);
     ack = true;
   } else if (endpoint == 2U) {
+#ifdef BOOTSTUB
     comms_endpoint2_write(data, data_len);
+#endif
     ack = true;
   } else if (endpoint == 3U) {
     // NACK while the CAN TX buffers are full, the host retries
@@ -117,39 +119,40 @@ static uint16_t spi_process_request(uint16_t n) {
     .rx_len = read_u16_le(&spi_buf_rx[7]),
   };
   BYTE_ARRAY_TO_WORD(req.id, &spi_buf_rx[1]);
-  uint32_t req_len = SPI_REQ_HEADER_SIZE + (uint32_t)req.tx_len + SPI_CRC_SIZE;
-  uint32_t crc = 0U;
-  if (req_len <= n) {
-    BYTE_ARRAY_TO_WORD(crc, &spi_buf_rx[req_len - SPI_CRC_SIZE]);
-  }
-  bool valid = (req_len <= n) && (crc32(spi_buf_rx, req_len - SPI_CRC_SIZE) == crc) &&
-               (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
-
-  if (valid && !(handled && (req.id == handled_id) && (crc == handled_crc))) {
-    // a new request. a repeat of the last one (same id) gets the same response again
-    uint16_t max_data_len = req.rx_len - SPI_RESP_OVERHEAD;
-    uint16_t data_len = 0U;
-    bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[SPI_REQ_HEADER_SIZE], req.tx_len, max_data_len,
-                                   &spi_buf_tx[SPI_RESP_HEADER_SIZE], &data_len);
-    // like USB, a response is cut off at what the host reads
-    data_len = ack ? (uint16_t)min_u32(data_len, max_data_len) : 0U;
-    spi_buf_tx[0] = ack ? SPI_ACK : SPI_NACK;
-    WORD_TO_BYTE_ARRAY(&spi_buf_tx[1], req.id);
-    spi_buf_tx[5] = (uint8_t)(data_len & 0xFFU);
-    spi_buf_tx[6] = (uint8_t)(data_len >> 8U);
-    uint32_t len = SPI_RESP_HEADER_SIZE + (uint32_t)data_len;
-    uint32_t resp_crc = crc32(spi_buf_tx, len);
-    WORD_TO_BYTE_ARRAY(&spi_buf_tx[len], resp_crc);
-    handled = true;
-    handled_id = req.id;
-    handled_crc = crc;
-  } else if (!valid && (req_len <= n)) {
-    // looked like a request, but the CRC is wrong. the host's filler doesn't count, its length doesn't fit
-    spi_error_count += 1U;
+  uint16_t ret = 0U;
+  uint32_t crc_pos = SPI_REQ_HEADER_SIZE + (uint32_t)req.tx_len;
+  if ((crc_pos <= (SPI_BUF_SIZE - SPI_CRC_SIZE)) && ((crc_pos + SPI_CRC_SIZE) <= n)) {
+    uint32_t crc;
+    BYTE_ARRAY_TO_WORD(crc, &spi_buf_rx[crc_pos]);
+    if ((crc32(spi_buf_rx, crc_pos) == crc) && (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE)) {
+      if (!(handled && (req.id == handled_id) && (crc == handled_crc))) {
+        // a new request. a repeat of the last one (same id) gets the same response again
+        uint16_t max_data_len = req.rx_len - SPI_RESP_OVERHEAD;
+        uint16_t data_len = 0U;
+        bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[SPI_REQ_HEADER_SIZE], req.tx_len, max_data_len,
+                                       &spi_buf_tx[SPI_RESP_HEADER_SIZE], &data_len);
+        // like USB, a response is cut off at what the host reads
+        data_len = ack ? (uint16_t)min_u32(data_len, max_data_len) : 0U;
+        spi_buf_tx[0] = ack ? SPI_ACK : SPI_NACK;
+        WORD_TO_BYTE_ARRAY(&spi_buf_tx[1], req.id);
+        spi_buf_tx[5] = (uint8_t)(data_len & 0xFFU);
+        spi_buf_tx[6] = (uint8_t)(data_len >> 8U);
+        uint32_t len = SPI_RESP_HEADER_SIZE + min_u32(data_len, SPI_BUF_SIZE - SPI_RESP_OVERHEAD);
+        uint32_t resp_crc = crc32(spi_buf_tx, len);
+        WORD_TO_BYTE_ARRAY(&spi_buf_tx[len], resp_crc);
+        handled = true;
+        handled_id = req.id;
+        handled_crc = crc;
+      }
+      ret = req.rx_len;
+    } else {
+      // looked like a request, but the CRC is wrong
+      spi_error_count += 1U;
+    }
   } else {
-    // a repeat, host's filler, or a partial request
+    // host's filler or a partial request, its length doesn't fit
   }
-  return valid ? req.rx_len : 0U;
+  return ret;
 }
 
 // Called at the end of every transfer: CS is active low, so it rises when the host is done
