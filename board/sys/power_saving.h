@@ -22,9 +22,9 @@ static void enable_can_transceivers(bool enabled) {
   }
 }
 
-static void set_power_save_state(bool enable) {
-  if (enable != power_save_enabled) {
-    if (enable) {
+static void set_power_save_state(bool enabled) {
+  if (enabled != power_save_enabled) {
+    if (enabled) {
       print("enable power savings\n");
 
       // Disable CAN interrupts
@@ -45,14 +45,14 @@ static void set_power_save_state(bool enable) {
       llcan_irq_enable(cans[1]);
     }
 
-    enable_can_transceivers(!enable);
+    enable_can_transceivers(!enabled);
 
     // Switch off IR when in power saving
-    if(enable){
+    if(enabled){
       current_board->set_ir_power(0U);
     }
 
-    power_save_enabled = enable;
+    power_save_enabled = enabled;
   }
 }
 

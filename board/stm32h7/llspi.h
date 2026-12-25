@@ -54,7 +54,7 @@ static uint16_t llspi_rx_count(void) {
 #define EXTI15_10_LINES 0xFC00U
 
 // CS rising edge, the end of a transfer
-static void EXTI15_10_IRQ_Handler(void) {
+static void spi_exti_handler(void) {
   if ((EXTI->PR1 & (1UL << SPI_CS_PIN)) != 0U) {
     // clear first, so an edge during processing fires again, read back so the clear lands before the return
     EXTI->PR1 = (1UL << SPI_CS_PIN);
@@ -73,7 +73,7 @@ static void EXTI15_10_IRQ_Handler(void) {
 
 static void llspi_init(void) {
   // one interrupt per transfer, on CS going high
-  REGISTER_INTERRUPT(EXTI15_10_IRQn, &EXTI15_10_IRQ_Handler, (SPI_IRQ_RATE * 2U), FAULT_INTERRUPT_RATE_SPI)
+  REGISTER_INTERRUPT(EXTI15_10_IRQn, &spi_exti_handler, (SPI_IRQ_RATE * 2U), FAULT_INTERRUPT_RATE_SPI)
 
   // MOSI DMA, peripheral -> memory
   register_set(&(DMAMUX1_Channel10->CCR), 83U, 0xFFFFFFFFU);

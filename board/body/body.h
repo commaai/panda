@@ -14,7 +14,7 @@ static volatile int rpm_left = 0;
 static volatile int rpm_right = 0;
 static volatile bool enable_motors = false;  // initially motors are disabled for safety
 
-static void motor_set_enable(bool enable);
+static void motor_set_enable(bool enabled);
 static float motor_encoder_get_speed_rpm(uint8_t motor);
 static uint8_t motor_get_error_code(uint8_t motor);
 static void bldc_init(void);

@@ -58,8 +58,8 @@ static void puth(unsigned int i) {
   puthx(i, 8U);
 }
 
-static void hexdump(const uint8_t *a, int l) {
-  for (int i=0; i < l; i++) {
+static void hexdump(const uint8_t *a, int len) {
+  for (int i=0; i < len; i++) {
     if ((i != 0) && ((i % 16) == 0)) {
       print("\n");
     }

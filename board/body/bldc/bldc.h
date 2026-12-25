@@ -77,8 +77,8 @@ static uint8_t motor_get_error_code(uint8_t motor) {
   return (motor == BODY_MOTOR_LEFT) ? rtY_Left.z_errCode : rtY_Right.z_errCode;
 }
 
-static void motor_set_enable(bool enable) {
-  enable_motors = enable;
+static void motor_set_enable(bool enabled) {
+  enable_motors = enabled;
 }
 
 static float motor_encoder_get_speed_rpm(uint8_t motor) {

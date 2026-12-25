@@ -106,7 +106,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
   uint32_t resp_len = 0;
   uint32_t time;
 
-  bool reset = false;
+  bool reset_requested = false;
   switch (req->request) {
     // **** 0xa8: get microsecond timer
     case 0xa8:
@@ -240,7 +240,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xd8: reset ST
     case 0xd8:
-      reset = true;
+      reset_requested = true;
       break;
     // **** 0xdb: set OBD CAN multiplexing mode
     case 0xdb:
@@ -446,7 +446,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       print("\n");
       break;
   }
-  if (reset) {
+  if (reset_requested) {
     NVIC_SystemReset();
   }
   return (int)resp_len;

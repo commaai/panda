@@ -16,7 +16,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
   static const char version[] = GITVERSION;
   uint32_t resp_len = 0;
 
-  bool reset = false;
+  bool reset_requested = false;
   switch (req->request) {
     // **** 0xb6: read debug logs
     case 0xb6:
@@ -64,7 +64,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
 
     // **** 0xd8: reset ST
     case 0xd8:
-      reset = true;
+      reset_requested = true;
       break;
 
     // **** 0xdd: get healthpacket and CANPacket version hashes
@@ -94,7 +94,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       // Ignore unhandled requests
       break;
   }
-  if (reset) {
+  if (reset_requested) {
     NVIC_SystemReset();
   }
   return (int)resp_len;

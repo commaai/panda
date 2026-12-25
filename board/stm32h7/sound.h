@@ -41,7 +41,7 @@ static inline void sound_tick(void) {
 }
 
 // Recording processing
-static void DMA1_Stream0_IRQ_Handler(void) {
+static void dma1_stream0_handler(void) {
   DMA1->LIFCR |= 0x7DU; // clear flags
 
   // Keep capture completion halfway through an output buffer, away from its swap.
@@ -70,7 +70,7 @@ static void DMA1_Stream0_IRQ_Handler(void) {
 }
 
 // Playback processing
-static void BDMA_Channel0_IRQ_Handler(void) {
+static void bdma_channel0_handler(void) {
   static uint8_t playback_buf = 0U;
 
   BDMA->IFCR |= BDMA_IFCR_CGIF0; // clear flag
@@ -175,8 +175,8 @@ static void sound_stop_dac(void) {
 }
 
 static void sound_init(void) {
-  REGISTER_INTERRUPT(BDMA_Channel0_IRQn, &BDMA_Channel0_IRQ_Handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
-  REGISTER_INTERRUPT(DMA1_Stream0_IRQn, &DMA1_Stream0_IRQ_Handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
+  REGISTER_INTERRUPT(BDMA_Channel0_IRQn, &bdma_channel0_handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
+  REGISTER_INTERRUPT(DMA1_Stream0_IRQn, &dma1_stream0_handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
 
   // Init DAC and its DMA
   sound_init_dac();
