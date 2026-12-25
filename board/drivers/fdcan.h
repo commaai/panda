@@ -204,7 +204,8 @@ static void can_rx(uint8_t can_number) {
     // forwarding
     mpu_safety_open();
     int32_t bus_fwd_num = safety_fwd_hook((int32_t)bus_number, (int32_t)to_push.addr);
-    safety_rx_invalid += safety_rx_hook(&to_push) ? 0U : 1U;
+    bool rx_valid = safety_rx_hook(&to_push);
+    safety_rx_invalid += rx_valid ? 0U : 1U;
     mpu_safety_close();
     if (bus_fwd_num >= 0) {
       CANPacket_t to_send = {0};
