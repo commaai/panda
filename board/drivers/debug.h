@@ -49,17 +49,17 @@ static void print(const char *a) {
 
 static void puthx(uint32_t i, uint8_t len) {
   const char c[] = "0123456789abcdef";
-  for (int pos = ((int)len * 4) - 4; pos > -4; pos -= 4) {
-    putch(c[(i >> (unsigned int)(pos)) & 0xFU]);
+  for (int32_t pos = ((int32_t)len * 4) - 4; pos > -4; pos -= 4) {
+    putch(c[(i >> (uint32_t)(pos)) & 0xFU]);
   }
 }
 
-static void puth(unsigned int i) {
+static void puth(uint32_t i) {
   puthx(i, 8U);
 }
 
-static void hexdump(const uint8_t *a, int len) {
-  for (int i=0; i < len; i++) {
+static void hexdump(const uint8_t *a, int32_t len) {
+  for (int32_t i=0; i < len; i++) {
     if ((i != 0) && ((i % 16) == 0)) {
       print("\n");
     }

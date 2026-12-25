@@ -149,7 +149,7 @@ typedef struct {
 // ******************** debug ********************
 #ifndef BOOTSTUB
 static void print(const char *a);
-static void puth(unsigned int i);
+static void puth(uint32_t i);
 #endif
 
 // ******************** usb ********************

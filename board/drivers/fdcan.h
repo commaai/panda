@@ -117,7 +117,7 @@ static void process_can(uint8_t can_number) {
 
           uint8_t data_len_w = (dlc_to_len[to_send.data_len_code] / 4U);
           data_len_w += ((dlc_to_len[to_send.data_len_code] % 4U) > 0U) ? 1U : 0U;
-          for (unsigned int i = 0U; i < data_len_w; i++) {
+          for (uint32_t i = 0U; i < data_len_w; i++) {
             // cppcheck-suppress misra-c2025-18.1 ; at most 64 bytes, from dlc_to_len
             BYTE_ARRAY_TO_WORD(fifo->data_word[i], &to_send.data[i*4U]);
           }
@@ -191,7 +191,7 @@ static void can_rx(uint8_t can_number) {
 
     uint8_t data_len_w = (dlc_to_len[to_push.data_len_code] / 4U);
     data_len_w += ((dlc_to_len[to_push.data_len_code] % 4U) > 0U) ? 1U : 0U;
-    for (unsigned int i = 0U; i < data_len_w; i++) {
+    for (uint32_t i = 0U; i < data_len_w; i++) {
       // cppcheck-suppress misra-c2025-18.1 ; at most 64 bytes, from dlc_to_len
       WORD_TO_BYTE_ARRAY(&to_push.data[i*4U], fifo->data_word[i]);
     }
@@ -199,7 +199,7 @@ static void can_rx(uint8_t can_number) {
 
     // forwarding
     mpu_safety_open();
-    int bus_fwd_num = safety_fwd_hook((int32_t)bus_number, (int32_t)to_push.addr);
+    int32_t bus_fwd_num = safety_fwd_hook((int32_t)bus_number, (int32_t)to_push.addr);
     safety_rx_invalid += safety_rx_hook(&to_push) ? 0U : 1U;
     mpu_safety_close();
     if (bus_fwd_num >= 0) {

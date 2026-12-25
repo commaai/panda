@@ -98,7 +98,7 @@ static void __attribute__((noinline)) stack_guard_hit(void) {
 #endif
 
 // cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
-int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
+int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
   static const char version[] = GITVERSION;
   // kbps multiplied by 10
   static const uint32_t speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U};
@@ -449,7 +449,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
   if (reset_requested) {
     NVIC_SystemReset();
   }
-  return (int)resp_len;
+  return (int32_t)resp_len;
 }
 
 #endif  // BOARD_MAIN_COMMS_H

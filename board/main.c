@@ -39,7 +39,7 @@ static void set_safety_mode(uint16_t mode, uint16_t param) {
   }
 #endif
   mpu_safety_open();
-  int err = set_safety_hooks(mode_copy, param);
+  int32_t err = set_safety_hooks(mode_copy, param);
   if (err == -1) {
     print("Error: safety set mode failed. Falling back to SILENT\n");
     mode_copy = SAFETY_SILENT;

@@ -287,7 +287,7 @@ static void bldc_step(void) {
   // ========================= LEFT MOTOR ===========================
   rtU_Left.b_motEna      = enableFin ? 1U : 0U;
   rtU_Left.z_ctrlModReq  = CTRL_MOD_REQ; // Speed Mode
-  int deadband_rpm_left = rpm_left;
+  int32_t deadband_rpm_left = rpm_left;
   if (abs_i32(deadband_rpm_left) < RPM_DEADBAND) {
     deadband_rpm_left = 0;
   }
@@ -299,9 +299,9 @@ static void bldc_step(void) {
 
   BLDC_controller_step(rtM_Left);
 
-  int ul = rtY_Left.DC_phaA;
-  int vl = rtY_Left.DC_phaB;
-  int wl = rtY_Left.DC_phaC;
+  int32_t ul = rtY_Left.DC_phaA;
+  int32_t vl = rtY_Left.DC_phaB;
+  int32_t wl = rtY_Left.DC_phaC;
 
   LEFT_TIM->CCR1 = (uint16_t)clamp_i32(ul + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
   LEFT_TIM->CCR2 = (uint16_t)clamp_i32(vl + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
@@ -310,7 +310,7 @@ static void bldc_step(void) {
   // ========================= RIGHT MOTOR ===========================
   rtU_Right.b_motEna      = enableFin ? 1U : 0U;
   rtU_Right.z_ctrlModReq  = CTRL_MOD_REQ; // Speed Mode
-  int deadband_rpm_right = rpm_right;
+  int32_t deadband_rpm_right = rpm_right;
   if (abs_i32(deadband_rpm_right) < RPM_DEADBAND) {
     deadband_rpm_right = 0;
   }
@@ -322,9 +322,9 @@ static void bldc_step(void) {
 
   BLDC_controller_step(rtM_Right);
 
-  int ur = rtY_Right.DC_phaA;
-  int vr = rtY_Right.DC_phaB;
-  int wr = rtY_Right.DC_phaC;
+  int32_t ur = rtY_Right.DC_phaA;
+  int32_t vr = rtY_Right.DC_phaB;
+  int32_t wr = rtY_Right.DC_phaC;
 
   RIGHT_TIM->CCR1 = (uint16_t)clamp_i32(ur + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);
   RIGHT_TIM->CCR2 = (uint16_t)clamp_i32(vr + ((int32_t)pwm_res / 2), PWM_MARGIN, (int32_t)pwm_res - PWM_MARGIN);

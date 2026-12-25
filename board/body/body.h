@@ -10,8 +10,8 @@
 // Motor control
 static volatile uint16_t batt_voltage_raw = 0U;
 static volatile uint16_t batt_percentage = 0U;
-static volatile int rpm_left = 0;
-static volatile int rpm_right = 0;
+static volatile int32_t rpm_left = 0;
+static volatile int32_t rpm_right = 0;
 static volatile bool enable_motors = false;  // initially motors are disabled for safety
 
 static void motor_set_enable(bool enabled);

@@ -89,7 +89,7 @@ static void dotstar_show(void) {
   dotstar_send_end_frame(DOTSTAR_LED_COUNT);
 }
 
-static void set_gpio_push_pull(GPIO_TypeDef *GPIO, unsigned int pin) {
+static void set_gpio_push_pull(GPIO_TypeDef *GPIO, uint32_t pin) {
   register_clear_bits(&(GPIO->OTYPER), (1UL << pin));
 }
 

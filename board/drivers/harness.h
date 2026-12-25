@@ -44,7 +44,7 @@ static void set_intercept_relay(bool intercept, bool ignition_relay) {
 }
 
 // pins go analog in stop mode
-static bool relay_pin_mismatch(const GPIO_TypeDef *GPIO, unsigned int pin) {
+static bool relay_pin_mismatch(const GPIO_TypeDef *GPIO, uint32_t pin) {
   bool is_output = ((GPIO->MODER >> (pin * 2U)) & 3U) == (uint32_t)MODE_OUTPUT;
   bool driven = (GPIO->ODR & (1UL << pin)) != 0U;
   bool read = get_gpio_input(GPIO, pin);

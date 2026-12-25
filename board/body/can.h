@@ -72,8 +72,8 @@ static void body_can_send_body_data(uint8_t bus, uint8_t mcu_temp_raw, uint16_t 
 static void body_can_process_target(int16_t left_target_deci_rpm, int16_t right_target_deci_rpm) {
   float left_rpm = (float)left_target_deci_rpm * 0.1f;
   float right_rpm = (float)right_target_deci_rpm * 0.1f;
-  rpm_left = (int)left_rpm;
-  rpm_right = (int)right_rpm;
+  rpm_left = (int32_t)left_rpm;
+  rpm_right = (int32_t)right_rpm;
   last_can_cmd_timestamp_us = microsecond_timer_get();
 }
 

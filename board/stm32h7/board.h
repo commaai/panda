@@ -20,9 +20,9 @@
 
 
 // reads four consecutive ID pins, in order, as bits 0 to 3
-static uint8_t detect_id_pins(GPIO_TypeDef *GPIO, unsigned int first_pin) {
+static uint8_t detect_id_pins(GPIO_TypeDef *GPIO, uint32_t first_pin) {
   uint8_t id = 0U;
-  for (unsigned int i = 0U; i < 4U; i++) {
+  for (uint32_t i = 0U; i < 4U; i++) {
     if (detect_with_pull(GPIO, first_pin + i, PULL_UP)) {
       id |= (uint8_t)(1U << i);
     }

@@ -55,7 +55,7 @@ int main(void) {
   // compute SHA hash
   uint8_t digest[SHA_DIGEST_SIZE] = {0};
   // cppcheck-suppress [misra-c2025-1.3, misra-c2025-18.1] ; len is checked above, app_start covers the whole app
-  (void)SHA_hash(&app[4], (int)len - 4, digest);
+  (void)SHA_hash(&app[4], (int32_t)len - 4, digest);
 
   // verify version, last bytes in the signed area
   uint32_t vers[2] = {0};

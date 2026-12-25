@@ -245,7 +245,7 @@ static void ram_scrub_next(void) {
 
 // board/crypto/sign.py: length, image, crc32 of everything before it, version tag and version, signature
 static uint32_t flash_crc_len(void) {
-  uint32_t len = (uint32_t)app_start[0];
+  uint32_t len = app_start[0];
   return ((len >= 12U) && (len < sizeof(app_start))) ? (len - 12U) : 0U;
 }
 

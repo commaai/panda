@@ -430,7 +430,7 @@ static void usb_setup(void) {
 
   // cppcheck-suppress-end [misra-c2025-10.1, misra-c2025-10.3]
 
-  int resp_len;
+  int32_t resp_len;
   ControlPacket_t control_req;
 
   // setup packet is ready
@@ -499,7 +499,7 @@ static void usb_setup(void) {
               response[1] = 0x03;
 
               // 96 bits = 12 bytes
-              for (int i = 0; i < 12; i++){
+              for (int32_t i = 0; i < 12; i++){
                 uint8_t cc = ((uint8_t *)UID_BASE)[i];
                 response[2 + (i * 4)] = (uint8_t)to_hex_char((cc >> 4) & 0xFU);
                 response[2 + (i * 4) + 1] = 0U;
@@ -590,9 +590,9 @@ static void usb_setup(void) {
 static void usb_irqhandler(void) {
   // cppcheck-suppress misra-c2025-dir-1.2 ; the FIFO is read a word at a time
   static uint8_t usbdata[0x100] __attribute__((aligned(4)));
-  unsigned int gintsts = USBx->GINTSTS;
-  unsigned int gotgint = USBx->GOTGINT;
-  unsigned int daint = USBx_DEVICE->DAINT;
+  uint32_t gintsts = USBx->GINTSTS;
+  uint32_t gotgint = USBx->GOTGINT;
+  uint32_t daint = USBx_DEVICE->DAINT;
 
   if ((gintsts & USB_OTG_GINTSTS_CIDSCHG) != 0U) {
     print("connector ID status change\n");
@@ -605,11 +605,11 @@ static void usb_irqhandler(void) {
   // RX FIFO first
   if ((gintsts & USB_OTG_GINTSTS_RXFLVL) != 0U) {
     // 1. Read the Receive status pop register
-    volatile unsigned int rxst = USBx->GRXSTSP;
-    unsigned int status = (rxst & USB_OTG_GRXSTSP_PKTSTS) >> 17;
+    volatile uint32_t rxst = USBx->GRXSTSP;
+    uint32_t status = (rxst & USB_OTG_GRXSTSP_PKTSTS) >> 17;
 
     if (status == STS_DATA_UPDT) {
-      unsigned int endpoint = (rxst & USB_OTG_GRXSTSP_EPNUM);
+      uint32_t endpoint = (rxst & USB_OTG_GRXSTSP_EPNUM);
       // the byte count comes from the core and is at most the endpoint's packet size
       uint16_t len = (uint16_t)min_u32((rxst & USB_OTG_GRXSTSP_BCNT) >> 4, sizeof(usbdata));
       (void)USB_ReadPacket(&usbdata, len);
@@ -692,7 +692,7 @@ static void usb_irqhandler(void) {
         // *** IN token received when TxFIFO is empty
         if ((USBx_INEP(1U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
           // TODO: always assuming max len, can we get the length?
-          int len = comms_can_read(response, 0x40);
+          int32_t len = comms_can_read(response, 0x40);
           if (len > 0) {
             USB_WritePacket((void *)response, (uint32_t)len, 1);
           }

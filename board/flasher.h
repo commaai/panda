@@ -13,9 +13,9 @@ static uint32_t *prog_ptr = NULL;
 static bool unlocked = false;
 
 // cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
-int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
+int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
   static const char version[] = GITVERSION;
-  int resp_len = 0xc;
+  int32_t resp_len = 0xc;
 
   // flasher machine
   resp[0] = 0xffU;
@@ -93,7 +93,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
     // **** 0xd6: get version
     case 0xd6:
       (void)memcpy(resp, version, sizeof(version));
-      resp_len = (int)sizeof(version) - 1;
+      resp_len = (int32_t)sizeof(version) - 1;
       break;
     // **** 0xd8: reset ST
     case 0xd8:
@@ -114,7 +114,7 @@ void comms_can_write(const uint8_t *data, uint32_t len) {
 }
 
 // cppcheck-suppress misra-c2025-8.13 ; the app's writes to data, and they share the prototype
-int comms_can_read(uint8_t *data, uint32_t max_len) {
+int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   UNUSED(data);
   UNUSED(max_len);
   return 0;

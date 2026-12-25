@@ -45,7 +45,7 @@ typedef struct {
 
 static asm_buffer can_read_buffer = {.ptr = 0U, .tail_size = 0U};
 
-int comms_can_read(uint8_t *data, uint32_t max_len) {
+int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   uint32_t pos = 0U;
 
   // Send tail of previous message if it is in buffer
@@ -79,7 +79,7 @@ int comms_can_read(uint8_t *data, uint32_t max_len) {
     }
   }
 
-  return (int)pos;
+  return (int32_t)pos;
 }
 
 static asm_buffer can_write_buffer = {.ptr = 0U, .tail_size = 0U};

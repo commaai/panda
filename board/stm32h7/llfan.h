@@ -3,7 +3,7 @@
 
 // TACH interrupt handler
 static void exti2_handler(void) {
-  volatile unsigned int pr = EXTI->PR1 & (1U << 2);
+  volatile uint32_t pr = EXTI->PR1 & (1U << 2);
   if ((pr & (1U << 2)) != 0U) {
     fan_state.tach_counter++;
   }
