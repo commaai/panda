@@ -27,7 +27,8 @@ static inline void assert_fatal(bool condition, const char *msg) {
 
 // GCC emits calls to memset and memcpy for struct copies and initializers, even with -fno-builtin.
 // They keep the standard names and signatures, so their void pointers become byte and word pointers.
-// cppcheck-suppress-begin [misra-c2012-21.2, misra-c2012-11.5] ; the standard functions GCC calls
+// Nothing in them can bound the pointers: like the standard's, they rely on the size the caller passes.
+// cppcheck-suppress-begin [misra-c2012-21.2, misra-c2012-11.5, misra-c2012-1.3, misra-c2012-18.1] ; the standard functions GCC calls
 void *memset(void *str, int c, unsigned int n);
 void *memcpy(void *dest, const void *src, unsigned int len);
 
@@ -75,7 +76,7 @@ void *memcpy(void *dest, const void *src, unsigned int len) {
   }
   return dest;
 }
-// cppcheck-suppress-end [misra-c2012-21.2, misra-c2012-11.5]
+// cppcheck-suppress-end [misra-c2012-21.2, misra-c2012-11.5, misra-c2012-1.3, misra-c2012-18.1]
 
 static inline bool bytes_equal(const uint8_t *a, const uint8_t *b, uint32_t len) {
   bool equal = true;

@@ -10,18 +10,18 @@ extern void *g_pfnVectors;
 extern uint32_t enter_bootloader_mode;
 
 typedef void (*bootloader_fcn)(void);
-typedef bootloader_fcn *bootloader_fcn_ptr;
 
 static void jump_to_bootloader(void) {
   // do enter bootloader
   enter_bootloader_mode = 0;
 
-  bootloader_fcn_ptr bootloader_ptr = (bootloader_fcn_ptr)BOOTLOADER_ADDRESS;
-  bootloader_fcn bootloader = *bootloader_ptr;
+  bootloader_fcn bootloader = *(const bootloader_fcn *)BOOTLOADER_ADDRESS;
 
   // jump to bootloader
   enable_interrupts();
-  bootloader();
+  if (bootloader != NULL) {
+    bootloader();
+  }
 
   // reset on exit
   enter_bootloader_mode = BOOT_NORMAL;
@@ -74,8 +74,16 @@ extern uint32_t fault_cfsr;
 extern uint32_t fault_addr;
 extern uint32_t fault_pc;
 
-// frame is the stacked r0-r3, r12, lr, pc and xpsr, panda only runs on the MSP
-static void fault_record(uint32_t cookie, const uint32_t *frame) {
+// what the core stacks on an exception, panda only runs on the MSP
+typedef struct {
+  uint32_t r[4];
+  uint32_t r12;
+  uint32_t lr;
+  uint32_t pc;
+  uint32_t xpsr;
+} exception_frame;
+
+static void fault_record(uint32_t cookie, const exception_frame *frame) {
   fault_cookie = cookie;
   if (cookie == HARDFAULT_COOKIE) {
     fault_cfsr = SCB->CFSR;
@@ -86,19 +94,19 @@ static void fault_record(uint32_t cookie, const uint32_t *frame) {
     }
   }
   // a failed stacking leaves no frame to read
-  fault_pc = ((SCB->CFSR & (SCB_CFSR_MSTKERR_Msk | SCB_CFSR_STKERR_Msk)) == 0U) ? frame[6] : 0U;
+  fault_pc = ((SCB->CFSR & (SCB_CFSR_MSTKERR_Msk | SCB_CFSR_STKERR_Msk)) == 0U) ? frame->pc : 0U;
   NVIC_SystemReset();
 }
 
 // called by NMI_Handler and HardFault_Handler in board/stm32h7/startup_stm32h7x5xx.s
-void nmi_record(const uint32_t *frame);
-void hardfault_record(const uint32_t *frame);
+void nmi_record(const exception_frame *frame);
+void hardfault_record(const exception_frame *frame);
 
-void nmi_record(const uint32_t *frame) {
+void nmi_record(const exception_frame *frame) {
   fault_record(NMI_COOKIE, frame);
 }
 
-void hardfault_record(const uint32_t *frame) {
+void hardfault_record(const exception_frame *frame) {
   fault_record(HARDFAULT_COOKIE, frame);
 }
 
