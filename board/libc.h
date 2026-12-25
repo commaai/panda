@@ -42,15 +42,16 @@ FLASH_LINE_ALIGNED void *memset(void *str, int c, size_t n) {
   return str;
 }
 
-#define UNALIGNED(X, Y) \
-  (((uint32_t)(X) & (sizeof(uint32_t) - 1U)) | ((uint32_t)(Y) & (sizeof(uint32_t) - 1U)))
+static inline uint32_t unaligned(const uint8_t *x, const uint8_t *y) {
+  return ((uint32_t)x & (sizeof(uint32_t) - 1U)) | ((uint32_t)y & (sizeof(uint32_t) - 1U));
+}
 
 void *memcpy(void *dest, const void *src, size_t len) {
   size_t n = len;
   uint8_t *d8 = dest;
   const uint8_t *s8 = src;
 
-  if ((n >= 4U) && (UNALIGNED(s8, d8) == 0U)) {
+  if ((n >= 4U) && (unaligned(s8, d8) == 0U)) {
     // already checked that both are word aligned
     uint32_t *d32 = dest;
     const uint32_t *s32 = src;

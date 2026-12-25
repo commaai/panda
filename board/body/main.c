@@ -46,7 +46,7 @@ static void bldc_tim8_handler(void) {
 static void tick_handler(void) {
   if (TICK_TIMER->SR != 0U) {
     if (can_health[0].transmit_error_cnt >= 128U) {
-      (void)llcan_init(CANIF_FROM_CAN_NUM(0));
+      (void)llcan_init(canif_from_can_num(0));
     }
     static bool led_on = false;
     led_set(LED_RED, led_on);

@@ -9,9 +9,6 @@
 #define CAN_SP_NOMINAL 80U // 80% for both SAE J2284-4 and SAE J2284-5
 #define CAN_SP_DATA_2M 80U // 80% for SAE J2284-4
 #define CAN_SP_DATA_5M 75U // 75% for SAE J2284-5
-#define CAN_QUANTA(speed, prescaler) (CAN_PCLK / ((speed) / 10U * (prescaler)))
-#define CAN_SEG1(tq, sp) (((tq) * (sp) / 100U)- 1U)
-#define CAN_SEG2(tq, sp) ((tq) * (100U - (sp)) / 100U)
 
 // FDCAN core settings
 #define FDCAN_START_ADDRESS 0x4000AC00UL
@@ -34,8 +31,10 @@
 #define FDCAN_TX_FIFO_EL_SIZE (FDCAN_TX_FIFO_HEAD_SIZE + FDCAN_TX_FIFO_DATA_SIZE)
 #define FDCAN_TX_FIFO_OFFSET (FDCAN_RX_FIFO_0_EL_CNT * FDCAN_RX_FIFO_0_EL_W_SIZE)
 
+// cppcheck-suppress-begin misra-c2025-dir-4.9 ; as functions they change the code that GCC generates
 #define CAN_NAME_FROM_CANIF(CAN_DEV) (((CAN_DEV)==FDCAN1) ? "FDCAN1" : (((CAN_DEV) == FDCAN2) ? "FDCAN2" : "FDCAN3"))
 #define CAN_NUM_FROM_CANIF(CAN_DEV) (((CAN_DEV)==FDCAN1) ? 0UL : (((CAN_DEV) == FDCAN2) ? 1UL : 2UL))
+// cppcheck-suppress-end misra-c2025-dir-4.9
 
 static bool llcan_init(FDCAN_GlobalTypeDef *FDCANx);
 

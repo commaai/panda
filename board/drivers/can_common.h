@@ -123,6 +123,14 @@ static bus_config_t bus_config[PANDA_CAN_CNT] = {
   { .bus_lookup = 2U, .can_num_lookup = 2U, .can_speed = 5000U, .can_data_speed = 20000U, .canfd_auto = false, .canfd_enabled = false, .brs_enabled = false, .canfd_non_iso = false },
 };
 
+static inline uint8_t bus_num_from_can_num(uint32_t can_number) {
+  return bus_config[can_number].bus_lookup;
+}
+
+static uint8_t can_num_from_bus_num(uint32_t bus_number) {
+  return bus_config[bus_number].can_num_lookup;
+}
+
 static void can_init_all(void) {
   for (uint8_t i=0U; i < PANDA_CAN_CNT; i++) {
     bus_config[i].canfd_enabled = false;
@@ -176,7 +184,7 @@ static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook
     if (bus_number < PANDA_CAN_CNT) {
       // add CAN packet to send queue
       tx_buffer_overflow += can_push(can_queues[bus_number], to_push) ? 0U : 1U;
-      process_can(CAN_NUM_FROM_BUS_NUM(bus_number));
+      process_can(can_num_from_bus_num(bus_number));
     }
   } else {
     safety_tx_blocked += 1U;

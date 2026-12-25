@@ -3,6 +3,18 @@
 
 #include "llfdcan_declarations.h"
 
+static uint32_t can_quanta(uint32_t speed, uint32_t prescaler) {
+  return CAN_PCLK / ((speed / 10U) * prescaler);
+}
+
+static uint32_t can_seg1(uint32_t tq, uint32_t sp) {
+  return ((tq * sp) / 100U) - 1U;
+}
+
+static uint32_t can_seg2(uint32_t tq, uint32_t sp) {
+  return (tq * (100U - sp)) / 100U;
+}
+
 static bool fdcan_request_init(FDCAN_GlobalTypeDef *FDCANx) {
   bool ret = true;
   // Exit from sleep mode
@@ -76,10 +88,10 @@ static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_
     }
 
     // Set the nominal bit timing values
-    uint32_t tq = CAN_QUANTA(speed, prescaler);
+    uint32_t tq = can_quanta(speed, prescaler);
     uint32_t sp = CAN_SP_NOMINAL;
-    uint32_t seg1 = CAN_SEG1(tq, sp);
-    uint32_t seg2 = CAN_SEG2(tq, sp);
+    uint32_t seg1 = can_seg1(tq, sp);
+    uint32_t seg2 = can_seg2(tq, sp);
     uint32_t sjw = min_u32(127U, seg2);
 
     FDCANx->NBTP = (((sjw & 0x7FUL)-1U)<<FDCAN_NBTP_NSJW_Pos) | (((seg1 & 0xFFU)-1U)<<FDCAN_NBTP_NTSEG1_Pos) | (((seg2 & 0x7FU)-1U)<<FDCAN_NBTP_NTSEG2_Pos) | (((prescaler & 0x1FFUL)-1U)<<FDCAN_NBTP_NBRP_Pos);
@@ -90,9 +102,9 @@ static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_
     } else {
       sp = CAN_SP_DATA_2M;
     }
-    tq = CAN_QUANTA(data_speed, prescaler);
-    seg1 = CAN_SEG1(tq, sp);
-    seg2 = CAN_SEG2(tq, sp);
+    tq = can_quanta(data_speed, prescaler);
+    seg1 = can_seg1(tq, sp);
+    seg2 = can_seg2(tq, sp);
     sjw = min_u32(15U, seg2);
 
     FDCANx->DBTP = (((sjw & 0xFUL)-1U)<<FDCAN_DBTP_DSJW_Pos) | (((seg1 & 0x1FU)-1U)<<FDCAN_DBTP_DTSEG1_Pos) | (((seg2 & 0xFU)-1U)<<FDCAN_DBTP_DTSEG2_Pos) | (((prescaler & 0x1FUL)-1U)<<FDCAN_DBTP_DBRP_Pos);

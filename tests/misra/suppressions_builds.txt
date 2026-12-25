@@ -62,6 +62,7 @@ misra-c2025-2.5:*/board/stm32h7/lladc_declarations.h
 misra-c2025-2.5:*/board/stm32h7/stm32h7_config.h
 misra-c2025-2.5:*/board/sys/sys.h
 misra-c2025-8.9:*/board/drivers/can_common.h
+misra-c2025-8.9:*/board/drivers/fdcan.h
 misra-c2025-8.9:*/board/drivers/spi.h
 misra-c2025-8.9:*/board/stm32h7/lladc.h
 misra-c2025-8.9:*/board/sys/faults.h

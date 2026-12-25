@@ -261,7 +261,7 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
     case 0xde:
       if ((req->param1 < PANDA_CAN_CNT) && is_speed_valid(req->param2, speeds, sizeof(speeds)/sizeof(speeds[0]))) {
         bus_config[req->param1].can_speed = req->param2;
-        bool ret = can_init(CAN_NUM_FROM_BUS_NUM(req->param1));
+        bool ret = can_init(can_num_from_bus_num(req->param1));
         UNUSED(ret);
       }
       break;
@@ -428,7 +428,7 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
         bus_config[req->param1].can_data_speed = req->param2;
         bus_config[req->param1].canfd_enabled = (req->param2 >= bus_config[req->param1].can_speed);
         bus_config[req->param1].brs_enabled = (req->param2 > bus_config[req->param1].can_speed);
-        bool ret = can_init(CAN_NUM_FROM_BUS_NUM(req->param1));
+        bool ret = can_init(can_num_from_bus_num(req->param1));
         UNUSED(ret);
       }
       break;
@@ -436,7 +436,7 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
     case 0xfc:
       if (req->param1 < PANDA_CAN_CNT) {
         bus_config[req->param1].canfd_non_iso = (req->param2 != 0U);
-        bool ret = can_init(CAN_NUM_FROM_BUS_NUM(req->param1));
+        bool ret = can_init(can_num_from_bus_num(req->param1));
         UNUSED(ret);
       }
       break;

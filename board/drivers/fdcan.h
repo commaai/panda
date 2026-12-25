@@ -5,9 +5,13 @@
 
 static FDCAN_GlobalTypeDef *const cans[PANDA_CAN_CNT] = {FDCAN1, FDCAN2, FDCAN3};
 
+static FDCAN_GlobalTypeDef *canif_from_can_num(uint32_t can_number) {
+  return cans[can_number];
+}
+
 static bool can_set_speed(uint8_t can_number) {
-  FDCAN_GlobalTypeDef *FDCANx = CANIF_FROM_CAN_NUM(can_number);
-  uint8_t bus_number = BUS_NUM_FROM_CAN_NUM(can_number);
+  FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
+  uint8_t bus_number = bus_num_from_can_num(can_number);
 
   return llcan_set_speed(
     FDCANx,
@@ -39,7 +43,7 @@ static void update_can_health_pkt(uint8_t can_number, uint32_t ir_reg) {
     { FDCAN3_IT0_IRQn, FDCAN3_IT1_IRQn },
   };
 
-  FDCAN_GlobalTypeDef *FDCANx = CANIF_FROM_CAN_NUM(can_number);
+  FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
   uint32_t psr_reg = FDCANx->PSR;
   uint32_t ecr_reg = FDCANx->ECR;
 
@@ -88,8 +92,8 @@ static void process_can(uint8_t can_number) {
   if (can_number != 0xffU) {
     ENTER_CRITICAL();
 
-    FDCAN_GlobalTypeDef *FDCANx = CANIF_FROM_CAN_NUM(can_number);
-    uint8_t bus_number = BUS_NUM_FROM_CAN_NUM(can_number);
+    FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
+    uint8_t bus_number = bus_num_from_can_num(can_number);
 
     FDCANx->IR |= FDCAN_IR_TFE; // Clear Tx FIFO Empty flag
 
@@ -152,8 +156,8 @@ static void process_can(uint8_t can_number) {
 // FDFDCANx_IT0 IRQ Handler (RX and errors)
 // blink blue when we are receiving CAN messages
 static void can_rx(uint8_t can_number) {
-  FDCAN_GlobalTypeDef *FDCANx = CANIF_FROM_CAN_NUM(can_number);
-  uint8_t bus_number = BUS_NUM_FROM_CAN_NUM(can_number);
+  FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
+  uint8_t bus_number = bus_num_from_can_num(can_number);
 
   uint32_t ir_reg = FDCANx->IR;
 
@@ -264,7 +268,7 @@ static bool can_init(uint8_t can_number) {
   REGISTER_INTERRUPT(FDCAN3_IT1_IRQn, &fdcan3_it1_handler, CAN_INTERRUPT_RATE, FAULT_INTERRUPT_RATE_CAN_3)
 
   bool ret = can_set_speed(can_number);
-  ret = llcan_init(CANIF_FROM_CAN_NUM(can_number)) && ret;
+  ret = llcan_init(canif_from_can_num(can_number)) && ret;
   // in case there are queued up messages
   process_can(can_number);
   return ret;

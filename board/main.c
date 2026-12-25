@@ -69,7 +69,7 @@ static void set_safety_mode(uint16_t mode, uint16_t param) {
 
       // Clear any pending messages in the can core (i.e. sending while comma power is unplugged)
       // TODO: rewrite using hardware queues rather than fifo to cancel specific messages
-      can_clear_send(CANIF_FROM_CAN_NUM(1), 1);
+      can_clear_send(canif_from_can_num(1), 1);
       if (param == 0U) {
         current_board->set_can_mode(CAN_MODE_OBD_CAN2);
       } else {

@@ -3,7 +3,9 @@
 
 // prescaler for a 16-bit timer that overflows about once per second: 15.25 us per count,
 // 65536 * 15.25 us = 0.9994 s
-#define TIMER_PSC_1HZ(timer_mhz) (((timer_mhz) * 61U) / 4U)
+static inline uint32_t timer_psc_1hz(uint32_t timer_mhz) {
+  return (timer_mhz * 61U) / 4U;
+}
 
 static void timer_init(TIM_TypeDef *TIM, uint32_t psc) {
   register_set(&(TIM->PSC), (psc - 1U), 0xFFFFU);
@@ -50,7 +52,7 @@ static bool timer_check(timer_check_t *check, uint32_t *dt_out) {
 static void interrupt_timer_init(void) {
   enable_interrupt_timer();
   REGISTER_INTERRUPT(INTERRUPT_TIMER_IRQ, &interrupt_timer_handler, 2U, FAULT_INTERRUPT_RATE_INTERRUPTS)
-  register_set(&(INTERRUPT_TIMER->PSC), TIMER_PSC_1HZ(APB1_TIMER_FREQ) - 1U, 0xFFFFU);
+  register_set(&(INTERRUPT_TIMER->PSC), timer_psc_1hz(APB1_TIMER_FREQ) - 1U, 0xFFFFU);
   register_set(&(INTERRUPT_TIMER->DIER), TIM_DIER_UIE, 0x5F5FU);
   register_set(&(INTERRUPT_TIMER->CR1), TIM_CR1_CEN, 0x3FU);
   // load the prescaler now, so the first window covers all of boot
@@ -59,7 +61,7 @@ static void interrupt_timer_init(void) {
 }
 
 static inline void tick_timer_init(void) {
-  timer_init(TICK_TIMER, TIMER_PSC_1HZ(APB2_TIMER_FREQ) / 8U);
+  timer_init(TICK_TIMER, timer_psc_1hz(APB2_TIMER_FREQ) / 8U);
   timer_irq_enable(TICK_TIMER, TICK_TIMER_IRQ);
 }
 

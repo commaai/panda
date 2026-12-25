@@ -10,6 +10,7 @@ typedef struct {
   bool logged_fault;
 } reg;
 
+// cppcheck-suppress misra-c2025-dir-4.9 ; as a function it changes the code that GCC generates for register_set()
 #define CHECK_COLLISION(hash, addr) (((uint32_t) register_map[(hash)].address != 0U) && (register_map[(hash)].address != (addr)))
 
 static reg register_map[REGISTER_MAP_SIZE] = {0};
