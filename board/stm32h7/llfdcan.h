@@ -67,9 +67,7 @@ static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_
     FDCANx->CCCR &= ~(FDCAN_CCCR_ASM);
     FDCANx->CCCR &= ~(FDCAN_CCCR_NISO);
 
-    // TODO: add as a separate safety mode
-    // Enable ASM restricted operation(for debug or automatic bitrate switching)
-    //FDCANx->CCCR |= FDCAN_CCCR_ASM;
+    // TODO: add the restricted operation mode (ASM bit) as a separate safety mode, for debug or automatic bitrate switching
 
     uint8_t prescaler = BITRATE_PRESCALER;
     if (speed < 2500U) {

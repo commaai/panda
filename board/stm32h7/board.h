@@ -43,8 +43,7 @@ static void detect_board_type(void) {
     hw_type = HW_TYPE_RED_PANDA;
     current_board = &board_red;
   } else if (id1 == 1U) {
-    // deprecated
-    //hw_type = HW_TYPE_RED_PANDA_V2;
+    // red panda v2, deprecated
     hw_type = HW_TYPE_UNKNOWN;
   } else if (id1 == 2U) {
     hw_type = HW_TYPE_TRES;

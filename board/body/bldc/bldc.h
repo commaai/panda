@@ -263,7 +263,7 @@ static void bldc_step(void) {
   rtU_Left.b_hallB = (((GPIOB->IDR >> 7) & 1U) == 0U) ? 1U : 0U;
   rtU_Left.b_hallC = (((GPIOB->IDR >> 8) & 1U) == 0U) ? 1U : 0U;
 
-  rtU_Right.b_hallA = (((GPIOA->IDR >> 0) & 1U) == 0U) ? 1U : 0U;
+  rtU_Right.b_hallA = ((GPIOA->IDR & 1U) == 0U) ? 1U : 0U;
   rtU_Right.b_hallB = (((GPIOA->IDR >> 1) & 1U) == 0U) ? 1U : 0U;
   rtU_Right.b_hallC = (((GPIOA->IDR >> 2) & 1U) == 0U) ? 1U : 0U;
 

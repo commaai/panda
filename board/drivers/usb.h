@@ -157,9 +157,6 @@ static void usb_reset(void) {
   // unmask endpoint interrupts, so many sets
   USBx_DEVICE->DAINT = 0xFFFFFFFFU;
   USBx_DEVICE->DAINTMSK = 0xFFFFFFFFU;
-  //USBx_DEVICE->DOEPMSK = (USB_OTG_DOEPMSK_STUPM | USB_OTG_DOEPMSK_XFRCM | USB_OTG_DOEPMSK_EPDM);
-  //USBx_DEVICE->DIEPMSK = (USB_OTG_DIEPMSK_TOM | USB_OTG_DIEPMSK_XFRCM | USB_OTG_DIEPMSK_EPDM | USB_OTG_DIEPMSK_ITTXFEMSK);
-  //USBx_DEVICE->DIEPMSK = (USB_OTG_DIEPMSK_TOM | USB_OTG_DIEPMSK_XFRCM | USB_OTG_DIEPMSK_EPDM);
 
   // all interrupts for debugging
   USBx_DEVICE->DIEPMSK = 0xFFFFFFFFU;
@@ -472,15 +469,11 @@ static void usb_setup(void) {
     case USB_REQ_GET_DESCRIPTOR:
       switch (setup.b.wValue.bw.lsb) {
         case USB_DESC_TYPE_DEVICE:
-          //print("    writing device descriptor\n");
-
           // set bcdDevice to hardware type
           device_desc[13] = hw_type;
           // setup transfer
           USB_WritePacket(device_desc, min_u32(sizeof(device_desc), setup.b.wLength.w), 0);
           USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
-
-          //print("D");
           break;
         case USB_DESC_TYPE_CONFIGURATION:
           USB_WritePacket(configuration_desc, min_u32(sizeof(configuration_desc), setup.b.wLength.w), 0);
@@ -510,7 +503,7 @@ static void usb_setup(void) {
                 uint8_t cc = ((uint8_t *)UID_BASE)[i];
                 response[2 + (i * 4)] = (uint8_t)to_hex_char((cc >> 4) & 0xFU);
                 response[2 + (i * 4) + 1] = 0U;
-                response[2 + (i * 4) + 2] = (uint8_t)to_hex_char((cc >> 0) & 0xFU);
+                response[2 + (i * 4) + 2] = (uint8_t)to_hex_char(cc & 0xFU);
                 response[2 + (i * 4) + 3] = 0U;
               }
 
@@ -595,7 +588,6 @@ static void usb_setup(void) {
 // ***************************** USB port *****************************
 
 static void usb_irqhandler(void) {
-  //USBx->GINTMSK = 0;
   // cppcheck-suppress misra-c2025-dir-1.2 ; the FIFO is read a word at a time
   static uint8_t usbdata[0x100] __attribute__((aligned(4)));
   unsigned int gintsts = USBx->GINTSTS;
@@ -642,15 +634,7 @@ static void usb_irqhandler(void) {
     USBx_DEVICE->DCTL |= USB_OTG_DCTL_CGONAK | USB_OTG_DCTL_CGINAK;
   }
 
-  if ((gintsts & USB_OTG_GINTSTS_SRQINT) != 0U) {
-    // we want to do "A-device host negotiation protocol" since we are the A-device
-    /*print("start request\n");
-    puth(USBx->GOTGCTL);
-    print("\n");*/
-    //USBx->GUSBCFG |= USB_OTG_GUSBCFG_FDMOD;
-    //USBx_HOST_PORT->HPRT = USB_OTG_HPRT_PPWR | USB_OTG_HPRT_PENA;
-    //USBx->GOTGCTL |= USB_OTG_GOTGCTL_SRQ;
-  }
+  // a session request (SRQINT) is only cleared below, the A-device host negotiation protocol isn't implemented
 
   // out endpoint hit
   if ((gintsts & USB_OTG_GINTSTS_OEPINT) != 0U) {
@@ -743,8 +727,6 @@ static void usb_irqhandler(void) {
   USBx_DEVICE->DAINT = daint;
   USBx->GOTGINT = gotgint;
   USBx->GINTSTS = gintsts;
-
-  //USBx->GINTMSK = 0xFFFFFFFF & ~(USB_OTG_GINTMSK_NPTXFEM | USB_OTG_GINTMSK_PTXFEM | USB_OTG_GINTSTS_SOF | USB_OTG_GINTSTS_EOPF);
 }
 
 static inline void can_tx_comms_resume_usb(void) {
