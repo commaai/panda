@@ -1,23 +1,34 @@
 import ctypes
 import os
 
-from panda import LEN_TO_DLC
+from panda import DLC_TO_LEN, LEN_TO_DLC
 
 libpanda_dir = os.path.dirname(os.path.abspath(__file__))
 libpanda_fn = os.path.join(libpanda_dir, "libpanda.so")
 
 
+libpanda = ctypes.CDLL(libpanda_fn)
+
+
 class CANPacket(ctypes.Structure):
-  _fields_ = [
-    ("addr", ctypes.c_uint, 29),
-    ("extended", ctypes.c_uint, 1),
-    ("returned", ctypes.c_uint, 1),
-    ("rejected", ctypes.c_uint, 1),
-    ("bus", ctypes.c_uint8),
-    ("data_len_code", ctypes.c_uint8),
-    ("fd", ctypes.c_uint8),
-    ("data", ctypes.c_uint8 * 64),
-  ]
+  # opaque, the layout is up to opendbc
+  _fields_ = [("_storage", ctypes.c_uint32 * ((ctypes.c_uint32.in_dll(libpanda, "can_packet_size").value + 3) // 4))]
+
+  @property
+  def addr(self) -> int:
+    return libpanda.can_packet_addr(self)
+
+  @property
+  def bus(self) -> int:
+    return libpanda.can_packet_bus(self)
+
+  @property
+  def data_len_code(self) -> int:
+    return libpanda.can_packet_data_len_code(self)
+
+  @property
+  def data(self) -> bytes:
+    return bytes(libpanda.can_packet_data(self, i) for i in range(DLC_TO_LEN[self.data_len_code]))
 
 
 class CANRing(ctypes.Structure):
@@ -29,12 +40,15 @@ class CANRing(ctypes.Structure):
   ]
 
 
-libpanda = ctypes.CDLL(libpanda_fn)
-
 for name in ("rx_q", "tx1_q", "tx2_q", "tx3_q"):
   setattr(libpanda, name, ctypes.POINTER(CANRing).in_dll(libpanda, name))
 
 for name, argtypes, restype in (
+  ("can_packet_addr", [ctypes.POINTER(CANPacket)], ctypes.c_uint32),
+  ("can_packet_bus", [ctypes.POINTER(CANPacket)], ctypes.c_uint8),
+  ("can_packet_data_len_code", [ctypes.POINTER(CANPacket)], ctypes.c_uint8),
+  ("can_packet_data", [ctypes.POINTER(CANPacket), ctypes.c_uint8], ctypes.c_uint8),
+  ("can_packet_set", [ctypes.POINTER(CANPacket), ctypes.c_uint32, ctypes.c_bool, ctypes.c_uint8, ctypes.c_uint8, ctypes.c_char_p], None),
   ("set_safety_hooks", [ctypes.c_uint16, ctypes.c_uint16], ctypes.c_int),
   ("can_pop", [ctypes.POINTER(CANRing), ctypes.POINTER(CANPacket)], ctypes.c_bool),
   ("can_push", [ctypes.POINTER(CANRing), ctypes.POINTER(CANPacket)], ctypes.c_bool),
@@ -52,9 +66,5 @@ for name, argtypes, restype in (
 
 def make_CANPacket(addr: int, bus: int, dat) -> CANPacket:
   ret = CANPacket()
-  ret.extended = 1 if addr >= 0x800 else 0
-  ret.addr = addr
-  ret.data_len_code = LEN_TO_DLC[len(dat)]
-  ret.bus = bus
-  ret.data[:len(dat)] = bytes(dat)
+  libpanda.can_packet_set(ret, addr, addr >= 0x800, bus, LEN_TO_DLC[len(dat)], bytes(dat))
   return ret

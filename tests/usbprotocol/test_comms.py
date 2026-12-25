@@ -180,6 +180,22 @@ class TestPandaComms(unittest.TestCase):
     self.assertEqual(len(rx_msgs), len(msgs))
     self.assertEqual(rx_msgs, msgs)
 
+  def test_can_receive_small_chunks(self):
+    # a packet is up to 70 bytes, so its tail takes several reads
+    msgs = random_can_messages(100)
+    for chunk_size in (1, 7, 31, 69):
+      for m in msgs:
+        self.assertTrue(lpp.can_push(lpp.rx_q, libpanda_py.make_CANPacket(m[0], m[2], m[1])))
+
+      buf = b""
+      dat = (ctypes.c_uint8 * chunk_size)()
+      while (rx_len := lpp.comms_can_read(dat, chunk_size)) > 0:
+        buf += bytes(dat[0:rx_len])
+
+      rx_msgs, overflow = unpack_can_buffer(buf)
+      self.assertEqual(rx_msgs, msgs)
+      self.assertEqual(len(overflow), 0)
+
 
 if __name__ == "__main__":
   unittest.main()
