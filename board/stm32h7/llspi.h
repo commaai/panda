@@ -14,13 +14,8 @@ static void llspi_queue(const uint8_t *tx, uint16_t tx_len) {
   DMA2_Stream2->CR &= ~DMA_SxCR_EN;
   DMA2_Stream3->CR &= ~DMA_SxCR_EN;
   register_clear_bits(&(SPI4->CFG1), SPI_CFG1_RXDMAEN | SPI_CFG1_TXDMAEN);
-  for (uint16_t i = 0U; i < 1000U; i++) {
-    bool rx_on = (DMA2_Stream2->CR & DMA_SxCR_EN) != 0U;
-    bool tx_on = (DMA2_Stream3->CR & DMA_SxCR_EN) != 0U;
-    if (!rx_on && !tx_on) {
-      break;
-    }
-  }
+  // cppcheck-suppress [misra-c2025-13.2, misra-c2025-13.5, misra-c2025-14.2] ; bounded wait, reading the status has no side effect
+  for (uint16_t i = 0U; (i < 1000U) && (((DMA2_Stream2->CR & DMA_SxCR_EN) != 0U) || ((DMA2_Stream3->CR & DMA_SxCR_EN) != 0U)); i++) {}
 
   // drain the RX FIFO and clear all flags
   while ((SPI4->SR & SPI_SR_RXP) != 0U) {
@@ -51,13 +46,8 @@ static void llspi_queue(const uint8_t *tx, uint16_t tx_len) {
 // Number of bytes received since we last queued, saturates at SPI_BUF_SIZE
 static uint16_t llspi_rx_count(void) {
   // let the DMA empty the FIFO, unless it's already full
-  for (uint16_t i = 0U; i < 1000U; i++) {
-    bool fifo_empty = (SPI4->SR & SPI_SR_RXP) == 0U;
-    bool buf_full = DMA2_Stream2->NDTR == 0U;
-    if (fifo_empty || buf_full) {
-      break;
-    }
-  }
+  // cppcheck-suppress [misra-c2025-13.2, misra-c2025-13.5, misra-c2025-14.2] ; bounded wait, reading the status has no side effect
+  for (uint16_t i = 0U; (i < 1000U) && ((SPI4->SR & SPI_SR_RXP) != 0U) && (DMA2_Stream2->NDTR != 0U); i++) {}
   return (uint16_t)(SPI_BUF_SIZE - DMA2_Stream2->NDTR);
 }
 
