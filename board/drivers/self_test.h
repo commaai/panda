@@ -22,6 +22,8 @@
 // SRAM1/2 and SRAM4 words read per tick for ECC scrubbing
 #define RAM_SCRUB_WORDS 64U
 #define FLASH_CRC_CHUNK 0x400U
+// a longer app isn't tested but a fault, so a damaged length is found in the next tick
+#define FLASH_CRC_MAX_LEN 0x30000U
 
 // linker symbols, see stm32h7x5_flash.ld
 // all of a RAM, whatever objects are in it
@@ -240,11 +242,11 @@ static void ram_scrub_next(void) {
 // board/crypto/sign.py: length, image, crc32 of everything before it, version tag and version, signature
 static uint32_t flash_crc_len(void) {
   uint32_t len = app_start[0];
-  return ((len >= 12U) && (len < sizeof(app_start))) ? (len - 12U) : 0U;
+  return ((len >= 12U) && (len < FLASH_CRC_MAX_LEN)) ? (len - 12U) : 0U;
 }
 
 static uint32_t flash_crc_stored(void) {
-  return read_u32((const uint8_t *)app_start, APP_FLASH_SIZE, flash_crc_len());
+  return read_u32((const uint8_t *)app_start, FLASH_CRC_MAX_LEN, flash_crc_len());
 }
 
 // crc is set to the computed CRC once a pass completes
@@ -256,7 +258,7 @@ static bool flash_test_next(uint32_t *crc_out) {
   // the length is in the flash under test, so it can change during a pass
   if (offset < len) {
     uint32_t n = min_u32(FLASH_CRC_CHUNK, len - offset);
-    crc = crc32_update(crc, (const uint8_t *)app_start, APP_FLASH_SIZE, offset, offset + n);
+    crc = crc32_update(crc, (const uint8_t *)app_start, FLASH_CRC_MAX_LEN, offset, offset + n);
     offset += n;
   }
   if (offset >= len) {
@@ -383,7 +385,7 @@ static void self_test_init(void) {
   bool ram_ok = (self_test_cookie == SELF_TEST_PASS);
   self_test_cookie = 0U;
   uint32_t len = flash_crc_len();
-  uint32_t crc = crc32((const uint8_t *)app_start, APP_FLASH_SIZE, len);
+  uint32_t crc = crc32((const uint8_t *)app_start, FLASH_CRC_MAX_LEN, len);
   bool flash_ok = (len != 0U) && (crc == flash_crc_stored());
   self_test_check(cpu_fpu_ok(), ram_ok, 0U, flash_ok, crc);
   dma_test_init();
