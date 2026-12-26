@@ -10,17 +10,15 @@
 #define LED_PWM_POWER 2U
 
 static void led_set(uint8_t color, bool enabled) {
-  if (color < 3U) {
-    if (current_board->led_pwm_channels[color] != 0U) {
-      pwm_set(TIM3, current_board->led_pwm_channels[color], 100U - (enabled ? LED_PWM_POWER : 0U));
-    } else {
-      set_gpio_output(current_board->led_GPIO[color], current_board->led_pin[color], !enabled);
-    }
+  if (current_board->led_pwm_channels[color] != 0U) {
+    pwm_set(TIM3, current_board->led_pwm_channels[color], 100U - (enabled ? LED_PWM_POWER : 0U));
+  } else {
+    set_gpio_output(current_board->led_GPIO[color], current_board->led_pin[color], !enabled);
   }
 }
 
 static void led_init(void) {
-  for (uint8_t i = 0U; i<3U; i++){
+  for (uint8_t i = LED_RED; i <= LED_BLUE; i++) {
     set_gpio_pullup(current_board->led_GPIO[i], current_board->led_pin[i], PULL_NONE);
     set_gpio_open_drain(current_board->led_GPIO[i], current_board->led_pin[i]);
 
