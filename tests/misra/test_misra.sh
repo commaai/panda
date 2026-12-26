@@ -40,7 +40,7 @@ misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG --external-api $DIR/external_api.txt
 
 # the other builds use a part of the headers they share with board/main.c
 SHARED="--suppressions-list $DIR/suppressions_builds.txt"
-BOOTSTUB="--suppressions-list $DIR/suppressions_crypto.txt $PANDA_DIR/board/bootstub.c $PANDA_DIR/board/crypto/rsa.c $PANDA_DIR/board/crypto/sha.c"
+BOOTSTUB="$PANDA_DIR/board/bootstub.c $PANDA_DIR/board/crypto/rsa.c $PANDA_DIR/board/crypto/sha.c"
 # scons builds all of them with ALLOW_DEBUG, except for a release
 for DEBUG in "" "-DALLOW_DEBUG"; do
   printf "\n${GREEN}** BODY H7 CODE ${DEBUG:+with ALLOW_DEBUG }**${NC}\n"

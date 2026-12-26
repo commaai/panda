@@ -23,29 +23,24 @@
  * OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
  * ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+
 #ifndef SYSTEM_CORE_INCLUDE_MINCRYPT_SHA1_H_
 #define SYSTEM_CORE_INCLUDE_MINCRYPT_SHA1_H_
 
-#include "hash-internal.h"
+#include <stdint.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif // __cplusplus
+#define SHA_DIGEST_SIZE 20U
 
-typedef HASH_CTX SHA_CTX;
+#define SHA_BLOCK_SIZE 64U
 
-#define SHA_DIGEST_SIZE 20
+typedef struct {
+    uint64_t count;
+    uint8_t buf[SHA_BLOCK_SIZE];
+    uint32_t state[5];
+} SHA_CTX;
 
 void SHA_init(SHA_CTX* ctx);
-void SHA_update(SHA_CTX* ctx, const void* data, int len);
-const uint8_t* SHA_final(SHA_CTX* ctx);
-
-// Convenience method. Returns digest address.
-// NOTE: *digest needs to hold SHA_DIGEST_SIZE bytes.
-const uint8_t* SHA_hash(const void* data, int len, uint8_t digest[SHA_DIGEST_SIZE]);
-
-#ifdef __cplusplus
-}
-#endif // __cplusplus
+void SHA_update(SHA_CTX* ctx, uint8_t data);
+void SHA_final(SHA_CTX* ctx, uint8_t digest[SHA_DIGEST_SIZE]);
 
 #endif  // SYSTEM_CORE_INCLUDE_MINCRYPT_SHA1_H_

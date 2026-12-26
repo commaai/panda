@@ -43,18 +43,19 @@ def get_key_header(name):
   _, e, n = values
   e, n = int.from_bytes(e, "big"), int.from_bytes(n, "big")
   assert n.bit_length() == 1024
+  assert e in (3, 65537)
 
   rr = pow(2**1024, 2, n)
   n0inv = 2**32 - pow(n, -1, 2**32)
 
   r = [
-    f"RSAPublicKey {name}_rsa_key = {{",
-    f"  .len = 0x20,",
-    f"  .n0inv = {n0inv}U,",
-    f"  .n = {to_c_uint32(n)},",
-    f"  .rr = {to_c_uint32(rr)},",
-    f"  .exponent = {e},",
-    f"}};",
+    f"#define {name.upper()}_RSA_KEY {{ \\",
+    f"  .len = 32U, \\",
+    f"  .n0inv = {n0inv}U, \\",
+    f"  .n = {to_c_uint32(n)}, \\",
+    f"  .rr = {to_c_uint32(rr)}, \\",
+    f"  .exponent = {e}U, \\",
+    f"}}",
   ]
   return r
 
@@ -147,11 +148,12 @@ with open("board/obj/version", "w") as f:
   f.write(f'{get_version(BUILDER, BUILD_TYPE)}')
 common_flags += [f'-DGITVERSION=\\"{get_version(BUILDER, BUILD_TYPE)}\\"']
 
-certs = [get_key_header(n) for n in ["debug", "release"]]
+# initializers for the RSAPublicKey of each key, see board/bootstub.c
 with open("board/obj/cert.h", "w") as f:
-  f.write("#pragma once\n\n")
-  for cert in certs:
-    f.write("\n".join(cert) + "\n")
+  f.write("#ifndef CERT_H\n#define CERT_H\n\n")
+  f.write("\n".join(get_key_header("release")) + "\n\n")
+  f.write("#ifdef ALLOW_DEBUG\n" + "\n".join(get_key_header("debug")) + "\n#endif\n\n")
+  f.write("#endif  // CERT_H\n")
 
 # Packet version defines: SHA hash of the struct header files
 def version_hash(*paths):

@@ -29,23 +29,33 @@ static void fault_safe_state(void) {
 
 // the version is in the last bytes of the signed area and the signature follows it
 static bool verify_app(void) {
+  static RSAPublicKey release_rsa_key = RELEASE_RSA_KEY;
+#ifdef ALLOW_DEBUG
+  static RSAPublicKey debug_rsa_key = DEBUG_RSA_KEY;
+#endif
+
   bool valid = false;
   const uint8_t *app = (const uint8_t *)app_start;
   uint32_t len = app_start[0];
-  if ((len >= 12U) && (len <= (APP_FLASH_SIZE - (uint32_t)RSANUMBYTES))) {
+  if ((len >= 12U) && (len <= (APP_FLASH_SIZE - RSANUMBYTES))) {
     // compute SHA hash
     uint8_t digest[SHA_DIGEST_SIZE] = {0};
-    (void)SHA_hash(&app[4], (int32_t)len - 4, digest);
+    SHA_CTX ctx = {0};
+    SHA_init(&ctx);
+    for (uint32_t i = 4U; i < len; i++) {
+      SHA_update(&ctx, app[i]);
+    }
+    SHA_final(&ctx, digest);
 
     // verify version, last bytes in the signed area
     if ((read_u32(app, APP_FLASH_SIZE, len - 8U) == VERS_TAG) && (read_u32(app, APP_FLASH_SIZE, len - 4U) >= MIN_VERSION)) {
       // verify RSA signature
-      valid = RSA_verify(&release_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0;
+      valid = RSA_verify(&release_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE);
 
       // allow debug if built from source
 #ifdef ALLOW_DEBUG
       if (!valid) {
-        valid = RSA_verify(&debug_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0;
+        valid = RSA_verify(&debug_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE);
       }
 #endif
     }
