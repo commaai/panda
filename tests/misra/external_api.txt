@@ -1,0 +1,43 @@
+# Passed to misrable with --external-api: the externally linked functions and
+# objects that code outside of main.c uses or defines, and the macros that only
+# other builds use. One name per line and comment lines start with #. misrable
+# fails on a name the firmware doesn't have.
+
+# called from the reset handler in board/stm32h7/startup_stm32h7x5xx.s
+initialize_hardware_early
+
+# linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
+app_start
+fdcan_ram
+dtcmram
+axisram
+itcmram
+sram12
+sram4
+enter_bootloader_mode
+fault_cookie
+self_test_cookie
+fault_cfsr
+fault_addr
+fault_pc
+safety_start
+stack_guard
+
+# DMA channels, placed by board/stm32h7/peripheral_map.ld
+BDMA_Channel0
+BDMA_Channel1
+DMA2_Stream7
+DMA1_Stream0
+DMA1_Stream1
+
+# assembly symbols: the CPU and FPU self tests in board/stm32h7/self_test.s
+cpu_test
+fpu_test
+
+# assembly functions, see board/stm32h7/assembly_app.h
+enable_fpu
+wait_for_interrupt
+inject_stack_overflow
+
+# declared with external linkage by opendbc's safety code, which uses it
+microsecond_timer_get

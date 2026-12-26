@@ -1,0 +1,12 @@
+# external_api.txt for the bootstubs, board/bootstub.c
+
+# called from the reset handler in board/stm32h7/startup_stm32h7x5xx.s
+initialize_hardware_early
+
+# linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
+app_start
+enter_bootloader_mode
+fault_cookie
+fault_cfsr
+fault_addr
+fault_pc

@@ -28,31 +28,23 @@
 #ifndef SYSTEM_CORE_INCLUDE_MINCRYPT_RSA_H_
 #define SYSTEM_CORE_INCLUDE_MINCRYPT_RSA_H_
 
+#include <stdbool.h>
 #include <stdint.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+#include "sha.h"
 
-#define RSANUMBYTES 128           /* 1024 bit key length */
-#define RSANUMWORDS (RSANUMBYTES / sizeof(uint32_t))
+#define RSANUMBYTES 128U          /* 1024 bit key length */
+#define RSANUMWORDS 32U
 
-typedef struct RSAPublicKey {
-    int len;                  /* Length of n[] in number of uint32_t */
+typedef struct {
     uint32_t n0inv;           /* -1 / n[0] mod 2^32 */
     uint32_t n[RSANUMWORDS];  /* modulus as little endian array */
     uint32_t rr[RSANUMWORDS]; /* R^2 as little endian array */
-    int exponent;             /* 3 or 65537 */
+    uint32_t exponent;        /* 3 or 65537 */
 } RSAPublicKey;
 
-int RSA_verify(const RSAPublicKey *key,
-               const uint8_t* signature,
-               const int len,
-               const uint8_t* hash,
-               const int hash_len);
-
-#ifdef __cplusplus
-}
-#endif
+bool RSA_verify(const RSAPublicKey *key,
+                const uint8_t signature[RSANUMBYTES],
+                const uint8_t hash[SHA_DIGEST_SIZE]);
 
 #endif // SYSTEM_CORE_INCLUDE_MINCRYPT_RSA_H_

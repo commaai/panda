@@ -8,6 +8,7 @@ PREFIX = "arm-none-eabi-"
 BUILDER = "DEV"
 
 common_flags = []
+APP_ASM_FILES = ["./board/stm32h7/self_test.s", "./board/stm32h7/cpu.s"]
 
 if os.getenv("RELEASE"):
   BUILD_TYPE = "RELEASE"
@@ -18,6 +19,7 @@ else:
   BUILD_TYPE = "DEBUG"
   cert_fn = File("./board/crypto/certs/debug").srcnode().relpath
   common_flags += ["-DALLOW_DEBUG"]
+  APP_ASM_FILES.append("./board/stm32h7/fault_inject.s")
 
 def objcopy(source, target, env, for_signature):
     return '$OBJCOPY -O binary %s %s' % (source[0], target[0])
@@ -41,18 +43,18 @@ def get_key_header(name):
   _, e, n = values
   e, n = int.from_bytes(e, "big"), int.from_bytes(n, "big")
   assert n.bit_length() == 1024
+  assert e in (3, 65537)
 
   rr = pow(2**1024, 2, n)
   n0inv = 2**32 - pow(n, -1, 2**32)
 
   r = [
-    f"RSAPublicKey {name}_rsa_key = {{",
-    f"  .len = 0x20,",
-    f"  .n0inv = {n0inv}U,",
-    f"  .n = {to_c_uint32(n)},",
-    f"  .rr = {to_c_uint32(rr)},",
-    f"  .exponent = {e},",
-    f"}};",
+    f"#define {name.upper()}_RSA_KEY {{ \\",
+    f"  .n0inv = {n0inv}U, \\",
+    f"  .n = {to_c_uint32(n)}, \\",
+    f"  .rr = {to_c_uint32(rr)}, \\",
+    f"  .exponent = {e}U, \\",
+    f"}}",
   ]
   return r
 
@@ -81,6 +83,7 @@ def build_project(project_name, project, main, extra_flags):
     f"-T{File(project['LINKER_SCRIPT']).srcnode().relpath}",
     "-fsingle-precision-constant",
     "-fdata-sections",
+    "-ffunction-sections",
     "-Os",
     "-g",
   ]
@@ -103,7 +106,7 @@ def build_project(project_name, project, main, extra_flags):
     tools=["default", "compilation_db"],
   )
 
-  startup = env.Object(project["STARTUP_FILE"])
+  startup = [env.Object(f) for f in project["STARTUP_FILES"]]
 
   # Build bootstub
   bs_env = env.Clone()
@@ -119,9 +122,10 @@ def build_project(project_name, project, main, extra_flags):
   # Build + sign main (aka app)
   main_elf = env.Program(f"{project_dir}/main.elf", [
     startup,
-    env.Object("./board/stm32h7/self_test.s"),
+    [env.Object(f) for f in APP_ASM_FILES],
     main
   ], LINKFLAGS=[f"-Wl,--section-start,.isr_vector={project['APP_START_ADDRESS']}"] + flags)
+  env.Depends([bs_elf, main_elf], [project["LINKER_SCRIPT"], "./board/stm32h7/peripheral_map.ld"])
   main_bin = env.Objcopy(f"{project_dir}/main.bin", main_elf)
   sign_py = File(f"./board/crypto/sign.py").srcnode().relpath
   env.Command(f"./board/obj/{project_name}.bin.signed", main_bin, f"SETLEN=1 {sign_py} $SOURCE $TARGET {cert_fn}")
@@ -129,7 +133,7 @@ def build_project(project_name, project, main, extra_flags):
 
 
 base_project_h7 = {
-  "STARTUP_FILE": "./board/stm32h7/startup_stm32h7x5xx.s",
+  "STARTUP_FILES": ["./board/stm32h7/startup_stm32h7x5xx.s", "./board/stm32h7/libc.s", "./board/stm32h7/jump_to_image.s"],
   "LINKER_SCRIPT": "./board/stm32h7/stm32h7x5_flash.ld",
   "APP_START_ADDRESS": "0x8020000",
   "FLAGS": [
@@ -147,18 +151,19 @@ with open("board/obj/version", "w") as f:
   f.write(f'{get_version(BUILDER, BUILD_TYPE)}')
 common_flags += [f'-DGITVERSION=\\"{get_version(BUILDER, BUILD_TYPE)}\\"']
 
-certs = [get_key_header(n) for n in ["debug", "release"]]
+# initializers for the RSAPublicKey of each key, see board/bootstub.c
 with open("board/obj/cert.h", "w") as f:
-  f.write("#pragma once\n\n")
-  for cert in certs:
-    f.write("\n".join(cert) + "\n")
+  f.write("#ifndef CERT_H\n#define CERT_H\n\n")
+  f.write("\n".join(get_key_header("release")) + "\n\n")
+  f.write("#ifdef ALLOW_DEBUG\n" + "\n".join(get_key_header("debug")) + "\n#endif\n\n")
+  f.write("#endif  // CERT_H\n")
 
 # Packet version defines: SHA hash of the struct header files
 def version_hash(path):
   with open(path, "rb") as f:
     # Normalize line endings on Windows
     return int.from_bytes(hashlib.sha256(f.read().replace(b'\r', b'')).digest()[:4], 'little')
-hh, ch = version_hash("board/health.h"), version_hash(os.path.join(opendbc.INCLUDE_PATH, "opendbc/safety/can.h"))
+hh, ch = version_hash("board/health.h"), version_hash("board/can.h")
 common_flags += [f"-DHEALTH_PACKET_VERSION=0x{hh:08X}U", f"-DCAN_PACKET_VERSION_HASH=0x{ch:08X}U"]
 
 # panda fw

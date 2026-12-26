@@ -1,15 +1,13 @@
-#define VERS_TAG 0x53524556
-#define MIN_VERSION 2
+#define VERS_TAG 0x53524556U
+#define MIN_VERSION 2U
 
 // ********************* Includes *********************
 #include "board/config.h"
 
 #include "board/drivers/led.h"
-#include "board/drivers/pwm.h"
 #include "board/drivers/usb.h"
 
 #include "board/early_init.h"
-#include "board/provision.h"
 
 #include "board/crypto/rsa.h"
 #include "board/crypto/sha.h"
@@ -17,21 +15,46 @@
 #include "board/obj/cert.h"
 #include "board/flasher.h"
 
-// cppcheck-suppress unusedFunction ; used in headers not included in cppcheck
+// called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s
 void initialize_hardware_early(void) {
   early_initialization();
 }
 
-// no CAN or safety mode in the bootstub
-void fault_safe_state(void) {
-}
+// the version is in the last bytes of the signed area and the signature follows it
+static bool verify_app(void) {
+  static RSAPublicKey release_rsa_key = RELEASE_RSA_KEY;
+#ifdef ALLOW_DEBUG
+  static RSAPublicKey debug_rsa_key = DEBUG_RSA_KEY;
+#endif
 
-void fail(void) {
-  soft_flasher_start();
-}
+  bool valid = false;
+  const uint8_t *app = (const uint8_t *)app_start;
+  uint32_t len = app_start[0];
+  if ((len >= 12U) && (len <= (APP_FLASH_SIZE - RSANUMBYTES))) {
+    // compute SHA hash
+    uint8_t digest[SHA_DIGEST_SIZE] = {0};
+    SHA_CTX ctx = {0};
+    SHA_init(&ctx);
+    for (uint32_t i = 4U; i < len; i++) {
+      SHA_update(&ctx, app[i]);
+    }
+    SHA_final(&ctx, digest);
 
-// know where to sig check
-extern void *app_start[];
+    // verify version, last bytes in the signed area
+    if ((read_u32(&app[len - 8U]) == VERS_TAG) && (read_u32(&app[len - 4U]) >= MIN_VERSION)) {
+      // verify RSA signature
+      valid = RSA_verify(&release_rsa_key, &app[len], digest);
+
+      // allow debug if built from source
+#ifdef ALLOW_DEBUG
+      if (!valid) {
+        valid = RSA_verify(&debug_rsa_key, &app[len], digest);
+      }
+#endif
+    }
+  }
+  return valid;
+}
 
 int main(void) {
   // Init interrupt table
@@ -41,45 +64,15 @@ int main(void) {
   clock_init();
   detect_board_type();
 
-
   if (enter_bootloader_mode == ENTER_SOFTLOADER_MAGIC) {
     enter_bootloader_mode = 0;
     soft_flasher_start();
   }
 
-  // validate length
-  int len = (int)app_start[0];
-  if ((len < 8) || (len > (0x1000000 - 0x4000 - 4 - RSANUMBYTES))) goto fail;
-
-  // compute SHA hash
-  uint8_t digest[SHA_DIGEST_SIZE];
-  SHA_hash(&app_start[1], len-4, digest);
-
-  // verify version, last bytes in the signed area
-  uint32_t vers[2] = {0};
-  memcpy(&vers, ((void*)&app_start[0]) + len - sizeof(vers), sizeof(vers));
-  if (vers[0] != VERS_TAG || vers[1] < MIN_VERSION) {
-    goto fail;
+  if (verify_app()) {
+    jump_to_image(app_start);
   }
 
-  // verify RSA signature
-  if (RSA_verify(&release_rsa_key, ((void*)&app_start[0]) + len, RSANUMBYTES, digest, SHA_DIGEST_SIZE)) {
-    goto good;
-  }
-
-  // allow debug if built from source
-#ifdef ALLOW_DEBUG
-  if (RSA_verify(&debug_rsa_key, ((void*)&app_start[0]) + len, RSANUMBYTES, digest, SHA_DIGEST_SIZE)) {
-    goto good;
-  }
-#endif
-
-// here is a failure
-fail:
-  fail();
-  return 0;
-good:
-  // jump to flash
-  ((void(*)(void)) app_start[1])();
-  return 0;
+  // here is a failure
+  soft_flasher_start();
 }

@@ -1,7 +1,7 @@
 #ifndef BOARD_STM32H7_STM32H7_CONFIG_H
 #define BOARD_STM32H7_STM32H7_CONFIG_H
 
-#include "stm32h7xx.h"
+#include "board/stm32h7/peripheral_map.h"
 #include "stm32h7xx_hal_gpio_ex.h"
 #define MCU_IDCODE 0x483U
 
@@ -9,10 +9,18 @@
 //APB1 - 120Mhz, APB2 - 120Mhz
 #define APB1_FREQ (CORE_FREQ/4U)
 #define APB1_TIMER_FREQ (APB1_FREQ*2U) // APB1 is multiplied by 2 for the timer peripherals
+
+// There are 163 external interrupt sources (see stm32f735xx.h)
+#define NUM_INTERRUPTS 163U
+
+#define MICROSECOND_TIMER TIM2
+
+#define INTERRUPT_TIMER_IRQ TIM6_DAC_IRQn
+#define INTERRUPT_TIMER TIM6
+
+#ifndef BOOTSTUB
 #define APB2_FREQ (CORE_FREQ/4U)
 #define APB2_TIMER_FREQ (APB2_FREQ*2U) // APB2 is multiplied by 2 for the timer peripherals
-
-#define BOOTLOADER_ADDRESS 0x1FF09804U
 
 /*
 An IRQ is received on message RX/TX (or RX errors), with
@@ -30,32 +38,25 @@ separate IRQs for RX and TX.
 
 #define MAX_LED_FADE 10240U
 
-// There are 163 external interrupt sources (see stm32f735xx.h)
-#define NUM_INTERRUPTS 163U
-
 #define TICK_TIMER_IRQ TIM8_BRK_TIM12_IRQn
 #define TICK_TIMER TIM12
+#endif
 
-#define MICROSECOND_TIMER TIM2
-
-#define INTERRUPT_TIMER_IRQ TIM6_DAC_IRQn
-#define INTERRUPT_TIMER TIM6
-
-#define PROVISION_CHUNK_ADDRESS 0x080FFFE0U
-#define DEVICE_SERIAL_NUMBER_ADDRESS 0x080FFFC0U
-
-#include "board/can.h"
 #include "board/comms_definitions.h"
+#include "board/flash_layout.h"
 
 #ifndef BOOTSTUB
+  #include "board/stm32h7/assembly_app.h"
+  #include "board/stm32h7/lladc_declarations.h"
   #include "board/main_definitions.h"
+  #include "board/sys/faults.h"
 #else
   #include "board/bootstub_declarations.h"
 #endif
 
 #include "board/libc.h"
+#include "board/stm32h7/assembly.h"
 #include "board/sys/critical.h"
-#include "board/sys/faults.h"
 #include "board/utils.h"
 
 #include "board/drivers/registers.h"
@@ -66,7 +67,9 @@ separate IRQs for RX and TX.
 #include "board/stm32h7/interrupt_handlers.h"
 #include "board/drivers/timers.h"
 
-#if !defined(BOOTSTUB)
+#ifdef BOOTSTUB
+  #include "board/stm32h7/bootstub_drivers.h"
+#else
   #include "board/drivers/debug.h"
   #include "board/stm32h7/llmpu.h"
 #endif
@@ -85,7 +88,7 @@ separate IRQs for RX and TX.
 #include "board/drivers/spi.h"
 #include "board/stm32h7/llspi.h"
 
-void early_gpio_float(void) {
+static void early_gpio_float(void) {
   RCC->AHB4ENR = RCC_AHB4ENR_GPIOAEN | RCC_AHB4ENR_GPIOBEN | RCC_AHB4ENR_GPIOCEN | RCC_AHB4ENR_GPIODEN | RCC_AHB4ENR_GPIOEEN | RCC_AHB4ENR_GPIOFEN | RCC_AHB4ENR_GPIOGEN | RCC_AHB4ENR_GPIOHEN;
   GPIOA->MODER = 0xAB000000U; GPIOB->MODER = 0; GPIOC->MODER = 0; GPIOD->MODER = 0; GPIOE->MODER = 0; GPIOF->MODER = 0; GPIOG->MODER = 0; GPIOH->MODER = 0;
   GPIOA->ODR = 0; GPIOB->ODR = 0; GPIOC->ODR = 0; GPIOD->ODR = 0; GPIOE->ODR = 0; GPIOF->ODR = 0; GPIOG->ODR = 0; GPIOH->ODR = 0;

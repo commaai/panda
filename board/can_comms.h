@@ -37,107 +37,85 @@
     which is sent by the host on each start of a connection.
 */
 
+#define MAX_CAN_MSGS_PER_USB_BULK_TRANSFER 51U
+#define MAX_CAN_MSGS_PER_SPI_BULK_TRANSFER 170U
+
 typedef struct {
-  uint32_t ptr;
-  uint32_t tail_size;
-  uint8_t data[72];
+  uint32_t ptr;   // bytes of the packet that were transferred
+  uint32_t size;  // length of the packet, equal to ptr once it's complete
+  uint8_t data[CANPACKET_SIZE_MAX];
 } asm_buffer;
 
-static asm_buffer can_read_buffer = {.ptr = 0U, .tail_size = 0U};
+static asm_buffer can_read_buffer = {.ptr = 0U, .size = 0U};
 
-int comms_can_read(uint8_t *data, uint32_t max_len) {
+static int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   uint32_t pos = 0U;
+  bool available = true;
+  CANPacket_t can_packet = {0};
 
-  // Send tail of previous message if it is in buffer
-  if (can_read_buffer.ptr > 0U) {
-    uint32_t overflow_len = MIN(max_len - pos, can_read_buffer.ptr);
-    (void)memcpy(&data[pos], can_read_buffer.data, overflow_len);
-    pos += overflow_len;
-    (void)memcpy(can_read_buffer.data, &can_read_buffer.data[overflow_len], can_read_buffer.ptr - overflow_len);
-    can_read_buffer.ptr -= overflow_len;
-  }
-
-  if (can_read_buffer.ptr == 0U) {
-    // Fill rest of buffer with new data
-    CANPacket_t can_packet;
-    while ((pos < max_len) && can_pop(&can_rx_q, &can_packet)) {
-      uint32_t pckt_len = CANPACKET_HEAD_SIZE + dlc_to_len[can_packet.data_len_code];
-      if ((pos + pckt_len) <= max_len) {
-        (void)memcpy(&data[pos], (uint8_t*)&can_packet, pckt_len);
-        pos += pckt_len;
-      } else {
-        (void)memcpy(&data[pos], (uint8_t*)&can_packet, max_len - pos);
-        can_read_buffer.ptr += pckt_len - (max_len - pos);
-        // cppcheck-suppress objectIndex
-        (void)memcpy(can_read_buffer.data, &((uint8_t*)&can_packet)[(max_len - pos)], can_read_buffer.ptr);
-        pos = max_len;
+  while ((pos < max_len) && available) {
+    if (can_read_buffer.ptr == can_read_buffer.size) {
+      available = can_pop(&can_rx_q, &can_packet);
+      if (available) {
+        can_read_buffer.size = can_pack(&can_packet, can_read_buffer.data);
+        can_read_buffer.ptr = 0U;
       }
     }
+
+    uint32_t ptr = can_read_buffer.ptr;
+    uint32_t size = can_read_buffer.size;
+    while ((ptr < size) && (pos < max_len)) {
+      data[pos] = can_read_buffer.data[ptr];
+      ptr++;
+      pos++;
+    }
+    can_read_buffer.ptr = ptr;
   }
 
-  return pos;
+  return (int32_t)pos;
 }
 
-static asm_buffer can_write_buffer = {.ptr = 0U, .tail_size = 0U};
+static asm_buffer can_write_buffer = {.ptr = 0U, .size = 0U};
 
 // send on CAN
-void comms_can_write(const uint8_t *data, uint32_t len) {
+static void comms_can_write(const uint8_t *data, uint32_t len) {
   uint32_t pos = 0U;
 
-  // Assembling can message with data from buffer
-  if (can_write_buffer.ptr != 0U) {
-    if (can_write_buffer.tail_size <= (len - pos)) {
-      // we have enough data to complete the buffer
-      CANPacket_t to_push = {0};
-      (void)memcpy(&can_write_buffer.data[can_write_buffer.ptr], &data[pos], can_write_buffer.tail_size);
-      can_write_buffer.ptr += can_write_buffer.tail_size;
-      pos += can_write_buffer.tail_size;
-
-      // send out
-      (void)memcpy((uint8_t*)&to_push, can_write_buffer.data, can_write_buffer.ptr);
-      can_send(&to_push, to_push.bus, false);
-
-      // reset overflow buffer
-      can_write_buffer.ptr = 0U;
-      can_write_buffer.tail_size = 0U;
-    } else {
-      // maybe next time
-      uint32_t data_size = len - pos;
-      (void) memcpy(&can_write_buffer.data[can_write_buffer.ptr], &data[pos], data_size);
-      can_write_buffer.tail_size -= data_size;
-      can_write_buffer.ptr += data_size;
-      pos += data_size;
-    }
-  }
-
-  // rest of the message
   while (pos < len) {
-    uint32_t pckt_len = CANPACKET_HEAD_SIZE + dlc_to_len[(data[pos] >> 4U)];
-    if ((pos + pckt_len) <= len) {
+    if (can_write_buffer.ptr == can_write_buffer.size) {
+      // the first byte of a packet has its length
+      can_write_buffer.size = can_packed_len(data[pos]);
+      can_write_buffer.ptr = 0U;
+    }
+
+    uint32_t ptr = can_write_buffer.ptr;
+    uint32_t size = can_write_buffer.size;
+    while ((ptr < size) && (pos < len)) {
+      can_write_buffer.data[ptr] = data[pos];
+      ptr++;
+      pos++;
+    }
+    can_write_buffer.ptr = ptr;
+
+    if (ptr == size) {
       CANPacket_t to_push = {0};
-      (void)memcpy((uint8_t*)&to_push, &data[pos], pckt_len);
+      can_unpack(can_write_buffer.data, &to_push);
       can_send(&to_push, to_push.bus, false);
-      pos += pckt_len;
-    } else {
-      (void)memcpy(can_write_buffer.data, &data[pos], len - pos);
-      can_write_buffer.ptr = len - pos;
-      can_write_buffer.tail_size = pckt_len - can_write_buffer.ptr;
-      pos += can_write_buffer.ptr;
     }
   }
 
   refresh_can_tx_slots_available();
 }
 
-void comms_can_reset(void) {
+static void comms_can_reset(void) {
   can_write_buffer.ptr = 0U;
-  can_write_buffer.tail_size = 0U;
+  can_write_buffer.size = 0U;
   can_read_buffer.ptr = 0U;
-  can_read_buffer.tail_size = 0U;
+  can_read_buffer.size = 0U;
 }
 
 // TODO: make this more general!
-void refresh_can_tx_slots_available(void) {
+static void refresh_can_tx_slots_available(void) {
   if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_USB_BULK_TRANSFER)) {
     can_tx_comms_resume_usb();
   }

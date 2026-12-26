@@ -5,20 +5,22 @@
 #define SOUND_TX_BUF_SIZE (SOUND_RX_BUF_SIZE/2U)
 #define MIC_RX_BUF_SIZE 512U
 #define MIC_TX_BUF_SIZE (MIC_RX_BUF_SIZE * 2U)
-__attribute__((section(".sram4"))) static uint16_t sound_rx_buf[2][SOUND_RX_BUF_SIZE];
-__attribute__((section(".sram4"))) static uint16_t sound_tx_buf[2][SOUND_TX_BUF_SIZE];
-__attribute__((section(".sram4"))) static uint32_t mic_rx_buf[2][MIC_RX_BUF_SIZE];
-__attribute__((section(".sram4"))) static uint16_t mic_tx_buf[2][MIC_TX_BUF_SIZE];
+// the DMAs can't reach the DTCM where .bss lives, and BDMA only reaches SRAM4,
+// where the linker script puts these
+static uint16_t sound_rx_buf[2][SOUND_RX_BUF_SIZE] = {0};
+static uint16_t sound_tx_buf[2][SOUND_TX_BUF_SIZE] = {0};
+static uint32_t mic_rx_buf[2][MIC_RX_BUF_SIZE] = {0};
+static uint16_t mic_tx_buf[2][MIC_TX_BUF_SIZE] = {0};
 
 #define SOUND_IDLE_TIMEOUT 4U
 #define MIC_PLL_FRAC 3867U // 5 MHz * (65 + 3867/8192) / 62 / 2 / 55 is approximately 48 kHz
 #define MIC_SKIP_BUFFERS 2U // Skip first 2 buffers (1024 samples = ~21ms at 48kHz)
-static uint8_t sound_idle_count;
-static uint8_t mic_idle_count;
-static uint8_t mic_buffer_count;
-uint16_t sound_output_level;
+static uint8_t sound_idle_count = 0U;
+static uint8_t mic_idle_count = 0U;
+static uint8_t mic_buffer_count = 0U;
+static uint16_t sound_output_level = 0U;
 
-void sound_tick(void) {
+static void sound_tick(void) {
   if (sound_idle_count > 0U) {
     sound_idle_count--;
     if (sound_idle_count == 0U) {
@@ -40,7 +42,7 @@ void sound_tick(void) {
 }
 
 // Recording processing
-static void DMA1_Stream0_IRQ_Handler(void) {
+static void dma1_stream0_handler(void) {
   DMA1->LIFCR |= 0x7DU; // clear flags
 
   // Keep capture completion halfway through an output buffer, away from its swap.
@@ -62,14 +64,14 @@ static void DMA1_Stream0_IRQ_Handler(void) {
     // process samples
     uint8_t buf_idx = (((DMA1_Stream0->CR & DMA_SxCR_CT) >> DMA_SxCR_CT_Pos) == 1U) ? 0U : 1U;
     for (uint16_t i=0U; i < MIC_RX_BUF_SIZE; i++) {
-      mic_tx_buf[tx_buf_idx][2U*i] = ((mic_rx_buf[buf_idx][i] >> 16U) & 0xFFFFU);
+      mic_tx_buf[tx_buf_idx][2U*i] = (uint16_t)(mic_rx_buf[buf_idx][i] >> 16U);
       mic_tx_buf[tx_buf_idx][(2U*i)+1U] = mic_tx_buf[tx_buf_idx][2U*i];
     }
   }
 }
 
 // Playback processing
-static void BDMA_Channel0_IRQ_Handler(void) {
+static void bdma_channel0_handler(void) {
   static uint8_t playback_buf = 0U;
 
   BDMA->IFCR |= BDMA_IFCR_CGIF0; // clear flag
@@ -78,10 +80,12 @@ static void BDMA_Channel0_IRQ_Handler(void) {
   playback_buf = 1U - playback_buf;
 
   // wait until we're done playing the current buf
-  for (uint32_t timeout_counter = 100000U; timeout_counter > 0U; timeout_counter--){
-    uint8_t playing_buf = (DMA1_Stream1->CR & DMA_SxCR_CT) >> DMA_SxCR_CT_Pos;
-    if ((playing_buf != playback_buf) || ((DMA1_Stream1->CR & DMA_SxCR_EN) == 0U)) {
-      break;
+  bool done = false;
+  for (uint32_t timeout_counter = 100000U; (timeout_counter > 0U) && !done; timeout_counter--){
+    uint32_t playing_buf = (DMA1_Stream1->CR & DMA_SxCR_CT) >> DMA_SxCR_CT_Pos;
+    done = playing_buf != playback_buf;
+    if (!done) {
+      done = (DMA1_Stream1->CR & DMA_SxCR_EN) == 0U;
     }
   }
 
@@ -140,7 +144,7 @@ static void BDMA_Channel0_IRQ_Handler(void) {
   mic_idle_count = SOUND_IDLE_TIMEOUT;
 }
 
-void sound_init_dac(void) {
+static void sound_init_dac(void) {
   // Init DAC
   DAC1->DHR12R1 = (1UL << 11);
   DAC1->DHR12R2 = (1UL << 11);
@@ -152,9 +156,9 @@ void sound_init_dac(void) {
   register_set(&DMAMUX1_Channel1->CCR, 67U, DMAMUX_CxCR_DMAREQ_ID_Msk);
 
   // Setup DMA
-  register_set(&DMA1_Stream1->PAR, (uint32_t) &(DAC1->DHR12R1), 0xFFFFFFFFU);
-  register_set(&DMA1_Stream1->M0AR, (uint32_t) sound_tx_buf[0], 0xFFFFFFFFU);
-  register_set(&DMA1_Stream1->M1AR, (uint32_t) sound_tx_buf[1], 0xFFFFFFFFU);
+  register_set_address(&DMA1_Stream1->PAR, &(DAC1->DHR12R1));
+  register_set_address(&DMA1_Stream1->M0AR, sound_tx_buf[0]);
+  register_set_address(&DMA1_Stream1->M1AR, sound_tx_buf[1]);
   register_set(&DMA1_Stream1->FCR, 0U, 0x00000083U);
   DMA1_Stream1->NDTR = SOUND_TX_BUF_SIZE;
   DMA1_Stream1->CR = DMA_SxCR_DBM | (0x3UL << DMA_SxCR_PL_Pos) | (0x1UL << DMA_SxCR_MSIZE_Pos) | (0x1UL << DMA_SxCR_PSIZE_Pos) | DMA_SxCR_MINC | (1U << DMA_SxCR_DIR_Pos);
@@ -172,9 +176,9 @@ static void sound_stop_dac(void) {
   while ((DAC1->CR & (DAC_CR_EN1 | DAC_CR_EN2)) != 0U) {}
 }
 
-void sound_init(void) {
-  REGISTER_INTERRUPT(BDMA_Channel0_IRQn, BDMA_Channel0_IRQ_Handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
-  REGISTER_INTERRUPT(DMA1_Stream0_IRQn, DMA1_Stream0_IRQ_Handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
+static void sound_init(void) {
+  REGISTER_INTERRUPT(BDMA_Channel0_IRQn, &bdma_channel0_handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
+  REGISTER_INTERRUPT(DMA1_Stream0_IRQn, &dma1_stream0_handler, 128U, FAULT_INTERRUPT_RATE_SOUND_DMA)
 
   // Init DAC and its DMA
   sound_init_dac();
@@ -198,9 +202,9 @@ void sound_init(void) {
   register_set(&SAI4_Block_B->SLOTR, (0x3UL << SAI_xSLOTR_SLOTEN_Pos) | (1UL << SAI_xSLOTR_NBSLOT_Pos) | (0x1UL << SAI_xSLOTR_SLOTSZ_Pos), 0xFFFF0FDFU); // NBSLOT definition is vague
 
   // init sound DMA (SAI4_B -> memory, double buffers)
-  register_set(&BDMA_Channel0->CPAR, (uint32_t) &(SAI4_Block_B->DR), 0xFFFFFFFFU);
-  register_set(&BDMA_Channel0->CM0AR, (uint32_t) sound_rx_buf[0], 0xFFFFFFFFU);
-  register_set(&BDMA_Channel0->CM1AR, (uint32_t) sound_rx_buf[1], 0xFFFFFFFFU);
+  register_set_address(&BDMA_Channel0->CPAR, &(SAI4_Block_B->DR));
+  register_set_buffer(&BDMA_Channel0->CM0AR, sound_rx_buf[0]);
+  register_set_buffer(&BDMA_Channel0->CM1AR, sound_rx_buf[1]);
   BDMA_Channel0->CNDTR = SOUND_RX_BUF_SIZE;
   register_set(&BDMA_Channel0->CCR, BDMA_CCR_DBM | (0x1UL << BDMA_CCR_MSIZE_Pos) | (0x1UL << BDMA_CCR_PSIZE_Pos) | BDMA_CCR_MINC | BDMA_CCR_CIRC | BDMA_CCR_TCIE, 0xFFFFU);
   register_set(&DMAMUX2_Channel0->CCR, 16U, DMAMUX_CxCR_DMAREQ_ID_Msk); // SAI4_B_DMA
@@ -229,9 +233,9 @@ void sound_init(void) {
   register_set(&DFSDM1_Filter0->FLTCR1, DFSDM_FLTCR1_FAST | (3UL << DFSDM_FLTCR1_RCH_Pos) | DFSDM_FLTCR1_RDMAEN | DFSDM_FLTCR1_RCONT | DFSDM_FLTCR1_DFEN, 0x672E7F3BU);
 
   // DMA (DFSDM1 -> memory)
-  register_set(&DMA1_Stream0->PAR, (uint32_t) &DFSDM1_Filter0->FLTRDATAR, 0xFFFFFFFFU);
-  register_set(&DMA1_Stream0->M0AR, (uint32_t)mic_rx_buf[0], 0xFFFFFFFFU);
-  register_set(&DMA1_Stream0->M1AR, (uint32_t)mic_rx_buf[1], 0xFFFFFFFFU);
+  register_set_address(&DMA1_Stream0->PAR, &DFSDM1_Filter0->FLTRDATAR);
+  register_set_buffer(&DMA1_Stream0->M0AR, mic_rx_buf[0]);
+  register_set_buffer(&DMA1_Stream0->M1AR, mic_rx_buf[1]);
   DMA1_Stream0->NDTR = MIC_RX_BUF_SIZE;
   register_set(&DMA1_Stream0->CR, DMA_SxCR_DBM | (0x2UL << DMA_SxCR_MSIZE_Pos) | (0x2UL << DMA_SxCR_PSIZE_Pos) | DMA_SxCR_MINC | DMA_SxCR_CIRC | DMA_SxCR_TCIE, 0x01F7FFFFU);
   register_set(&DMAMUX1_Channel0->CCR, 101U, DMAMUX_CxCR_DMAREQ_ID_Msk); // DFSDM1_DMA0
@@ -239,9 +243,9 @@ void sound_init(void) {
   DMA1->LIFCR |= 0x7DU; // clear flags
 
   // DMA (memory -> SAI4)
-  register_set(&BDMA_Channel1->CPAR, (uint32_t) &(SAI4_Block_A->DR), 0xFFFFFFFFU);
-  register_set(&BDMA_Channel1->CM0AR, (uint32_t) mic_tx_buf[0], 0xFFFFFFFFU);
-  register_set(&BDMA_Channel1->CM1AR, (uint32_t) mic_tx_buf[1], 0xFFFFFFFFU);
+  register_set_address(&BDMA_Channel1->CPAR, &(SAI4_Block_A->DR));
+  register_set_address(&BDMA_Channel1->CM0AR, mic_tx_buf[0]);
+  register_set_address(&BDMA_Channel1->CM1AR, mic_tx_buf[1]);
   BDMA_Channel1->CNDTR = MIC_TX_BUF_SIZE;
   register_set(&BDMA_Channel1->CCR, BDMA_CCR_DBM | (0x1UL << BDMA_CCR_MSIZE_Pos) |(0x1UL << BDMA_CCR_PSIZE_Pos) | BDMA_CCR_MINC | BDMA_CCR_CIRC | (0x1U << BDMA_CCR_DIR_Pos), 0xFFFFU);
   register_set(&DMAMUX2_Channel1->CCR, 15U, DMAMUX_CxCR_DMAREQ_ID_Msk); // SAI4_A_DMA

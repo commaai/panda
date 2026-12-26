@@ -3,16 +3,14 @@
 
 #include "llusb_declarations.h"
 
-USB_OTG_GlobalTypeDef *USBx = USB_OTG_HS;
-
-static void OTG_HS_IRQ_Handler(void) {
+static void otg_hs_handler(void) {
   nvic_disable(OTG_HS_IRQn);
   usb_irqhandler();
   nvic_enable(OTG_HS_IRQn);
 }
 
-void usb_init(void) {
-  REGISTER_INTERRUPT(OTG_HS_IRQn, OTG_HS_IRQ_Handler, 100000U, FAULT_INTERRUPT_RATE_USB) // about 2x the max measured host load
+static void usb_init(void) {
+  REGISTER_INTERRUPT(OTG_HS_IRQn, &otg_hs_handler, 100000U, FAULT_INTERRUPT_RATE_USB) // about 2x the max measured host load
 
   // Disable global interrupt
   USBx->GAHBCFG &= ~(USB_OTG_GAHBCFG_GINT);

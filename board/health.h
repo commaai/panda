@@ -1,4 +1,8 @@
-#pragma once
+#ifndef BOARD_HEALTH_H
+#define BOARD_HEALTH_H
+
+// The host gets these fields in this order, little endian and without padding, see board/health_packet.h.
+// python/__init__.py reads the layout from here, and the packet version is a hash of this file
 
 #define HEALTH_FLAG_IGNITION_LINE            (1U << 0)
 #define HEALTH_FLAG_IGNITION_CAN             (1U << 1)
@@ -11,7 +15,7 @@
 #define HEALTH_FLAG_HARDFAULT_RESET          ((uint16_t)1U << 8)
 #define HEALTH_FLAG_HEARTBEAT_DISABLED       ((uint16_t)1U << 9)
 
-struct __attribute__((packed)) health_t {
+struct health_t {
   uint32_t uptime_pkt;
   uint16_t voltage_pkt;
   uint16_t current_pkt;
@@ -35,7 +39,7 @@ struct __attribute__((packed)) health_t {
   uint8_t temperature_pkt;
 };
 
-typedef struct __attribute__((packed)) {
+typedef struct {
   uint8_t bus_off;
   uint32_t bus_off_cnt;
   uint8_t error_warning;
@@ -63,3 +67,5 @@ typedef struct __attribute__((packed)) {
   uint32_t irq2_call_rate;
   uint32_t can_core_reset_cnt;
 } can_health_t;
+
+#endif  // BOARD_HEALTH_H

@@ -23,8 +23,7 @@ The panda firmware is written for its use in conjunction with [openpilot](https:
 [openpilot safety](https://github.com/commaai/openpilot/blob/master/docs/SAFETY.md). Due to its critical function, it's important that the application code rigor within the `board` folder is held to high standards.
 
 These are the [CI regression tests](https://github.com/commaai/panda/actions) we have in place:
-* A generic static code analysis is performed by [cppcheck](https://github.com/danmar/cppcheck/).
-* In addition, [cppcheck](https://github.com/danmar/cppcheck/) has a specific addon to check for [MISRA C:2012](https://misra.org.uk/) violations. See [current coverage](https://github.com/commaai/panda/blob/master/tests/misra/coverage_table).
+* [misrable](https://github.com/adeebshihadeh/misrable) checks the firmware for [MISRA C:2025](https://misra.org.uk/) violations. It checks every rule, but not every directive: `misrable -list-rules` shows how far each check goes. The test takes `misrable` from `PATH`, as no release checks C:2025 yet: build it from source. The files in [tests/misra](tests/misra) document the deviations. It replaces cppcheck, so there's no generic static analysis besides the compiler's warnings.
 * Compiler options are strict: the flags `-Wall -Wextra -Wstrict-prototypes -Werror` are enforced.
 * The [safety logic](https://github.com/commaai/panda/tree/master/opendbc/safety) is tested and verified by [unit tests](https://github.com/commaai/panda/tree/master/opendbc/safety/tests) for each supported car variant to ensure that the behavior remains unchanged.
 * A hardware-in-the-loop test verifies panda's functionalities on all active panda variants, including:

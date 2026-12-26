@@ -4,8 +4,23 @@
 // ///////////////////////////////////////////////////////////// //
 // Hardware abstraction layer for all different supported boards //
 // ///////////////////////////////////////////////////////////// //
+// These should match the enums in cereal/log.capnp and __init__.py
+#define HW_TYPE_UNKNOWN 0U
+#define HW_TYPE_RED_PANDA 7U
+#define HW_TYPE_TRES 9U
+#define HW_TYPE_CUATRO 10U
+
+// in the table of boards
+#define BOARD_RED 0U
+#define BOARD_TRES 1U
+#define BOARD_CUATRO 2U
+
+#ifdef BOOTSTUB
+#include "board/boards/bootstub.h"
+#else
 #include "board/boards/board_declarations.h"
 #include "board/boards/unused_funcs.h"
+#include "board/boards/boards.h"
 
 // ///// Board definition and detection ///// //
 #include "board/stm32h7/lladc.h"
@@ -19,34 +34,37 @@
 #include "board/boards/red.h"
 #include "board/boards/tres.h"
 #include "board/boards/cuatro.h"
+#endif
 
+// reads four consecutive ID pins, in order, as bits 0 to 3
+static uint8_t detect_id_pins(GPIO_TypeDef *GPIO, uint32_t first_pin) {
+  uint8_t id = 0U;
+  for (uint32_t i = 0U; i < 4U; i++) {
+    if (detect_with_pull(GPIO, first_pin + i, PULL_UP)) {
+      id |= (uint8_t)(1U << i);
+    }
+  }
+  return id;
+}
 
-void detect_board_type(void) {
+static void detect_board_type(void) {
   // On STM32H7 pandas, we use two different sets of pins.
-  const uint8_t id1 = detect_with_pull(GPIOF, 7, PULL_UP) |
-                     (detect_with_pull(GPIOF, 8, PULL_UP) << 1U) |
-                     (detect_with_pull(GPIOF, 9, PULL_UP) << 2U) |
-                     (detect_with_pull(GPIOF, 10, PULL_UP) << 3U);
-
-  const uint8_t id2 = detect_with_pull(GPIOD, 4, PULL_UP) |
-                     (detect_with_pull(GPIOD, 5, PULL_UP) << 1U) |
-                     (detect_with_pull(GPIOD, 6, PULL_UP) << 2U) |
-                     (detect_with_pull(GPIOD, 7, PULL_UP) << 3U);
+  const uint8_t id1 = detect_id_pins(GPIOF, 7U);
+  const uint8_t id2 = detect_id_pins(GPIOD, 4U);
 
   if (id2 == 3U) {
     hw_type = HW_TYPE_CUATRO;
-    current_board = &board_cuatro;
+    current_board = &boards[BOARD_CUATRO];
   } else if ((get_package_smps_type() == PACKAGE_WITH_SMPS) && (id1 == 0U)) {
     // id1 also reads 0 on cuatro, the package tells them apart
     hw_type = HW_TYPE_RED_PANDA;
-    current_board = &board_red;
+    current_board = &boards[BOARD_RED];
   } else if (id1 == 1U) {
     // deprecated
-    //hw_type = HW_TYPE_RED_PANDA_V2;
     hw_type = HW_TYPE_UNKNOWN;
   } else if (id1 == 2U) {
     hw_type = HW_TYPE_TRES;
-    current_board = &board_tres;
+    current_board = &boards[BOARD_TRES];
   } else {
     hw_type = HW_TYPE_UNKNOWN;
   }

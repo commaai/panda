@@ -1,79 +1,69 @@
 #ifndef BOARD_DRIVERS_USB_H
 #define BOARD_DRIVERS_USB_H
 
+#include "board/bytes.h"
 #include "board/drivers/drivers.h"
 
 // IRQs: OTG_FS
 
-typedef union {
-  uint16_t w;
-  struct BW {
-    uint8_t msb;
-    uint8_t lsb;
-  }
-  bw;
-} uint16_t_uint8_t;
+// the request of a control transfer, 8 bytes on the bus
+#define USB_SETUP_SIZE 8U
 
-typedef union USB_Setup {
-  uint32_t d8[2];
-  struct SetupPkt_Struc
-  {
-    uint8_t           bmRequestType;
-    uint8_t           bRequest;
-    uint16_t_uint8_t  wValue;
-    uint16_t_uint8_t  wIndex;
-    uint16_t_uint8_t  wLength;
-  } b;
-} USB_Setup_TypeDef;
+typedef struct {
+  uint8_t bRequest;
+  uint16_t wValue;
+  uint16_t wIndex;
+  uint16_t wLength;
+} usb_setup_t;
 
 // **** supporting defines ****
-#define  USB_REQ_GET_STATUS                             0x00
-#define  USB_REQ_SET_ADDRESS                            0x05
-#define  USB_REQ_GET_DESCRIPTOR                         0x06
-#define  USB_REQ_SET_CONFIGURATION                      0x09
-#define  USB_REQ_SET_INTERFACE                          0x0B
+#define  USB_REQ_GET_STATUS                             0x00U
+#define  USB_REQ_SET_ADDRESS                            0x05U
+#define  USB_REQ_GET_DESCRIPTOR                         0x06U
+#define  USB_REQ_SET_CONFIGURATION                      0x09U
+#define  USB_REQ_SET_INTERFACE                          0x0BU
 
-#define  USB_DESC_TYPE_DEVICE                           0x01
-#define  USB_DESC_TYPE_CONFIGURATION                    0x02
-#define  USB_DESC_TYPE_STRING                           0x03
-#define  USB_DESC_TYPE_INTERFACE                        0x04
-#define  USB_DESC_TYPE_ENDPOINT                         0x05
-#define  USB_DESC_TYPE_DEVICE_QUALIFIER                 0x06
-#define  USB_DESC_TYPE_BINARY_OBJECT_STORE              0x0f
+#define  USB_DESC_TYPE_DEVICE                           0x01U
+#define  USB_DESC_TYPE_CONFIGURATION                    0x02U
+#define  USB_DESC_TYPE_STRING                           0x03U
+#define  USB_DESC_TYPE_INTERFACE                        0x04U
+#define  USB_DESC_TYPE_ENDPOINT                         0x05U
+#define  USB_DESC_TYPE_DEVICE_QUALIFIER                 0x06U
+#define  USB_DESC_TYPE_BINARY_OBJECT_STORE              0x0fU
 
 // offsets for configuration strings
-#define  STRING_OFFSET_LANGID                           0x00
-#define  STRING_OFFSET_IMANUFACTURER                    0x01
-#define  STRING_OFFSET_IPRODUCT                         0x02
-#define  STRING_OFFSET_ISERIAL                          0x03
-#define  STRING_OFFSET_ICONFIGURATION                   0x04
+#define  STRING_OFFSET_LANGID                           0x00U
+#define  STRING_OFFSET_IMANUFACTURER                    0x01U
+#define  STRING_OFFSET_IPRODUCT                         0x02U
+#define  STRING_OFFSET_ISERIAL                          0x03U
+#define  STRING_OFFSET_ICONFIGURATION                   0x04U
 
 // WinUSB requests
-#define  WINUSB_REQ_GET_COMPATID_DESCRIPTOR             0x04
-#define  WINUSB_REQ_GET_EXT_PROPS_OS                    0x05
-#define  WINUSB_REQ_GET_DESCRIPTOR                      0x07
+#define  WINUSB_REQ_GET_COMPATID_DESCRIPTOR             0x04U
+#define  WINUSB_REQ_GET_EXT_PROPS_OS                    0x05U
+#define  WINUSB_REQ_GET_DESCRIPTOR                      0x07U
 
-#define STS_DATA_UPDT                          2
-#define STS_SETUP_UPDT                         6
+#define STS_DATA_UPDT                          2U
+#define STS_SETUP_UPDT                         6U
 
 // for the repeating interfaces
-#define DSCR_INTERFACE_LEN 9
-#define DSCR_ENDPOINT_LEN 7
-#define DSCR_CONFIG_LEN 9
-#define DSCR_DEVICE_LEN 18
+#define DSCR_INTERFACE_LEN 9U
+#define DSCR_ENDPOINT_LEN 7U
+#define DSCR_CONFIG_LEN 9U
+#define DSCR_DEVICE_LEN 18U
 
 // endpoint types
-#define ENDPOINT_TYPE_BULK 2
-#define ENDPOINT_TYPE_INT 3
+#define ENDPOINT_TYPE_BULK 2U
+#define ENDPOINT_TYPE_INT 3U
 
 // These are arbitrary values used in bRequest
-#define  MS_VENDOR_CODE 0x20
-#define  WEBUSB_VENDOR_CODE 0x30
+#define  MS_VENDOR_CODE 0x20U
+#define  WEBUSB_VENDOR_CODE 0x30U
 
 // BOS constants
-#define BINARY_OBJECT_STORE_DESCRIPTOR_LENGTH   0x05
-#define BINARY_OBJECT_STORE_DESCRIPTOR          0x0F
-#define WINUSB_PLATFORM_DESCRIPTOR_LENGTH       0x9E
+#define BINARY_OBJECT_STORE_DESCRIPTOR_LENGTH   0x05U
+#define BINARY_OBJECT_STORE_DESCRIPTOR          0x0FU
+#define WINUSB_PLATFORM_DESCRIPTOR_LENGTH       0x9EU
 
 // Convert machine byte order to USB byte order
 #define TOUSBORDER(num)\
@@ -81,39 +71,37 @@ typedef union USB_Setup {
 
 // take in string length and return the first 2 bytes of a string descriptor
 #define STRING_DESCRIPTOR_HEADER(size)\
-  (((((size) * 2) + 2) & 0xFF) | 0x0300)
+  (((size) * 2U) + 2U), USB_DESC_TYPE_STRING
 
-#define ENDPOINT_RCV 0x80
-#define ENDPOINT_SND 0x00
+// a character of a string, in UTF-16
+#define USB_CHAR(c) (uint8_t)(c), 0U
 
-static uint8_t response[USBPACKET_MAX_SIZE];
+#define ENDPOINT_RCV 0x80U
+#define ENDPOINT_SND 0x00U
+
+static uint8_t response[USBPACKET_MAX_SIZE] = {0};
 
 // current packet
-static USB_Setup_TypeDef setup;
-static uint8_t* ep0_txdata = NULL;
-static uint16_t ep0_txlen = 0;
-static bool outep3_processing = false;
+static uint8_t setup_packet[USB_SETUP_SIZE] = {0};
+static uint8_t ep0_txdata[3U * USBPACKET_MAX_SIZE] = {0};  // the longest reply is WINUSB_PLATFORM_DESCRIPTOR_LENGTH
+static uint32_t ep0_txpos = 0U;
+static uint32_t ep0_txlen = 0U;
 
 // Store the current interface alt setting.
-static int current_int0_alt_setting = 0;
+static uint16_t current_int0_alt_setting = 0U;
 
 // packet read and write
 
-static void *USB_ReadPacket(void *dest, uint16_t len) {
-  uint32_t *dest_copy = (uint32_t *)dest;
-  uint32_t count32b = ((uint32_t)len + 3U) / 4U;
-
-  for (uint32_t i = 0; i < count32b; i++) {
-    *dest_copy = USBx_DFIFO(0U);
-    dest_copy++;
+// the FIFO is read a word at a time, so dest has room for len rounded up to a multiple of 4
+static void USB_ReadPacket(uint8_t *dest, uint32_t len) {
+  uint32_t words = (len + 3U) / 4U;
+  for (uint32_t i = 0U; i < words; i++) {
+    write_u32(&dest[i * 4U], USBx_DFIFO[0U][0]);
   }
-  return ((void *)dest_copy);
 }
 
-static void USB_WritePacket(const void *src, uint16_t len, uint32_t ep) {
-  uint32_t numpacket = ((uint32_t)len + (USBPACKET_MAX_SIZE - 1U)) / USBPACKET_MAX_SIZE;
-  uint32_t count32b = 0;
-  count32b = ((uint32_t)len + 3U) / 4U;
+static void USB_WritePacket(const uint8_t *src, uint32_t len, uint32_t ep) {
+  uint32_t numpacket = (len + (USBPACKET_MAX_SIZE - 1U)) / USBPACKET_MAX_SIZE;
 
   // TODO: revisit this
   USBx_INEP(ep)->DIEPTSIZ = ((numpacket << 19) & USB_OTG_DIEPTSIZ_PKTCNT) |
@@ -121,25 +109,35 @@ static void USB_WritePacket(const void *src, uint16_t len, uint32_t ep) {
   USBx_INEP(ep)->DIEPCTL |= (USB_OTG_DIEPCTL_CNAK | USB_OTG_DIEPCTL_EPENA);
 
   // load the FIFO
-  if (src != NULL) {
-    const uint32_t *src_copy = (const uint32_t *)src;
-    for (uint32_t i = 0; i < count32b; i++) {
-      USBx_DFIFO(ep) = *src_copy;
-      src_copy++;
+  uint32_t pos = 0U;
+  while ((pos + 4U) <= len) {
+    USBx_DFIFO[ep][0] = read_u32(&src[pos]);
+    pos += 4U;
+  }
+
+  // the last 1 to 3 bytes, zero padded, so nothing is read past the end of src
+  if (pos < len) {
+    uint32_t tail = 0U;
+    for (uint32_t i = pos; i < len; i++) {
+      tail |= (uint32_t)src[i] << (8U * (i % 4U));
     }
+    USBx_DFIFO[ep][0] = tail;
   }
 }
 
 // IN EP 0 TX FIFO has a max size of 127 bytes (much smaller than the rest)
 // so use TX FIFO empty interrupt to send larger amounts of data
-static void USB_WritePacket_EP0(uint8_t *src, uint16_t len) {
-  uint16_t wplen = MIN(len, 0x40);
-  USB_WritePacket(src, wplen, 0);
+static void USB_WritePacket_EP0(const uint8_t *src, uint32_t len) {
+  uint32_t wplen = min_u32(len, 0x40U);
+  USB_WritePacket(src, wplen, 0U);
 
   if (wplen < len) {
-    ep0_txdata = &src[wplen];
+    for (uint32_t i = 0U; i < len; i++) {
+      ep0_txdata[i] = src[i];
+    }
+    ep0_txpos = wplen;
     ep0_txlen = len - wplen;
-    USBx_DEVICE->DIEPEMPMSK |= 1;
+    USBx_DEVICE->DIEPEMPMSK |= 1U;
   } else {
     USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
   }
@@ -149,9 +147,6 @@ static void usb_reset(void) {
   // unmask endpoint interrupts, so many sets
   USBx_DEVICE->DAINT = 0xFFFFFFFFU;
   USBx_DEVICE->DAINTMSK = 0xFFFFFFFFU;
-  //USBx_DEVICE->DOEPMSK = (USB_OTG_DOEPMSK_STUPM | USB_OTG_DOEPMSK_XFRCM | USB_OTG_DOEPMSK_EPDM);
-  //USBx_DEVICE->DIEPMSK = (USB_OTG_DIEPMSK_TOM | USB_OTG_DIEPMSK_XFRCM | USB_OTG_DIEPMSK_EPDM | USB_OTG_DIEPMSK_ITTXFEMSK);
-  //USBx_DEVICE->DIEPMSK = (USB_OTG_DIEPMSK_TOM | USB_OTG_DIEPMSK_XFRCM | USB_OTG_DIEPMSK_EPDM);
 
   // all interrupts for debugging
   USBx_DEVICE->DIEPMSK = 0xFFFFFFFFU;
@@ -210,14 +205,14 @@ static void usb_setup(void) {
     0x03, 0x01 // Serial Number, Num Configurations
   };
 
-  static uint8_t device_qualifier[] = {
+  static const uint8_t device_qualifier[] = {
     0x0a, USB_DESC_TYPE_DEVICE_QUALIFIER, //Length, Type
     0x10, 0x02, // bcdUSB max version of USB supported (2.1)
     0xFF, 0xFF, 0xFF, 0x40, // bDeviceClass, bDeviceSubClass, bDeviceProtocol, bMaxPacketSize0
     0x01, 0x00 // bNumConfigurations, bReserved
   };
 
-  static uint8_t configuration_desc[] = {
+  static const uint8_t configuration_desc[] = {
     DSCR_CONFIG_LEN, USB_DESC_TYPE_CONFIGURATION, // Length, Type,
     TOUSBORDER(0x0045U), // Total Len (uint16)
     0x01, 0x01, STRING_OFFSET_ICONFIGURATION, // Num Interface, Config Value, Configuration
@@ -229,17 +224,17 @@ static void usb_setup(void) {
     0x00, // Interface
       // endpoint 1, read CAN
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
-      ENDPOINT_RCV | 1, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
+      ENDPOINT_RCV | 1U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
       0x00, // Polling Interval (NA)
       // endpoint 2, bootstub flashing
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
-      ENDPOINT_SND | 2, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
+      ENDPOINT_SND | 2U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
       0x00, // Polling Interval
       // endpoint 3, send CAN
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
-      ENDPOINT_SND | 3, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
+      ENDPOINT_SND | 3U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
       0x00, // Polling Interval
     // interface 0 ALT 1
@@ -249,56 +244,54 @@ static void usb_setup(void) {
     0x00, // Interface
       // endpoint 1, read CAN
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
-      ENDPOINT_RCV | 1, ENDPOINT_TYPE_INT, // Endpoint Num/Direction, Type
+      ENDPOINT_RCV | 1U, ENDPOINT_TYPE_INT, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
       0x05, // Polling Interval (5 frames)
       // endpoint 2, bootstub flashing
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
-      ENDPOINT_SND | 2, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
+      ENDPOINT_SND | 2U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
       0x00, // Polling Interval
       // endpoint 3, send CAN
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
-      ENDPOINT_SND | 3, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
+      ENDPOINT_SND | 3U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
       0x00, // Polling Interval
   };
 
-  // STRING_DESCRIPTOR_HEADER is for uint16 string descriptors
-  // it takes in a string length, which is bytes/2 because unicode
-  static uint16_t string_language_desc[] = {
-    STRING_DESCRIPTOR_HEADER(1),
-    0x0409 // american english
+  // strings are UTF-16
+  static const uint8_t string_language_desc[] = {
+    STRING_DESCRIPTOR_HEADER(1U),
+    TOUSBORDER(0x0409U) // american english
   };
 
-  // these strings are all uint16's so that we don't need to spam ,0 after every character
-  static uint16_t string_manufacturer_desc[] = {
-    STRING_DESCRIPTOR_HEADER(8),
-    'c', 'o', 'm', 'm', 'a', '.', 'a', 'i'
+  static const uint8_t string_manufacturer_desc[] = {
+    STRING_DESCRIPTOR_HEADER(8U),
+    USB_CHAR('c'), USB_CHAR('o'), USB_CHAR('m'), USB_CHAR('m'), USB_CHAR('a'), USB_CHAR('.'), USB_CHAR('a'), USB_CHAR('i')
   };
 
-  static uint16_t string_product_desc[] = {
-    STRING_DESCRIPTOR_HEADER(5),
-    'p', 'a', 'n', 'd', 'a'
+  static const uint8_t string_product_desc[] = {
+    STRING_DESCRIPTOR_HEADER(5U),
+    USB_CHAR('p'), USB_CHAR('a'), USB_CHAR('n'), USB_CHAR('d'), USB_CHAR('a')
   };
 
   // a string containing the default configuration index
-  static uint16_t string_configuration_desc[] = {
-    STRING_DESCRIPTOR_HEADER(2),
-    '0', '1' // "01"
+  static const uint8_t string_configuration_desc[] = {
+    STRING_DESCRIPTOR_HEADER(2U),
+    USB_CHAR('0'), USB_CHAR('1') // "01"
   };
 
   // WCID (auto install WinUSB driver)
   // https://github.com/pbatard/libwdi/wiki/WCID-Devices
   // https://docs.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation#automatic-installation-of--winusb-without-an-inf-file
   // WinUSB 1.0 descriptors, this is mostly used by Windows XP
-  static uint8_t string_238_desc[] = {
+  static const uint8_t string_238_desc[] = {
     0x12, USB_DESC_TYPE_STRING, // bLength, bDescriptorType
-    'M',0, 'S',0, 'F',0, 'T',0, '1',0, '0',0, '0',0, // qwSignature (MSFT100)
+    USB_CHAR('M'), USB_CHAR('S'), USB_CHAR('F'), USB_CHAR('T'), USB_CHAR('1'), USB_CHAR('0'), USB_CHAR('0'), // qwSignature (MSFT100)
     MS_VENDOR_CODE, 0x00 // bMS_VendorCode, bPad
   };
 
-  static uint8_t winusb_ext_compatid_os_desc[] = {
+  static const uint8_t winusb_ext_compatid_os_desc[] = {
     0x28, 0x00, 0x00, 0x00, // dwLength
     0x00, 0x01, // bcdVersion
     0x04, 0x00, // wIndex
@@ -306,12 +299,12 @@ static void usb_setup(void) {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Reserved
     0x00, // bFirstInterfaceNumber
     0x00, // Reserved
-    'W', 'I', 'N', 'U', 'S', 'B', 0x00, 0x00, // compatible ID (WINUSB)
+    (uint8_t)'W', (uint8_t)'I', (uint8_t)'N', (uint8_t)'U', (uint8_t)'S', (uint8_t)'B', 0x00, 0x00, // compatible ID (WINUSB)
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // subcompatible ID (none)
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00 // Reserved
   };
 
-  static uint8_t winusb_ext_prop_os_desc[] = {
+  static const uint8_t winusb_ext_prop_os_desc[] = {
     0x8e, 0x00, 0x00, 0x00, // dwLength
     0x00, 0x01, // bcdVersion
     0x05, 0x00, // wIndex
@@ -320,9 +313,9 @@ static void usb_setup(void) {
     0x84, 0x00, 0x00, 0x00, // dwSize
     0x01, 0x00, 0x00, 0x00, // dwPropertyDataType
     0x28, 0x00, // wPropertyNameLength
-    'D',0, 'e',0, 'v',0, 'i',0, 'c',0, 'e',0, 'I',0, 'n',0, 't',0, 'e',0, 'r',0, 'f',0, 'a',0, 'c',0, 'e',0, 'G',0, 'U',0, 'I',0, 'D',0, 0, 0, // bPropertyName (DeviceInterfaceGUID)
+    USB_CHAR('D'), USB_CHAR('e'), USB_CHAR('v'), USB_CHAR('i'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('I'), USB_CHAR('n'), USB_CHAR('t'), USB_CHAR('e'), USB_CHAR('r'), USB_CHAR('f'), USB_CHAR('a'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('G'), USB_CHAR('U'), USB_CHAR('I'), USB_CHAR('D'), 0, 0, // bPropertyName (DeviceInterfaceGUID)
     0x4e, 0x00, 0x00, 0x00, // dwPropertyDataLength
-    '{',0, 'c',0, 'c',0, 'e',0, '5',0, '2',0, '9',0, '1',0, 'c',0, '-',0, 'a',0, '6',0, '9',0, 'f',0, '-',0, '4',0 ,'9',0 ,'9',0 ,'5',0 ,'-',0, 'a',0, '4',0, 'c',0, '2',0, '-',0, '2',0, 'a',0, 'e',0, '5',0, '7',0, 'a',0, '5',0, '1',0, 'a',0, 'd',0, 'e',0, '9',0, '}',0, 0, 0, // bPropertyData ({CCE5291C-A69F-4995-A4C2-2AE57A51ADE9})
+    USB_CHAR('{'), USB_CHAR('c'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('5'), USB_CHAR('2'), USB_CHAR('9'), USB_CHAR('1'), USB_CHAR('c'), USB_CHAR('-'), USB_CHAR('a'), USB_CHAR('6'), USB_CHAR('9'), USB_CHAR('f'), USB_CHAR('-'), USB_CHAR('4'),USB_CHAR('9'),USB_CHAR('9'),USB_CHAR('5'),USB_CHAR('-'), USB_CHAR('a'), USB_CHAR('4'), USB_CHAR('c'), USB_CHAR('2'), USB_CHAR('-'), USB_CHAR('2'), USB_CHAR('a'), USB_CHAR('e'), USB_CHAR('5'), USB_CHAR('7'), USB_CHAR('a'), USB_CHAR('5'), USB_CHAR('1'), USB_CHAR('a'), USB_CHAR('d'), USB_CHAR('e'), USB_CHAR('9'), USB_CHAR('}'), 0, 0, // bPropertyData ({CCE5291C-A69F-4995-A4C2-2AE57A51ADE9})
   };
 
   /*
@@ -333,7 +326,7 @@ static void usb_setup(void) {
     https://github.com/sowbug/weblight/blob/192ad7a0e903542e2aa28c607d98254a12a6399d/firmware/webusb.c
     https://os.mbed.com/users/larsgk/code/USBDevice_WebUSB/file/1d8a6665d607/WebUSBDevice/
   */
-  static uint8_t binary_object_store_desc[] = {
+  static const uint8_t binary_object_store_desc[] = {
     // BOS header
     BINARY_OBJECT_STORE_DESCRIPTOR_LENGTH, // bLength, this is only the length of the header
     BINARY_OBJECT_STORE_DESCRIPTOR, // bDescriptorType
@@ -389,7 +382,7 @@ static void usb_setup(void) {
   // https://github.com/sowbug/weblight/blob/192ad7a0e903542e2aa28c607d98254a12a6399d/firmware/webusb.c
   // http://janaxelson.com/files/ms_os_20_descriptors.c
   // https://books.google.com/books?id=pkefBgAAQBAJ&pg=PA353&lpg=PA353
-  static uint8_t winusb_20_desc[WINUSB_PLATFORM_DESCRIPTOR_LENGTH] = {
+  static const uint8_t winusb_20_desc[WINUSB_PLATFORM_DESCRIPTOR_LENGTH] = {
     // Microsoft OS 2.0 descriptor set header (table 10)
     0x0A, 0x00, // Descriptor size (10 bytes)
     0x00, 0x00, // MS OS 2.0 descriptor set header
@@ -400,7 +393,7 @@ static void usb_setup(void) {
     // Microsoft OS 2.0 compatible ID descriptor
       0x14, 0x00, // Descriptor size (20 bytes)
       0x03, 0x00, // MS OS 2.0 compatible ID descriptor
-      'W', 'I', 'N', 'U', 'S', 'B', 0x00, 0x00, // compatible ID (WINUSB)
+      (uint8_t)'W', (uint8_t)'I', (uint8_t)'N', (uint8_t)'U', (uint8_t)'S', (uint8_t)'B', 0x00, 0x00, // compatible ID (WINUSB)
       0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,     // Sub-compatible ID
 
     // Registry property descriptor
@@ -410,25 +403,31 @@ static void usb_setup(void) {
     0x28, 0x00, // Size of Property Name (40 bytes) "DeviceInterfaceGUID"
 
     // bPropertyName (DeviceInterfaceGUID)
-      'D', 0x00, 'e', 0x00, 'v', 0x00, 'i', 0x00, 'c', 0x00, 'e', 0x00, 'I', 0x00, 'n', 0x00,
-      't', 0x00, 'e', 0x00, 'r', 0x00, 'f', 0x00, 'a', 0x00, 'c', 0x00, 'e', 0x00, 'G', 0x00,
-      'U', 0x00, 'I', 0x00, 'D', 0x00, 0x00, 0x00,
+      USB_CHAR('D'), USB_CHAR('e'), USB_CHAR('v'), USB_CHAR('i'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('I'), USB_CHAR('n'),
+      USB_CHAR('t'), USB_CHAR('e'), USB_CHAR('r'), USB_CHAR('f'), USB_CHAR('a'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('G'),
+      USB_CHAR('U'), USB_CHAR('I'), USB_CHAR('D'), 0x00, 0x00,
 
     0x4E, 0x00, // Size of Property Data (78 bytes)
 
     // Vendor-defined property data: {CCE5291C-A69F-4995-A4C2-2AE57A51ADE9}
-      '{', 0x00, 'c', 0x00, 'c', 0x00, 'e', 0x00, '5', 0x00, '2', 0x00, '9', 0x00, '1', 0x00, // 16
-      'c', 0x00, '-', 0x00, 'a', 0x00, '6', 0x00, '9', 0x00, 'f', 0x00, '-', 0x00, '4', 0x00, // 32
-      '9', 0x00, '9', 0x00, '5', 0x00, '-', 0x00, 'a', 0x00, '4', 0x00, 'c', 0x00, '2', 0x00, // 48
-      '-', 0x00, '2', 0x00, 'a', 0x00, 'e', 0x00, '5', 0x00, '7', 0x00, 'a', 0x00, '5', 0x00, // 64
-      '1', 0x00, 'a', 0x00, 'd', 0x00, 'e', 0x00, '9', 0x00, '}', 0x00, 0x00, 0x00 // 78 bytes
+      USB_CHAR('{'), USB_CHAR('c'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('5'), USB_CHAR('2'), USB_CHAR('9'), USB_CHAR('1'), // 16
+      USB_CHAR('c'), USB_CHAR('-'), USB_CHAR('a'), USB_CHAR('6'), USB_CHAR('9'), USB_CHAR('f'), USB_CHAR('-'), USB_CHAR('4'), // 32
+      USB_CHAR('9'), USB_CHAR('9'), USB_CHAR('5'), USB_CHAR('-'), USB_CHAR('a'), USB_CHAR('4'), USB_CHAR('c'), USB_CHAR('2'), // 48
+      USB_CHAR('-'), USB_CHAR('2'), USB_CHAR('a'), USB_CHAR('e'), USB_CHAR('5'), USB_CHAR('7'), USB_CHAR('a'), USB_CHAR('5'), // 64
+      USB_CHAR('1'), USB_CHAR('a'), USB_CHAR('d'), USB_CHAR('e'), USB_CHAR('9'), USB_CHAR('}'), 0x00, 0x00 // 78 bytes
   };
 
-  int resp_len;
+  const usb_setup_t setup = {
+    .bRequest = setup_packet[1],
+    .wValue = read_u16(&setup_packet[2]),
+    .wIndex = read_u16(&setup_packet[4]),
+    .wLength = read_u16(&setup_packet[6]),
+  };
+  int32_t resp_len;
   ControlPacket_t control_req;
 
   // setup packet is ready
-  switch (setup.b.bRequest) {
+  switch (setup.bRequest) {
     case USB_REQ_SET_CONFIGURATION:
       // enable other endpoints, has to be here?
       USBx_INEP(1U)->DIEPCTL = (0x40U & USB_OTG_DIEPCTL_MPSIZ) | (2UL << 18) | (1UL << 22) |
@@ -449,84 +448,80 @@ static void usb_setup(void) {
       USBx_OUTEP(2U)->DOEPCTL |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
       USBx_OUTEP(3U)->DOEPCTL |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
 
-      USB_WritePacket(0, 0, 0);
+      USB_WritePacket(NULL, 0U, 0U);
       USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
       break;
     case USB_REQ_SET_ADDRESS:
       // set now?
-      USBx_DEVICE->DCFG |= ((setup.b.wValue.w & 0x7fU) << 4);
+      USBx_DEVICE->DCFG |= (((uint32_t)setup.wValue & 0x7fU) << 4);
 
-      USB_WritePacket(0, 0, 0);
+      USB_WritePacket(NULL, 0U, 0U);
       USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
 
       break;
     case USB_REQ_GET_DESCRIPTOR:
-      switch (setup.b.wValue.bw.lsb) {
+      switch (setup.wValue >> 8U) {
         case USB_DESC_TYPE_DEVICE:
-          //print("    writing device descriptor\n");
-
           // set bcdDevice to hardware type
           device_desc[13] = hw_type;
           // setup transfer
-          USB_WritePacket(device_desc, MIN(sizeof(device_desc), setup.b.wLength.w), 0);
+          USB_WritePacket(device_desc, min_u32(sizeof(device_desc), setup.wLength), 0U);
           USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
-
-          //print("D");
           break;
         case USB_DESC_TYPE_CONFIGURATION:
-          USB_WritePacket(configuration_desc, MIN(sizeof(configuration_desc), setup.b.wLength.w), 0);
+          USB_WritePacket(configuration_desc, min_u32(sizeof(configuration_desc), setup.wLength), 0U);
           USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
           break;
         case USB_DESC_TYPE_DEVICE_QUALIFIER:
-          USB_WritePacket(device_qualifier, MIN(sizeof(device_qualifier), setup.b.wLength.w), 0);
+          USB_WritePacket(device_qualifier, min_u32(sizeof(device_qualifier), setup.wLength), 0U);
           USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
           break;
         case USB_DESC_TYPE_STRING:
-          switch (setup.b.wValue.bw.msb) {
+          switch (setup.wValue & 0xFFU) {
             case STRING_OFFSET_LANGID:
-              USB_WritePacket((uint8_t*)string_language_desc, MIN(sizeof(string_language_desc), setup.b.wLength.w), 0);
+              USB_WritePacket(string_language_desc, min_u32(sizeof(string_language_desc), setup.wLength), 0U);
               break;
             case STRING_OFFSET_IMANUFACTURER:
-              USB_WritePacket((uint8_t*)string_manufacturer_desc, MIN(sizeof(string_manufacturer_desc), setup.b.wLength.w), 0);
+              USB_WritePacket(string_manufacturer_desc, min_u32(sizeof(string_manufacturer_desc), setup.wLength), 0U);
               break;
             case STRING_OFFSET_IPRODUCT:
-              USB_WritePacket((uint8_t*)string_product_desc, MIN(sizeof(string_product_desc), setup.b.wLength.w), 0);
+              USB_WritePacket(string_product_desc, min_u32(sizeof(string_product_desc), setup.wLength), 0U);
               break;
             case STRING_OFFSET_ISERIAL:
-              response[0] = 0x02 + (12 * 4);
-              response[1] = 0x03;
+              response[0] = 2U + (sizeof(mcu_uid) * 4U);
+              response[1] = USB_DESC_TYPE_STRING;
 
               // 96 bits = 12 bytes
-              for (int i = 0; i < 12; i++){
-                uint8_t cc = ((uint8_t *)UID_BASE)[i];
-                response[2 + (i * 4)] = to_hex_char((cc >> 4) & 0xFU);
-                response[2 + (i * 4) + 1] = '\0';
-                response[2 + (i * 4) + 2] = to_hex_char((cc >> 0) & 0xFU);
-                response[2 + (i * 4) + 3] = '\0';
+              for (uint32_t i = 0U; i < sizeof(mcu_uid); i++){
+                uint8_t cc = mcu_uid[i];
+                response[2U + (i * 4U)] = (uint8_t)to_hex_char((cc >> 4) & 0xFU);
+                response[2U + (i * 4U) + 1U] = 0U;
+                response[2U + (i * 4U) + 2U] = (uint8_t)to_hex_char(cc & 0xFU);
+                response[2U + (i * 4U) + 3U] = 0U;
               }
 
-              USB_WritePacket(response, MIN(response[0], setup.b.wLength.w), 0);
+              USB_WritePacket(response, min_u32(2U + (sizeof(mcu_uid) * 4U), setup.wLength), 0U);
               break;
             case STRING_OFFSET_ICONFIGURATION:
-              USB_WritePacket((uint8_t*)string_configuration_desc, MIN(sizeof(string_configuration_desc), setup.b.wLength.w), 0);
+              USB_WritePacket(string_configuration_desc, min_u32(sizeof(string_configuration_desc), setup.wLength), 0U);
               break;
             case 238:
-              USB_WritePacket((uint8_t*)string_238_desc, MIN(sizeof(string_238_desc), setup.b.wLength.w), 0);
+              USB_WritePacket(string_238_desc, min_u32(sizeof(string_238_desc), setup.wLength), 0U);
               break;
             default:
               // nothing
-              USB_WritePacket(0, 0, 0);
+              USB_WritePacket(NULL, 0U, 0U);
               break;
           }
           USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
           break;
         case USB_DESC_TYPE_BINARY_OBJECT_STORE:
-          USB_WritePacket(binary_object_store_desc, MIN(sizeof(binary_object_store_desc), setup.b.wLength.w), 0);
+          USB_WritePacket(binary_object_store_desc, min_u32(sizeof(binary_object_store_desc), setup.wLength), 0U);
           USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
           break;
         default:
           // nothing here?
-          USB_WritePacket(0, 0, 0);
+          USB_WritePacket(NULL, 0U, 0U);
           USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
           break;
       }
@@ -535,64 +530,129 @@ static void usb_setup(void) {
       // empty response?
       response[0] = 0;
       response[1] = 0;
-      USB_WritePacket((void*)&response, 2, 0);
+      USB_WritePacket(response, 2U, 0U);
       USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
       break;
     case USB_REQ_SET_INTERFACE:
       // Store the alt setting number for IN EP behavior.
-      current_int0_alt_setting = setup.b.wValue.w;
-      USB_WritePacket(0, 0, 0);
+      current_int0_alt_setting = setup.wValue;
+      USB_WritePacket(NULL, 0U, 0U);
       USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
       break;
     case WEBUSB_VENDOR_CODE:
       // probably asking for allowed origins, which was removed from the spec
-      USB_WritePacket(0, 0, 0);
+      USB_WritePacket(NULL, 0U, 0U);
       USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
       break;
     case MS_VENDOR_CODE:
-      switch (setup.b.wIndex.w) {
+      switch (setup.wIndex) {
         // winusb 2.0 descriptor from BOS
         case WINUSB_REQ_GET_DESCRIPTOR:
-          USB_WritePacket_EP0((uint8_t*)winusb_20_desc, MIN(sizeof(winusb_20_desc), setup.b.wLength.w));
+          USB_WritePacket_EP0(winusb_20_desc, min_u32(sizeof(winusb_20_desc), setup.wLength));
           break;
         // Extended Compat ID OS Descriptor
         case WINUSB_REQ_GET_COMPATID_DESCRIPTOR:
-          USB_WritePacket_EP0((uint8_t*)winusb_ext_compatid_os_desc, MIN(sizeof(winusb_ext_compatid_os_desc), setup.b.wLength.w));
+          USB_WritePacket_EP0(winusb_ext_compatid_os_desc, min_u32(sizeof(winusb_ext_compatid_os_desc), setup.wLength));
           break;
         // Extended Properties OS Descriptor
         case WINUSB_REQ_GET_EXT_PROPS_OS:
-          USB_WritePacket_EP0((uint8_t*)winusb_ext_prop_os_desc, MIN(sizeof(winusb_ext_prop_os_desc), setup.b.wLength.w));
+          USB_WritePacket_EP0(winusb_ext_prop_os_desc, min_u32(sizeof(winusb_ext_prop_os_desc), setup.wLength));
           break;
         default:
-          USB_WritePacket_EP0(0, 0);
+          USB_WritePacket(NULL, 0U, 0U);
+          USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
+          break;
       }
       break;
     default:
-      control_req.request = setup.b.bRequest;
-      control_req.param1 = setup.b.wValue.w;
-      control_req.param2 = setup.b.wIndex.w;
-      control_req.length = setup.b.wLength.w;
+      control_req.request = setup.bRequest;
+      control_req.param1 = setup.wValue;
+      control_req.param2 = setup.wIndex;
+      control_req.length = setup.wLength;
 
       resp_len = comms_control_handler(&control_req, response);
-      USB_WritePacket(response, MIN(resp_len, setup.b.wLength.w), 0);
+      USB_WritePacket(response, min_u32(min_u32((uint32_t)resp_len, sizeof(response)), setup.wLength), 0U);
       USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
+      break;
   }
 }
 
-
-
 // ***************************** USB port *****************************
 
-void usb_irqhandler(void) {
-  //USBx->GINTMSK = 0;
-  static uint8_t usbdata[0x100] __attribute__((aligned(4)));
-  unsigned int gintsts = USBx->GINTSTS;
-  unsigned int gotgint = USBx->GOTGINT;
-  unsigned int daint = USBx_DEVICE->DAINT;
+#ifndef BOOTSTUB
+static bool outep3_processing = false;
 
+static void usb_endpoint_write(uint32_t endpoint, const uint8_t *data, uint32_t len) {
+  if (endpoint == 3U) {
+    outep3_processing = true;
+    comms_can_write(data, len);
+  }
+}
+
+static void usb_endpoint1_read(void) {
+  // Handle the two interface alternate settings. Setting 0 has EP1
+  // as bulk. Setting 1 has EP1 as interrupt. The code to handle
+  // these two EP variations are very similar and can be
+  // restructured for smaller code footprint. Keeping split out for
+  // now for clarity.
+
+  //TODO add default case. Should it NAK?
+  switch (current_int0_alt_setting) {
+    case 0U: ////// Bulk config
+      // *** IN token received when TxFIFO is empty
+      if ((USBx_INEP(1U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
+        // TODO: always assuming max len, can we get the length?
+        USB_WritePacket(response, (uint32_t)comms_can_read(response, 0x40U), 1U);
+      }
+      break;
+
+    case 1U: ////// Interrupt config
+      // *** IN token received when TxFIFO is empty
+      if ((USBx_INEP(1U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
+        // TODO: always assuming max len, can we get the length?
+        uint32_t len = (uint32_t)comms_can_read(response, 0x40U);
+        if (len > 0U) {
+          USB_WritePacket(response, len, 1U);
+        }
+      }
+      break;
+    default:
+      print("current_int0_alt_setting value invalid\n");
+      break;
+  }
+}
+
+static void usb_endpoint3_done(void) {
+  if ((USBx_OUTEP(3U)->DOEPINT & USB_OTG_DOEPINT_XFRC) != 0U) {
+    // NAK cleared by process_can (if tx buffers have room)
+    outep3_processing = false;
+    refresh_can_tx_slots_available();
+  }
+}
+
+static void can_tx_comms_resume_usb(void) {
+  ENTER_CRITICAL();
+  if (!outep3_processing) {
+    if ((USBx_OUTEP(3U)->DOEPCTL & USB_OTG_DOEPCTL_NAKSTS) != 0U) {
+      USBx_OUTEP(3U)->DOEPTSIZ = (32UL << 19) | 0x800U;
+      USBx_OUTEP(3U)->DOEPCTL |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
+    }
+  }
+  EXIT_CRITICAL();
+}
+#endif
+
+static void usb_irqhandler(void) {
+  static uint8_t usbdata[0x100];
+  uint32_t gintsts = USBx->GINTSTS;
+  uint32_t gotgint = USBx->GOTGINT;
+  uint32_t daint = USBx_DEVICE->DAINT;
+
+#ifndef BOOTSTUB
   if ((gintsts & USB_OTG_GINTSTS_CIDSCHG) != 0U) {
     print("connector ID status change\n");
   }
+#endif
 
   if ((gintsts & USB_OTG_GINTSTS_USBRST) != 0U) {
     usb_reset();
@@ -601,54 +661,28 @@ void usb_irqhandler(void) {
   // RX FIFO first
   if ((gintsts & USB_OTG_GINTSTS_RXFLVL) != 0U) {
     // 1. Read the Receive status pop register
-    volatile unsigned int rxst = USBx->GRXSTSP;
-    int status = (rxst & USB_OTG_GRXSTSP_PKTSTS) >> 17;
+    volatile uint32_t rxst = USBx->GRXSTSP;
+    uint32_t status = (rxst & USB_OTG_GRXSTSP_PKTSTS) >> 17;
 
     if (status == STS_DATA_UPDT) {
-      int endpoint = (rxst & USB_OTG_GRXSTSP_EPNUM);
-      int len = (rxst & USB_OTG_GRXSTSP_BCNT) >> 4;
-      (void)USB_ReadPacket(&usbdata, len);
-      if (endpoint == 2) {
-        comms_endpoint2_write((uint8_t *) usbdata, len);
-      }
-
-      if (endpoint == 3) {
-        outep3_processing = true;
-        comms_can_write(usbdata, len);
-      }
+      uint32_t endpoint = (rxst & USB_OTG_GRXSTSP_EPNUM);
+      // the byte count comes from the core and is at most the endpoint's packet size
+      uint32_t len = min_u32((rxst & USB_OTG_GRXSTSP_BCNT) >> 4, sizeof(usbdata));
+      USB_ReadPacket(usbdata, len);
+      usb_endpoint_write(endpoint, usbdata, len);
     } else if (status == STS_SETUP_UPDT) {
-      (void)USB_ReadPacket(&setup, 8);
+      USB_ReadPacket(setup_packet, sizeof(setup_packet));
     } else {
       // status is neither STS_DATA_UPDT or STS_SETUP_UPDT, skip
     }
   }
 
-  /*if (gintsts & USB_OTG_GINTSTS_HPRTINT) {
-    // host
-    print("HPRT:");
-    puth(USBx_HOST_PORT->HPRT);
-    print("\n");
-    if (USBx_HOST_PORT->HPRT & USB_OTG_HPRT_PCDET) {
-      USBx_HOST_PORT->HPRT |= USB_OTG_HPRT_PRST;
-      USBx_HOST_PORT->HPRT |= USB_OTG_HPRT_PCDET;
-    }
-
-  }*/
-
-  if ((gintsts & USB_OTG_GINTSTS_BOUTNAKEFF) || (gintsts & USB_OTG_GINTSTS_GINAKEFF)) {
+  if (((gintsts & USB_OTG_GINTSTS_BOUTNAKEFF) != 0U) || ((gintsts & USB_OTG_GINTSTS_GINAKEFF) != 0U)) {
     // no global NAK, why is this getting set?
     USBx_DEVICE->DCTL |= USB_OTG_DCTL_CGONAK | USB_OTG_DCTL_CGINAK;
   }
 
-  if ((gintsts & USB_OTG_GINTSTS_SRQINT) != 0U) {
-    // we want to do "A-device host negotiation protocol" since we are the A-device
-    /*print("start request\n");
-    puth(USBx->GOTGCTL);
-    print("\n");*/
-    //USBx->GUSBCFG |= USB_OTG_GUSBCFG_FDMOD;
-    //USBx_HOST_PORT->HPRT = USB_OTG_HPRT_PPWR | USB_OTG_HPRT_PENA;
-    //USBx->GOTGCTL |= USB_OTG_GOTGCTL_SRQ;
-  }
+  // on USB_OTG_GINTSTS_SRQINT we want to do "A-device host negotiation protocol" since we are the A-device
 
   // out endpoint hit
   if ((gintsts & USB_OTG_GINTSTS_OEPINT) != 0U) {
@@ -657,11 +691,7 @@ void usb_irqhandler(void) {
       USBx_OUTEP(2U)->DOEPCTL |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
     }
 
-    if ((USBx_OUTEP(3U)->DOEPINT & USB_OTG_DOEPINT_XFRC) != 0U) {
-      // NAK cleared by process_can (if tx buffers have room)
-      outep3_processing = false;
-      refresh_can_tx_slots_available();
-    }
+    usb_endpoint3_done();
 
     if ((USBx_OUTEP(0U)->DOEPINT & USB_OTG_DIEPINT_XFRC) != 0U) {
       // ready for next packet
@@ -686,47 +716,19 @@ void usb_irqhandler(void) {
     // No need to set NAK in OTG_DIEPCTL0 when nothing to send,
     // Appears USB core automatically sets NAK. WritePacket clears it.
 
-    // Handle the two interface alternate settings. Setting 0 has EP1
-    // as bulk. Setting 1 has EP1 as interrupt. The code to handle
-    // these two EP variations are very similar and can be
-    // restructured for smaller code footprint. Keeping split out for
-    // now for clarity.
-
-    //TODO add default case. Should it NAK?
-    switch (current_int0_alt_setting) {
-      case 0: ////// Bulk config
-        // *** IN token received when TxFIFO is empty
-        if ((USBx_INEP(1U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
-          // TODO: always assuming max len, can we get the length?
-          USB_WritePacket((void *)response, comms_can_read(response, 0x40), 1);
-        }
-        break;
-
-      case 1: ////// Interrupt config
-        // *** IN token received when TxFIFO is empty
-        if ((USBx_INEP(1U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
-          // TODO: always assuming max len, can we get the length?
-          int len = comms_can_read(response, 0x40);
-          if (len > 0) {
-            USB_WritePacket((void *)response, len, 1);
-          }
-        }
-        break;
-      default:
-        print("current_int0_alt_setting value invalid\n");
-        break;
-    }
+    usb_endpoint1_read();
 
     if ((USBx_INEP(0U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
-      if ((ep0_txlen != 0U) && ((USBx_INEP(0U)->DTXFSTS & USB_OTG_DTXFSTS_INEPTFSAV) >= 0x40U)) {
-        uint16_t len = MIN(ep0_txlen, 0x40);
-        USB_WritePacket(ep0_txdata, len, 0);
-        ep0_txdata = &ep0_txdata[len];
-        ep0_txlen -= len;
-        if (ep0_txlen == 0U) {
-          ep0_txdata = NULL;
-          USBx_DEVICE->DIEPEMPMSK &= ~1;
-          USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
+      if (ep0_txlen != 0U) {
+        if ((USBx_INEP(0U)->DTXFSTS & USB_OTG_DTXFSTS_INEPTFSAV) >= 0x40U) {
+          uint32_t len = min_u32(ep0_txlen, 0x40U);
+          USB_WritePacket(&ep0_txdata[min_u32(ep0_txpos, sizeof(ep0_txdata) - USBPACKET_MAX_SIZE)], len, 0U);
+          ep0_txpos += len;
+          ep0_txlen -= len;
+          if (ep0_txlen == 0U) {
+            USBx_DEVICE->DIEPEMPMSK &= ~1U;
+            USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
+          }
         }
       }
     }
@@ -740,17 +742,6 @@ void usb_irqhandler(void) {
   USBx_DEVICE->DAINT = daint;
   USBx->GOTGINT = gotgint;
   USBx->GINTSTS = gintsts;
-
-  //USBx->GINTMSK = 0xFFFFFFFF & ~(USB_OTG_GINTMSK_NPTXFEM | USB_OTG_GINTMSK_PTXFEM | USB_OTG_GINTSTS_SOF | USB_OTG_GINTSTS_EOPF);
-}
-
-void can_tx_comms_resume_usb(void) {
-  ENTER_CRITICAL();
-  if (!outep3_processing && (USBx_OUTEP(3U)->DOEPCTL & USB_OTG_DOEPCTL_NAKSTS) != 0U) {
-    USBx_OUTEP(3U)->DOEPTSIZ = (32UL << 19) | 0x800U;
-    USBx_OUTEP(3U)->DOEPCTL |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
-  }
-  EXIT_CRITICAL();
 }
 
 #endif  // BOARD_DRIVERS_USB_H

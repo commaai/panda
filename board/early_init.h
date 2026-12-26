@@ -6,35 +6,34 @@
 #define ENTER_SOFTLOADER_MAGIC 0xdeadc0deU
 #define BOOT_NORMAL 0xdeadb111U
 
-extern void *g_pfnVectors;
+extern const uint32_t g_pfnVectors[16U + NUM_INTERRUPTS];
 extern uint32_t enter_bootloader_mode;
 
-typedef void (*bootloader_fcn)(void);
-typedef bootloader_fcn *bootloader_fcn_ptr;
+// called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s, each firmware implements it
+void initialize_hardware_early(void);
 
-static void jump_to_bootloader(void) {
+static _Noreturn void jump_to_bootloader(void) {
   // do enter bootloader
   enter_bootloader_mode = 0;
 
-  bootloader_fcn_ptr bootloader_ptr = (bootloader_fcn_ptr)BOOTLOADER_ADDRESS;
-  bootloader_fcn bootloader = *bootloader_ptr;
-
   // jump to bootloader
   enable_interrupts();
-  bootloader();
+  jump_to_image(system_bootloader);
 
   // reset on exit
   enter_bootloader_mode = BOOT_NORMAL;
   NVIC_SystemReset();
 }
 
-void early_initialization(void) {
+static void early_initialization(void) {
   // Reset global critical depth
   disable_interrupts();
   global_critical_depth = 0;
 
-  // Init register and interrupt tables
+#ifndef BOOTSTUB
+  // Init register table
   init_registers();
+#endif
 
   // after it's been in the bootloader, things are initted differently, so we reset
   if ((enter_bootloader_mode != BOOT_NORMAL) &&
@@ -45,13 +44,13 @@ void early_initialization(void) {
   }
 
   // if wrong chip, reboot
-  volatile unsigned int id = DBGMCU->IDCODE;
+  volatile uint32_t id = DBGMCU->IDCODE;
   if ((id & 0xFFFU) != MCU_IDCODE) {
     enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
   }
 
   // setup interrupt table
-  register_set(&(SCB->VTOR), (uint32_t)&g_pfnVectors, SCB_VTOR_TBLOFF_Msk);
+  register_set(&(SCB->VTOR), address_of(g_pfnVectors), SCB_VTOR_TBLOFF_Msk);
 
   // early GPIOs float everything
   early_gpio_float();
@@ -60,7 +59,7 @@ void early_initialization(void) {
 
   if (enter_bootloader_mode == ENTER_BOOTLOADER_MAGIC) {
     led_init();
-    led_set(LED_GREEN, 1);
+    led_set(LED_GREEN, true);
     jump_to_bootloader();
   }
 }
@@ -74,8 +73,12 @@ extern uint32_t fault_cfsr;
 extern uint32_t fault_addr;
 extern uint32_t fault_pc;
 
+// NMI_Handler and HardFault_Handler in startup_stm32h7x5xx.s come here with the stack pointer they got
+_Noreturn void nmi_record(const uint32_t frame[8]);
+_Noreturn void hardfault_record(const uint32_t frame[8]);
+
 // frame is the stacked r0-r3, r12, lr, pc and xpsr, panda only runs on the MSP
-static void fault_record(uint32_t cookie, const uint32_t *frame) {
+static _Noreturn void fault_record(uint32_t cookie, const uint32_t frame[8]) {
   fault_cookie = cookie;
   if (cookie == HARDFAULT_COOKIE) {
     fault_cfsr = SCB->CFSR;
@@ -86,23 +89,12 @@ static void fault_record(uint32_t cookie, const uint32_t *frame) {
   NVIC_SystemReset();
 }
 
-__attribute__((used)) static void nmi_record(const uint32_t *frame) {
+_Noreturn void nmi_record(const uint32_t frame[8]) {
   fault_record(NMI_COOKIE, frame);
 }
 
-__attribute__((used)) static void hardfault_record(const uint32_t *frame) {
+_Noreturn void hardfault_record(const uint32_t frame[8]) {
   fault_record(HARDFAULT_COOKIE, frame);
-}
-
-// naked to read the frame before anything is pushed
-__attribute__((naked)) void NMI_Handler(void) {
-  // cppcheck-suppress misra-c2012-17.3 ; inline asm
-  __asm volatile ("mrs r0, msp\n b nmi_record");
-}
-
-__attribute__((naked)) void HardFault_Handler(void) {
-  // cppcheck-suppress misra-c2012-17.3 ; inline asm
-  __asm volatile ("mrs r0, msp\n b hardfault_record");
 }
 
 #endif  // BOARD_EARLY_INIT_H

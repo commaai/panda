@@ -1,23 +1,31 @@
 #ifndef BOARD_MAIN_COMMS_H
 #define BOARD_MAIN_COMMS_H
 
-// linker symbol, see stm32h7x5_flash.ld
-extern int app_start[0xc000]; // Only first 3 sectors of size 0x4000 are used
+#include "board/bytes.h"
+#include "board/health_packet.h"
+#include "board/provision.h"
+#include "board/signature.h"
 
 // Prototypes
-void set_safety_mode(uint16_t mode, uint16_t param);
+static void set_safety_mode(uint16_t mode, uint16_t param);
 #ifdef ALLOW_DEBUG
-void self_test_inject(uint8_t test);
+static void self_test_inject(uint8_t test);
 #endif
-bool is_car_safety_mode(uint16_t mode);
+static bool is_car_safety_mode(uint16_t mode);
 
-static int get_health_pkt(void *dat) {
-  COMPILE_TIME_ASSERT(sizeof(struct health_t) <= USBPACKET_MAX_SIZE);
-  struct health_t * health = (struct health_t*)dat;
+// kbps multiplied by 10, the bit timing is computed with a division by the speed
+#define CAN_SPEED_MIN 100U
 
+_Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in one USB packet");
+
+static float clamp_f32(float x, float low, float high) {
+  return (x > high) ? high : ((x < low) ? low : x);
+}
+
+static void get_health_pkt(struct health_t *health) {
   health->uptime_pkt = uptime_cnt;
-  health->voltage_pkt = (uint16_t)MIN(current_board->read_voltage_mV(), 0xFFFFU);
-  health->current_pkt = (uint16_t)MIN(current_board->read_current_mA(), 0xFFFFU);
+  health->voltage_pkt = (uint16_t)min_u32(current_board->read_voltage_mV(), 0xFFFFU);
+  health->current_pkt = (uint16_t)min_u32(current_board->read_current_mA(), 0xFFFFU);
 
   health->flags_pkt = 0U;
   health->flags_pkt |= harness_check_ignition() ? HEALTH_FLAG_IGNITION_LINE : 0U;
@@ -37,14 +45,14 @@ static int get_health_pkt(void *dat) {
   health->car_harness_status_pkt = harness.status;
   health->safety_mode_pkt = (uint8_t)(safety_setup.current_safety_mode);
   health->safety_param_pkt = safety_setup.current_safety_param;
-  health->alternative_experience_pkt = safety_setup.alternative_experience;
+  health->alternative_experience_pkt = (uint16_t)safety_setup.alternative_experience;
 
   health->spi_error_count_pkt = spi_error_count;
 
   health->fault_status_pkt = fault_status;
   health->faults_pkt = faults;
 
-  float interrupt_load_scaled = (CLAMP(interrupt_load, 0.0f, 1.0f) * 255.0f) + 0.5f;
+  float interrupt_load_scaled = (clamp_f32(interrupt_load, 0.0f, 1.0f) * 255.0f) + 0.5f;
   health->interrupt_load_pkt = (uint8_t)interrupt_load_scaled;
 
   health->fan_power = fan_state.power;
@@ -54,52 +62,36 @@ static int get_health_pkt(void *dat) {
 
   health->sound_output_level_pkt = sound_output_level;
 
-  float temperature_encoded = (CLAMP(dts_get_temperature(), -40.0f, 214.5f) + 40.0f) + 0.5f;
+  float temperature_encoded = (clamp_f32(dts_get_temperature(), -40.0f, 214.5f) + 40.0f) + 0.5f;
   health->temperature_pkt = (uint8_t)temperature_encoded;
-
-  return sizeof(*health);
 }
 
-// Endpoint 2 is only used by the bootstub for flashing.
-void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
-  UNUSED(data);
-  UNUSED(len);
-}
+static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
+  static const char version[] = GITVERSION;
+  // kbps multiplied by 10
+  static const uint32_t speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U};
+  static const uint32_t data_speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U, 20000U, 50000U};
+  uint32_t resp_len = 0;
 
-#ifdef ALLOW_DEBUG
-static void __attribute__((noinline)) stack_guard_hit(void) {
-  volatile uint32_t frame[4];
-  frame[0] = 0U;
-  UNUSED(frame);
-}
-#endif
-
-int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
-  unsigned int resp_len = 0;
-  uint32_t time;
-
+  bool reset_requested = false;
   switch (req->request) {
     // **** 0xa8: get microsecond timer
     case 0xa8:
-      time = microsecond_timer_get();
-      resp[0] = (time & 0x000000FFU);
-      resp[1] = ((time & 0x0000FF00U) >> 8U);
-      resp[2] = ((time & 0x00FF0000U) >> 16U);
-      resp[3] = ((time & 0xFF000000U) >> 24U);
+      write_u32(resp, microsecond_timer_get());
       resp_len = 4U;
       break;
     // **** 0xb0: set IR power
     case 0xb0:
-      current_board->set_ir_power(req->param1);
+      current_board->set_ir_power((uint8_t)req->param1);
       break;
     // **** 0xb1: set fan power
     case 0xb1:
-      fan_set_power(req->param1);
+      fan_set_power((uint8_t)req->param1);
       break;
     // **** 0xb2: get fan rpm
     case 0xb2:
-      resp[0] = (fan_state.rpm & 0x00FFU);
-      resp[1] = ((fan_state.rpm & 0xFF00U) >> 8U);
+      resp[0] = (uint8_t)fan_state.rpm;
+      resp[1] = (uint8_t)(fan_state.rpm >> 8U);
       resp_len = 2;
       break;
     // **** 0xb5: request deep sleep, wakes on CAN or SBU
@@ -112,7 +104,10 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
     #endif
     // **** 0xb6: read debug logs
     case 0xb6:
-      while ((resp_len < req->length) && (resp_len < USBPACKET_MAX_SIZE) && debug_get_char((char*)&resp[resp_len])) {
+      while ((resp_len < req->length) && (resp_len < USBPACKET_MAX_SIZE)) {
+        if (!debug_get_char((char*)&resp[resp_len])) {
+          break;
+        }
         ++resp_len;
       }
       break;
@@ -127,52 +122,49 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xc2: CAN health stats
     case 0xc2:
-      COMPILE_TIME_ASSERT(sizeof(can_health_t) <= USBPACKET_MAX_SIZE);
-      if (req->param1 < 3U) {
-        update_can_health_pkt(req->param1, 0U);
-        can_health[req->param1].can_speed = (bus_config[req->param1].can_speed / 10U);
-        can_health[req->param1].can_data_speed = (bus_config[req->param1].can_data_speed / 10U);
-        can_health[req->param1].canfd_enabled = bus_config[req->param1].canfd_enabled;
-        can_health[req->param1].brs_enabled = bus_config[req->param1].brs_enabled;
-        can_health[req->param1].canfd_non_iso = bus_config[req->param1].canfd_non_iso;
-        resp_len = sizeof(can_health[req->param1]);
-        (void)memcpy(resp, (uint8_t*)(&can_health[req->param1]), resp_len);
+      {
+        uint16_t can_number = req->param1;
+        if (can_number < PANDA_CAN_CNT) {
+          update_can_health_pkt((uint8_t)can_number, 0U);
+          can_health[can_number].can_speed = (uint16_t)(bus_config[can_number].can_speed / 10U);
+          can_health[can_number].can_data_speed = (uint16_t)(bus_config[can_number].can_data_speed / 10U);
+          can_health[can_number].canfd_enabled = bus_config[can_number].canfd_enabled ? 1U : 0U;
+          can_health[can_number].brs_enabled = bus_config[can_number].brs_enabled ? 1U : 0U;
+          can_health[can_number].canfd_non_iso = bus_config[can_number].canfd_non_iso ? 1U : 0U;
+          resp_len = write_can_health_packet(resp, &can_health[can_number]);
+        }
       }
       break;
     // **** 0xc3: fetch MCU UID
     case 0xc3:
-      (void)memcpy(resp, ((uint8_t *)UID_BASE), 12);
-      resp_len = 12;
+      (void)memcpy(resp, mcu_uid, sizeof(mcu_uid));
+      resp_len = sizeof(mcu_uid);
       break;
     // **** 0xc4: get interrupt call rate
     case 0xc4:
       if (req->param1 < NUM_INTERRUPTS) {
-        uint32_t load = interrupts[req->param1].call_rate;
-        resp[0] = (load & 0x000000FFU);
-        resp[1] = ((load & 0x0000FF00U) >> 8U);
-        resp[2] = ((load & 0x00FF0000U) >> 16U);
-        resp[3] = ((load & 0xFF000000U) >> 24U);
+        write_u32(resp, interrupts[req->param1].call_rate);
         resp_len = 4U;
       }
       break;
     // **** 0xc5: DEBUG: drive relay
     case 0xc5:
-      set_intercept_relay((req->param1 & 0x1U), (req->param1 & 0x2U));
+      set_intercept_relay((req->param1 & 0x1U) != 0U, (req->param1 & 0x2U) != 0U);
       break;
     // **** 0xc6: DEBUG: read SOM GPIO
     case 0xc6:
-      resp[0] = current_board->read_som_gpio();
+      resp[0] = current_board->read_som_gpio() ? 1U : 0U;
       resp_len = 1;
       break;
     // **** 0xd0: fetch serial (aka the provisioned dongle ID)
     case 0xd0:
       // addresses are OTP
       if (req->param1 == 1U) {
-        (void)memcpy(resp, (uint8_t *)DEVICE_SERIAL_NUMBER_ADDRESS, 0x10);
-        resp_len = 0x10;
+        (void)memcpy(resp, device_serial_number, sizeof(device_serial_number));
+        resp_len = sizeof(device_serial_number);
       } else {
         get_provision_chunk(resp);
-        resp_len = PROVISION_CHUNK_LEN;
+        resp_len = sizeof(provision_chunk);
       }
       break;
     // **** 0xd1: enter bootloader mode
@@ -184,13 +176,13 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
           #ifdef ALLOW_DEBUG
             print("-> entering bootloader\n");
             enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
-            NVIC_SystemReset();
+            reset_requested = true;
           #endif
           break;
         case 1:
           print("-> entering softloader\n");
           enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
-          NVIC_SystemReset();
+          reset_requested = true;
           break;
         default:
           print("Bootloader mode invalid\n");
@@ -199,35 +191,30 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xd2: get health packet
     case 0xd2:
-      resp_len = get_health_pkt(resp);
+      {
+        struct health_t health = {0};
+        get_health_pkt(&health);
+        resp_len = write_health_packet(resp, &health);
+      }
       break;
     // **** 0xd3: get first 64 bytes of signature
     case 0xd3:
-      {
-        resp_len = 64;
-        char * code = (char*)app_start;
-        int code_len = app_start[0];
-        (void)memcpy(resp, &code[code_len], resp_len);
-      }
+      resp_len = get_signature_chunk(resp, 0U);
       break;
     // **** 0xd4: get second 64 bytes of signature
     case 0xd4:
-      {
-        resp_len = 64;
-        char * code = (char*)app_start;
-        int code_len = app_start[0];
-        (void)memcpy(resp, &code[code_len + 64], resp_len);
-      }
+      resp_len = get_signature_chunk(resp, SIGNATURE_CHUNK_LEN);
       break;
     // **** 0xd6: get version
     case 0xd6:
-      COMPILE_TIME_ASSERT(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE);
-      (void)memcpy(resp, GITVERSION, sizeof(GITVERSION));
-      resp_len = sizeof(GITVERSION) - 1U;
+      for (uint32_t i = 0U; i < sizeof(version); i++) {
+        resp[i] = (uint8_t)version[i];
+      }
+      resp_len = sizeof(version) - 1U;
       break;
     // **** 0xd8: reset ST
     case 0xd8:
-      NVIC_SystemReset();
+      reset_requested = true;
       break;
     // **** 0xdb: set OBD CAN multiplexing mode
     case 0xdb:
@@ -238,17 +225,17 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       set_safety_mode(req->param1, (uint16_t)req->param2);
       break;
     // **** 0xdd: get health and CAN packet versions
-    case 0xdd: {
-      uint32_t versions[2] = {HEALTH_PACKET_VERSION, CAN_PACKET_VERSION_HASH};
-      (void)memcpy(resp, (uint8_t *)versions, sizeof(versions));
-      resp_len = sizeof(versions);
+    case 0xdd:
+      write_u32(resp, HEALTH_PACKET_VERSION);
+      write_u32(&resp[4], CAN_PACKET_VERSION_HASH);
+      resp_len = 8U;
       break;
-    }
     // **** 0xde: set can bitrate
     case 0xde:
-      if ((req->param1 < PANDA_CAN_CNT) && is_speed_valid(req->param2, speeds, sizeof(speeds)/sizeof(speeds[0]))) {
+      if ((req->param1 < PANDA_CAN_CNT) && (req->param2 >= CAN_SPEED_MIN) &&
+           is_speed_valid(req->param2, speeds, sizeof(speeds)/sizeof(speeds[0]))) {
         bus_config[req->param1].can_speed = req->param2;
-        bool ret = can_init(CAN_NUM_FROM_BUS_NUM(req->param1));
+        bool ret = can_init(can_num_from_bus_num(req->param1));
         UNUSED(ret);
       }
       break;
@@ -257,7 +244,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       // you can only set this if you are in a non car safety mode
       if (!is_car_safety_mode(safety_setup.current_safety_mode)) {
         mpu_safety_open();
-        safety_alternative_experience(req->param1);
+        safety_alternative_experience((int32_t)req->param1);
         mpu_safety_close();
       }
       break;
@@ -292,7 +279,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xeb: inject HardFault, for testing
     case 0xeb:
-      __builtin_trap();
+      raise_hardfault();
       break;
     // **** 0xec: inject NMI, for testing
     case 0xec:
@@ -304,8 +291,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xf0: run the stack into its MPU guard, for testing
     case 0xf0:
-      __set_MSP((uint32_t)&stack_guard + 32U);
-      stack_guard_hit();
+      inject_stack_overflow();
       break;
     // **** 0xed: inject self-test failure, for testing
     case 0xed:
@@ -337,8 +323,10 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       } else if ((req->param1 == 8U) && (req->param2 < NUM_INTERRUPTS)) {
         // one more call than the limit allows
         interrupts[req->param2].call_counter = interrupts[req->param2].max_call_rate;
-        NVIC_SetPendingIRQ((IRQn_Type)req->param2);
+        // pended in the register, param2 is a number and not an IRQn_Type
+        NVIC->ISPR[req->param2 >> 5U] = 1UL << (req->param2 & 0x1FU);
       } else {
+        // not a test, nothing to break
       }
       break;
     // **** 0xf5: break a read-back or cross-check, for testing
@@ -364,19 +352,23 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
         MPU->RBAR = 0x60000000U;
         MPU->RASR = mpu_rasr(ARM_MPU_AP_FULL, ARM_MPU_REGION_SIZE_32B);
       } else {
+        // no such injection
       }
       break;
     #endif
     // **** 0xf1: Clear CAN ring buffer.
     case 0xf1:
-      if (req->param1 == 0xFFFFU) {
-        print("Clearing CAN Rx queue\n");
-        can_clear(&can_rx_q);
-      } else if (req->param1 < PANDA_CAN_CNT) {
-        print("Clearing CAN Tx queue\n");
-        can_clear(can_queues[req->param1]);
-      } else {
-        print("Clearing CAN CAN ring buffer failed: wrong bus number\n");
+      {
+        uint16_t bus = req->param1;
+        if (bus == 0xFFFFU) {
+          print("Clearing CAN Rx queue\n");
+          can_clear(&can_rx_q);
+        } else if (bus < PANDA_CAN_CNT) {
+          print("Clearing CAN Tx queue\n");
+          can_clear(can_queues[bus]);
+        } else {
+          print("Clearing CAN CAN ring buffer failed: wrong bus number\n");
+        }
       }
       break;
     // **** 0xf3: Heartbeat. Resets heartbeat counter.
@@ -403,12 +395,12 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xf9: set CAN FD data bitrate
     case 0xf9:
-      if ((req->param1 < PANDA_CAN_CNT) &&
+      if ((req->param1 < PANDA_CAN_CNT) && (req->param2 >= CAN_SPEED_MIN) &&
            is_speed_valid(req->param2, data_speeds, sizeof(data_speeds)/sizeof(data_speeds[0]))) {
         bus_config[req->param1].can_data_speed = req->param2;
         bus_config[req->param1].canfd_enabled = (req->param2 >= bus_config[req->param1].can_speed);
         bus_config[req->param1].brs_enabled = (req->param2 > bus_config[req->param1].can_speed);
-        bool ret = can_init(CAN_NUM_FROM_BUS_NUM(req->param1));
+        bool ret = can_init(can_num_from_bus_num(req->param1));
         UNUSED(ret);
       }
       break;
@@ -416,7 +408,7 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
     case 0xfc:
       if (req->param1 < PANDA_CAN_CNT) {
         bus_config[req->param1].canfd_non_iso = (req->param2 != 0U);
-        bool ret = can_init(CAN_NUM_FROM_BUS_NUM(req->param1));
+        bool ret = can_init(can_num_from_bus_num(req->param1));
         UNUSED(ret);
       }
       break;
@@ -426,7 +418,10 @@ int comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       print("\n");
       break;
   }
-  return resp_len;
+  if (reset_requested) {
+    NVIC_SystemReset();
+  }
+  return (int32_t)resp_len;
 }
 
 #endif  // BOARD_MAIN_COMMS_H

@@ -22,6 +22,7 @@ static void red_enable_can_transceiver(uint8_t transceiver, bool enabled) {
       set_gpio_output(GPIOB, 4, !enabled);
       break;
     default:
+      // no such transceiver
       break;
   }
 }
@@ -65,12 +66,13 @@ static void red_set_can_mode(uint8_t mode) {
       }
       break;
     default:
+      // unknown mode, transceivers 2 and 4 stay off
       break;
   }
 }
 
 static uint32_t red_read_voltage_mV(void){
-  return adc_get_mV(&(const adc_signal_t) ADC_CHANNEL_DEFAULT(ADC1, 2)) * 11U;
+  return (uint32_t)adc_get_mV(&(const adc_signal_t) ADC_CHANNEL_DEFAULT(ADC1, 2)) * 11U;
 }
 
 static void red_init(void) {
@@ -94,44 +96,10 @@ static void red_init(void) {
   set_gpio_mode(GPIOB, 1, MODE_ANALOG);
 
   // B14: usb load switch, enabled by pull resistor on board, obsolete for red panda
-  set_gpio_output_type(GPIOB, 14, OUTPUT_TYPE_OPEN_DRAIN);
+  set_gpio_open_drain(GPIOB, 14);
   set_gpio_pullup(GPIOB, 14, PULL_UP);
   set_gpio_mode(GPIOB, 14, MODE_OUTPUT);
-  set_gpio_output(GPIOB, 14, 1);
+  set_gpio_output(GPIOB, 14, true);
 }
-
-static harness_configuration red_harness_config = {
-  .GPIO_SBU1 = GPIOC,
-  .GPIO_SBU2 = GPIOA,
-  .GPIO_relay_SBU1 = GPIOC,
-  .GPIO_relay_SBU2 = GPIOC,
-  .pin_SBU1 = 4,
-  .pin_SBU2 = 1,
-  .pin_relay_SBU1 = 10,
-  .pin_relay_SBU2 = 11,
-  .adc_signal_SBU1 = ADC_CHANNEL_DEFAULT(ADC1, 4),
-  .adc_signal_SBU2 = ADC_CHANNEL_DEFAULT(ADC1, 17)
-};
-
-board board_red = {
-  .set_bootkick = unused_set_bootkick,
-  .harness_config = &red_harness_config,
-  .has_spi = false,
-  .has_fan = false,
-  .avdd_mV = 3300U,
-  .fan_enable_cooldown_time = 0U,
-  .init = red_init,
-  .enable_can_transceiver = red_enable_can_transceiver,
-  .led_GPIO = {GPIOE, GPIOE, GPIOE},
-  .led_pin = {4, 3, 2},
-  .set_can_mode = red_set_can_mode,
-  .read_voltage_mV = red_read_voltage_mV,
-  .read_current_mA = unused_read_current,
-  .set_fan_enabled = unused_set_fan_enabled,
-  .set_ir_power = unused_set_ir_power,
-  .set_siren = unused_set_siren,
-  .read_som_gpio = unused_read_som_gpio,
-  .set_amp_enabled = unused_set_amp_enabled
-};
 
 #endif  // BOARD_BOARDS_RED_H

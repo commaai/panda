@@ -1,18 +1,21 @@
 #ifndef BOARD_DRIVERS_SPI_H
 #define BOARD_DRIVERS_SPI_H
 
+#include "board/bytes.h"
+#include "board/crc.h"
 #include "board/drivers/drivers.h"
 
-// H7 DMA2 located in D2 domain, so we need to use SRAM1/SRAM2
-#ifdef STM32H7
-__attribute__((section(".sram12"))) uint8_t spi_buf_rx[SPI_BUF_SIZE];
-__attribute__((section(".sram12"))) uint8_t spi_buf_tx[SPI_BUF_SIZE];
-__attribute__((section(".sram12"))) static uint8_t spi_buf_ready[1];
-#else
-uint8_t spi_buf_rx[SPI_BUF_SIZE];
-uint8_t spi_buf_tx[SPI_BUF_SIZE];
-static uint8_t spi_buf_ready[1];
-#endif
+// got max rate from hitting a non-existent endpoint
+// in a tight loop, plus some buffer
+#define SPI_IRQ_RATE  16000U
+
+#define SPI_BUF_SIZE 4096U
+
+// H7 DMA2 located in D2 domain, so we need to use SRAM1/SRAM2: the linker script places them there. Like all of its
+// NOLOAD sections the startup code doesn't clear it, so they're written before they're read
+static uint8_t spi_buf_rx[SPI_BUF_SIZE] = {0};
+static uint8_t spi_buf_tx[SPI_BUF_SIZE] = {0};
+static uint8_t spi_buf_ready[1] = {0};
 
 // SPI protocol, see python/spi.py for the host side.
 //
@@ -40,27 +43,51 @@ typedef struct {
   uint32_t id;
   uint16_t tx_len;
   uint16_t rx_len;
-} __attribute__((packed)) spi_req_header_t;
+} spi_req_header_t;
 
-typedef struct {
-  uint8_t status;
-  uint32_t id;
-  uint16_t len;
-} __attribute__((packed)) spi_resp_header_t;
-
+// on the wire
+#define SPI_REQ_HEADER_SIZE 9U
+#define SPI_RESP_HEADER_SIZE 7U
 #define SPI_CRC_SIZE 4U
-#define SPI_RESP_OVERHEAD (sizeof(spi_resp_header_t) + SPI_CRC_SIZE)
+#define SPI_RESP_OVERHEAD (SPI_RESP_HEADER_SIZE + SPI_CRC_SIZE)
+
+// what fits in the buffers
+#define SPI_REQ_DATA_MAX (SPI_BUF_SIZE - SPI_REQ_HEADER_SIZE - SPI_CRC_SIZE)
+#define SPI_RESP_DATA_MAX (SPI_BUF_SIZE - SPI_RESP_OVERHEAD)
 
 #define SPI_ENDPOINT_INFO 0xF0U
 
-uint16_t spi_error_count = 0;
+// request, param1 (u16), param2 (u16), length (u16)
+#define CONTROL_PACKET_SIZE 7U
 
 // low level SPI prototypes
-void llspi_init(void);
-void llspi_queue(const uint8_t *tx, uint16_t tx_len);
-uint16_t llspi_rx_count(void);
+static void llspi_init(void);
+static void llspi_queue(const uint8_t *tx, uint16_t tx_len);
+static uint16_t llspi_rx_count(void);
 
+#ifndef BOOTSTUB
+static uint16_t spi_error_count = 0;
 static bool spi_can_tx_ready = false;
+
+static bool spi_endpoint_write(uint8_t endpoint, const uint8_t *data, uint32_t len) {
+  bool ack = false;
+  if (endpoint == 2U) {
+    // only used by the bootstub for flashing
+    ack = true;
+  } else if (spi_can_tx_ready) {
+    spi_can_tx_ready = false;
+    comms_can_write(data, len);
+    ack = true;
+  } else {
+    // NACK while the CAN TX buffers are full, the host retries
+  }
+  return ack;
+}
+
+static void can_tx_comms_resume_spi(void) {
+  spi_can_tx_ready = true;
+}
+#endif
 
 // Handle one endpoint. Returns whether to ACK, and writes the response data length
 static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t data_len, uint16_t max_resp_len,
@@ -68,29 +95,30 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
   bool ack = false;
   *resp_len = 0U;
 
+#ifndef BOOTSTUB
+  if ((endpoint == 1U) || (endpoint == 0x81U)) {
+    *resp_len = (uint16_t)comms_can_read(resp, max_resp_len);
+  }
+#endif
+
   if (endpoint == 0U) {
-    if (data_len >= sizeof(ControlPacket_t)) {
-      ControlPacket_t ctrl = {0};
-      (void)memcpy((uint8_t*)&ctrl, data, sizeof(ControlPacket_t));
+    if (data_len >= CONTROL_PACKET_SIZE) {
+      const ControlPacket_t ctrl = {
+        .request = data[0],
+        .param1 = read_u16(&data[1]),
+        .param2 = read_u16(&data[3]),
+        .length = read_u16(&data[5]),
+      };
       *resp_len = (uint16_t)comms_control_handler(&ctrl, resp);
       ack = true;
     }
   } else if ((endpoint == 1U) || (endpoint == 0x81U)) {
-    *resp_len = (uint16_t)comms_can_read(resp, max_resp_len);
     ack = true;
-  } else if (endpoint == 2U) {
-    comms_endpoint2_write(data, data_len);
-    ack = true;
-  } else if (endpoint == 3U) {
-    // NACK while the CAN TX buffers are full, the host retries
-    if (spi_can_tx_ready) {
-      spi_can_tx_ready = false;
-      comms_can_write(data, data_len);
-      ack = true;
-    }
+  } else if ((endpoint == 2U) || (endpoint == 3U)) {
+    ack = spi_endpoint_write(endpoint, data, data_len);
   } else if (endpoint == SPI_ENDPOINT_INFO) {
     // serial, HW type, bootstub
-    (void)memcpy(resp, ((uint8_t *)UID_BASE), 12);
+    (void)memcpy(resp, mcu_uid, sizeof(mcu_uid));
     resp[12] = hw_type;
     resp[13] = USB_PID & 0xFFU;
     *resp_len = 14U;
@@ -114,47 +142,49 @@ static uint16_t spi_process_request(uint16_t n) {
   static uint32_t handled_crc = 0U;
 
   // n can include filler from the host's reads if we were slow, it's ignored
-  spi_req_header_t req;
-  (void)memcpy((uint8_t *)&req, spi_buf_rx, sizeof(req));
-  uint32_t req_len = sizeof(req) + (uint32_t)req.tx_len + SPI_CRC_SIZE;
-  uint32_t crc = 0U;
-  if (req_len <= n) {
-    (void)memcpy((uint8_t *)&crc, &spi_buf_rx[req_len - SPI_CRC_SIZE], SPI_CRC_SIZE);
-  }
-  bool valid = (req_len <= n) && (crc32(spi_buf_rx, req_len - SPI_CRC_SIZE) == crc) &&
+  const spi_req_header_t req = {
+    .endpoint = spi_buf_rx[0],
+    .id = read_u32(&spi_buf_rx[1]),
+    .tx_len = read_u16(&spi_buf_rx[5]),
+    .rx_len = read_u16(&spi_buf_rx[7]),
+  };
+  uint16_t tx_len = (uint16_t)min_u32(req.tx_len, SPI_REQ_DATA_MAX);
+  uint32_t crc_pos = SPI_REQ_HEADER_SIZE + (uint32_t)tx_len;
+  uint32_t crc = read_u32(&spi_buf_rx[crc_pos]);
+  bool complete = (req.tx_len == tx_len) && ((crc_pos + SPI_CRC_SIZE) <= n);
+  bool valid = complete && (crc32(spi_buf_rx, crc_pos) == crc) &&
                (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
 
   if (valid && !(handled && (req.id == handled_id) && (crc == handled_crc))) {
     // a new request. a repeat of the last one (same id) gets the same response again
-    uint16_t max_data_len = req.rx_len - SPI_RESP_OVERHEAD;
+    uint16_t max_data_len = (uint16_t)min_u32((uint32_t)req.rx_len - SPI_RESP_OVERHEAD, SPI_RESP_DATA_MAX);
     uint16_t data_len = 0U;
-    bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[sizeof(req)], req.tx_len, max_data_len,
-                                   &spi_buf_tx[sizeof(spi_resp_header_t)], &data_len);
+    bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[SPI_REQ_HEADER_SIZE], tx_len, max_data_len,
+                                   &spi_buf_tx[SPI_RESP_HEADER_SIZE], &data_len);
     // like USB, a response is cut off at what the host reads
-    data_len = ack ? MIN(data_len, max_data_len) : 0U;
-    spi_resp_header_t resp = {
-      .status = ack ? SPI_ACK : SPI_NACK,
-      .id = req.id,
-      .len = data_len,
-    };
-    (void)memcpy(spi_buf_tx, (uint8_t *)&resp, sizeof(resp));
-    uint32_t len = sizeof(resp) + resp.len;
-    uint32_t resp_crc = crc32(spi_buf_tx, len);
-    (void)memcpy(&spi_buf_tx[len], (uint8_t *)&resp_crc, SPI_CRC_SIZE);
+    uint32_t resp_len = ack ? min_u32(data_len, max_data_len) : 0U;
+    spi_buf_tx[0] = ack ? SPI_ACK : SPI_NACK;
+    write_u32(&spi_buf_tx[1], req.id);
+    write_u16(&spi_buf_tx[5], (uint16_t)resp_len);
+    uint32_t resp_crc_pos = SPI_RESP_HEADER_SIZE + resp_len;
+    write_u32(&spi_buf_tx[resp_crc_pos], crc32(spi_buf_tx, resp_crc_pos));
     handled = true;
     handled_id = req.id;
     handled_crc = crc;
-  } else if (!valid && (req_len <= n)) {
+  }
+
+  #ifndef BOOTSTUB
+  if (complete && !valid) {
     // looked like a request, but the CRC is wrong. the host's filler doesn't count, its length doesn't fit
     spi_error_count += 1U;
-  } else {
-    // a repeat, host's filler, or a partial request
   }
+  #endif
+
   return valid ? req.rx_len : 0U;
 }
 
 // Called at the end of every transfer: CS is active low, so it rises when the host is done
-void spi_cs_rising(void) {
+static void spi_cs_rising(void) {
   // what we queued for the transfer that just ended
   static bool response_queued = false;
   static uint16_t resp_len = 0U;
@@ -185,17 +215,13 @@ void spi_cs_rising(void) {
   }
 }
 
-void spi_init(void) {
+static void spi_init(void) {
   crc32_init();
   llspi_init();
 
   // kick off the first read
   spi_buf_ready[0] = SPI_SLAVE_READY;
   llspi_queue(spi_buf_ready, 1U);
-}
-
-void can_tx_comms_resume_spi(void) {
-  spi_can_tx_ready = true;
 }
 
 #endif  // BOARD_DRIVERS_SPI_H

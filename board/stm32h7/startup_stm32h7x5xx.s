@@ -121,6 +121,29 @@ ram_test_none:
 Default_Handler:
   b  HardFault_Handler
   .size  Default_Handler, .-Default_Handler
+
+/* an undefined instruction, for what must not go on: the HardFault is recorded and resets */
+    .section  .text.raise_hardfault,"ax",%progbits
+  .global  raise_hardfault
+  .type  raise_hardfault, %function
+raise_hardfault:
+  udf  #255
+  .size  raise_hardfault, .-raise_hardfault
+
+/* these pass the exception frame to board/early_init.h, before anything is pushed */
+    .section  .text.NMI_Handler,"ax",%progbits
+  .type  NMI_Handler, %function
+NMI_Handler:
+  mrs  r0, msp
+  b  nmi_record
+  .size  NMI_Handler, .-NMI_Handler
+
+    .section  .text.HardFault_Handler,"ax",%progbits
+  .type  HardFault_Handler, %function
+HardFault_Handler:
+  mrs  r0, msp
+  b  hardfault_record
+  .size  HardFault_Handler, .-HardFault_Handler
 /******************************************************************************
 *
 * The minimal vector table for a Cortex M. Note that the proper constructs
@@ -324,12 +347,6 @@ g_pfnVectors:
 * this definition.
 *
 *******************************************************************************/
-   .weak      NMI_Handler
-   .thumb_set NMI_Handler,Default_Handler
-
-   .weak      HardFault_Handler
-   .thumb_set HardFault_Handler,Default_Handler
-
    .weak      MemManage_Handler
    .thumb_set MemManage_Handler,Default_Handler
 

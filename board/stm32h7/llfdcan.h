@@ -3,9 +3,39 @@
 
 #include "llfdcan_declarations.h"
 
-// kbps multiplied by 10
-const uint32_t speeds[SPEEDS_ARRAY_SIZE] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U};
-const uint32_t data_speeds[DATA_SPEEDS_ARRAY_SIZE] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U, 20000U, 50000U};
+#define CAN_INIT_TIMEOUT_MS 500U
+
+#ifdef ALLOW_DEBUG
+static bool can_loopback = false;  // for testing, set over USB
+#endif
+
+static const char *can_name_from_canif(const FDCAN_GlobalTypeDef *FDCANx) {
+  return (FDCANx == FDCAN1) ? "FDCAN1" : ((FDCANx == FDCAN2) ? "FDCAN2" : "FDCAN3");
+}
+
+static uint32_t can_num_from_canif(const FDCAN_GlobalTypeDef *FDCANx) {
+  return (FDCANx == FDCAN1) ? 0U : ((FDCANx == FDCAN2) ? 1U : 2U);
+}
+
+static void fdcan_clear_fifo_element(canfd_fifo *fifo) {
+  fifo->header[0] = 0U;
+  fifo->header[1] = 0U;
+  for (uint32_t i = 0U; i < (CANPACKET_DATA_SIZE_MAX / 4U); i++) {
+    fifo->data_word[i] = 0U;
+  }
+}
+
+static uint32_t can_quanta(uint32_t speed, uint32_t prescaler) {
+  return CAN_PCLK / ((speed / 10U) * prescaler);
+}
+
+static uint32_t can_seg1(uint32_t tq, uint32_t sp) {
+  return ((tq * sp) / 100U) - 1U;
+}
+
+static uint32_t can_seg2(uint32_t tq, uint32_t sp) {
+  return (tq * (100U - sp)) / 100U;
+}
 
 static bool fdcan_request_init(FDCAN_GlobalTypeDef *FDCANx) {
   bool ret = true;
@@ -31,7 +61,7 @@ static bool fdcan_request_init(FDCAN_GlobalTypeDef *FDCANx) {
 
 // CAN_SM_0
 static void fdcan_track_config(FDCAN_GlobalTypeDef *FDCANx) {
-  volatile uint32_t *regs[] = {&(FDCANx->NBTP), &(FDCANx->DBTP), &(FDCANx->IE), &(FDCANx->ILS), &(FDCANx->ILE), &(FDCANx->GFC),
+  volatile uint32_t *const regs[] = {&(FDCANx->NBTP), &(FDCANx->DBTP), &(FDCANx->IE), &(FDCANx->ILS), &(FDCANx->ILE), &(FDCANx->GFC),
                                &(FDCANx->SIDFC), &(FDCANx->XIDFC), &(FDCANx->RXF0C), &(FDCANx->RXESC), &(FDCANx->TXBC), &(FDCANx->TXESC)};
   for (uint8_t i = 0U; i < (sizeof(regs) / sizeof(regs[0])); i++) {
     register_set(regs[i], *regs[i], 0xFFFFFFFFU);
@@ -57,8 +87,7 @@ static bool fdcan_exit_init(FDCAN_GlobalTypeDef *FDCANx) {
   return ret;
 }
 
-bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_speed, bool non_iso, bool loopback, bool silent) {
-  UNUSED(speed);
+static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_speed, bool non_iso, bool silent) {
   bool ret = fdcan_request_init(FDCANx);
 
   if (ret) {
@@ -72,9 +101,7 @@ bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_
     FDCANx->CCCR &= ~(FDCAN_CCCR_ASM);
     FDCANx->CCCR &= ~(FDCAN_CCCR_NISO);
 
-    // TODO: add as a separate safety mode
-    // Enable ASM restricted operation(for debug or automatic bitrate switching)
-    //FDCANx->CCCR |= FDCAN_CCCR_ASM;
+    // TODO: add the restricted operation mode (ASM bit) as a separate safety mode, for debug or automatic bitrate switching
 
     uint8_t prescaler = BITRATE_PRESCALER;
     if (speed < 2500U) {
@@ -83,11 +110,11 @@ bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_
     }
 
     // Set the nominal bit timing values
-    uint32_t tq = CAN_QUANTA(speed, prescaler);
+    uint32_t tq = can_quanta(speed, prescaler);
     uint32_t sp = CAN_SP_NOMINAL;
-    uint32_t seg1 = CAN_SEG1(tq, sp);
-    uint32_t seg2 = CAN_SEG2(tq, sp);
-    uint8_t sjw = MIN(127U, seg2);
+    uint32_t seg1 = can_seg1(tq, sp);
+    uint32_t seg2 = can_seg2(tq, sp);
+    uint32_t sjw = min_u32(127U, seg2);
 
     FDCANx->NBTP = (((sjw & 0x7FUL)-1U)<<FDCAN_NBTP_NSJW_Pos) | (((seg1 & 0xFFU)-1U)<<FDCAN_NBTP_NTSEG1_Pos) | (((seg2 & 0x7FU)-1U)<<FDCAN_NBTP_NTSEG2_Pos) | (((prescaler & 0x1FFUL)-1U)<<FDCAN_NBTP_NBRP_Pos);
 
@@ -97,10 +124,10 @@ bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_
     } else {
       sp = CAN_SP_DATA_2M;
     }
-    tq = CAN_QUANTA(data_speed, prescaler);
-    seg1 = CAN_SEG1(tq, sp);
-    seg2 = CAN_SEG2(tq, sp);
-    sjw = MIN(15U, seg2);
+    tq = can_quanta(data_speed, prescaler);
+    seg1 = can_seg1(tq, sp);
+    seg2 = can_seg2(tq, sp);
+    sjw = min_u32(15U, seg2);
 
     FDCANx->DBTP = (((sjw & 0xFUL)-1U)<<FDCAN_DBTP_DSJW_Pos) | (((seg1 & 0x1FU)-1U)<<FDCAN_DBTP_DTSEG1_Pos) | (((seg2 & 0xFU)-1U)<<FDCAN_DBTP_DTSEG2_Pos) | (((prescaler & 0x1FUL)-1U)<<FDCAN_DBTP_DBRP_Pos);
 
@@ -109,12 +136,14 @@ bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_
       FDCANx->CCCR |= FDCAN_CCCR_NISO;
     }
 
+#ifdef ALLOW_DEBUG
     // Silent loopback is known as internal loopback in the docs
-    if (loopback) {
+    if (can_loopback) {
       FDCANx->CCCR |= FDCAN_CCCR_TEST;
       FDCANx->TEST |= FDCAN_TEST_LBCK;
       FDCANx->CCCR |= FDCAN_CCCR_MON;
     }
+#endif
     // Silent is known as bus monitoring in the docs
     if (silent) {
       FDCANx->CCCR |= FDCAN_CCCR_MON;
@@ -122,15 +151,15 @@ bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_
     fdcan_track_config(FDCANx);
     ret = fdcan_exit_init(FDCANx);
     if (!ret) {
-      print(CAN_NAME_FROM_CANIF(FDCANx)); print(" set_speed timed out! (2)\n");
+      print(can_name_from_canif(FDCANx)); print(" set_speed timed out! (2)\n");
     }
   } else {
-    print(CAN_NAME_FROM_CANIF(FDCANx)); print(" set_speed timed out! (1)\n");
+    print(can_name_from_canif(FDCANx)); print(" set_speed timed out! (1)\n");
   }
   return ret;
 }
 
-void llcan_irq_disable(const FDCAN_GlobalTypeDef *FDCANx) {
+static void llcan_irq_disable(const FDCAN_GlobalTypeDef *FDCANx) {
   if (FDCANx == FDCAN1) {
     nvic_disable(FDCAN1_IT0_IRQn);
     nvic_disable(FDCAN1_IT1_IRQn);
@@ -145,7 +174,7 @@ void llcan_irq_disable(const FDCAN_GlobalTypeDef *FDCANx) {
   }
 }
 
-void llcan_irq_enable(const FDCAN_GlobalTypeDef *FDCANx) {
+static void llcan_irq_enable(const FDCAN_GlobalTypeDef *FDCANx) {
   if (FDCANx == FDCAN1) {
     nvic_enable(FDCAN1_IT0_IRQn);
     nvic_enable(FDCAN1_IT1_IRQn);
@@ -160,8 +189,8 @@ void llcan_irq_enable(const FDCAN_GlobalTypeDef *FDCANx) {
   }
 }
 
-bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
-  uint32_t can_number = CAN_NUM_FROM_CANIF(FDCANx);
+static bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
+  uint32_t can_number = can_num_from_canif(FDCANx);
   bool ret = fdcan_request_init(FDCANx);
 
   if (ret) {
@@ -190,11 +219,8 @@ bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
     FDCANx->GFC &= ~(FDCAN_GFC_ANFE); // Accept extended frames to FIFO 0
     FDCANx->GFC &= ~(FDCAN_GFC_ANFS); // Accept standard frames to FIFO 0
 
-    uint32_t RxFIFO0SA = FDCAN_START_ADDRESS + (can_number * FDCAN_OFFSET);
-    uint32_t TxFIFOSA = RxFIFO0SA + (FDCAN_RX_FIFO_0_EL_CNT * FDCAN_RX_FIFO_0_EL_SIZE);
-
     // RX FIFO 0
-    FDCANx->RXF0C |= (FDCAN_RX_FIFO_0_OFFSET + (can_number * FDCAN_OFFSET_W)) << FDCAN_RXF0C_F0SA_Pos;
+    FDCANx->RXF0C |= (can_number * FDCAN_OFFSET_W) << FDCAN_RXF0C_F0SA_Pos;
     FDCANx->RXF0C |= FDCAN_RX_FIFO_0_EL_CNT << FDCAN_RXF0C_F0S_Pos;
     // RX FIFO 0 switch to non-blocking (overwrite) mode
     FDCANx->RXF0C |= FDCAN_RXF0C_F0OM;
@@ -204,9 +230,11 @@ bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
     FDCANx->TXBC |= FDCAN_TX_FIFO_EL_CNT << FDCAN_TXBC_TFQS_Pos;
 
     // Flush allocated RAM
-    uint32_t EndAddress = TxFIFOSA + (FDCAN_TX_FIFO_EL_CNT * FDCAN_TX_FIFO_EL_SIZE);
-    for (uint32_t RAMcounter = RxFIFO0SA; RAMcounter < EndAddress; RAMcounter += 4U) {
-        *(uint32_t *)(RAMcounter) = 0x00000000;
+    for (uint32_t i = 0U; i < FDCAN_RX_FIFO_0_EL_CNT; i++) {
+      fdcan_clear_fifo_element(&fdcan_ram[can_number].rx_fifo_0[i]);
+    }
+    for (uint32_t i = 0U; i < FDCAN_TX_FIFO_EL_CNT; i++) {
+      fdcan_clear_fifo_element(&fdcan_ram[can_number].tx_fifo[i]);
     }
 
     // Enable both interrupts for each module
@@ -224,18 +252,18 @@ bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
     fdcan_track_config(FDCANx);
     ret = fdcan_exit_init(FDCANx);
     if(!ret) {
-      print(CAN_NAME_FROM_CANIF(FDCANx)); print(" llcan_init timed out (2)!\n");
+      print(can_name_from_canif(FDCANx)); print(" llcan_init timed out (2)!\n");
     }
 
     llcan_irq_enable(FDCANx);
 
   } else {
-    print(CAN_NAME_FROM_CANIF(FDCANx)); print(" llcan_init timed out (1)!\n");
+    print(can_name_from_canif(FDCANx)); print(" llcan_init timed out (1)!\n");
   }
   return ret;
 }
 
-void llcan_clear_send(FDCAN_GlobalTypeDef *FDCANx) {
+static void llcan_clear_send(FDCAN_GlobalTypeDef *FDCANx) {
   // from datasheet: "Transmit cancellation is not intended for Tx FIFO operation."
   // so we need to clear pending transmission manually by resetting FDCAN core
   FDCANx->IR |= 0x3FCFFFFFU; // clear all interrupts

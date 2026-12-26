@@ -52,6 +52,8 @@
 /* Entry Point */
 ENTRY(Reset_Handler)
 
+INCLUDE board/stm32h7/peripheral_map.ld
+
 /* Highest address of the user mode stack */
 enter_bootloader_mode = 0x38001FFC;
 fault_cookie = 0x38003FFC;
@@ -61,15 +63,15 @@ fault_addr = 0x38003FF0;
 fault_pc = 0x38003FEC;
 
 _estack = 0x20020000;    /* end of RAM */
-dtcmram_start = ORIGIN(DTCMRAM);
+dtcmram = ORIGIN(DTCMRAM);
 dtcmram_end = ORIGIN(DTCMRAM) + LENGTH(DTCMRAM);
-sram12_start = ORIGIN(SRAM12);
+sram12 = ORIGIN(SRAM12);
 sram12_end = ORIGIN(SRAM12) + LENGTH(SRAM12);
-sram4_start = ORIGIN(SRAM4);
+sram4 = ORIGIN(SRAM4);
 sram4_end = ORIGIN(SRAM4) + LENGTH(SRAM4);
-axisram_start = ORIGIN(AXISRAM);
+axisram = ORIGIN(AXISRAM);
 axisram_end = ORIGIN(AXISRAM) + LENGTH(AXISRAM);
-itcmram_start = ORIGIN(ITCMRAM);
+itcmram = ORIGIN(ITCMRAM);
 itcmram_end = ORIGIN(ITCMRAM) + LENGTH(ITCMRAM);
 app_start = 0x08020000; /* Reserve Sector 0(128K) for bootloader */
 
@@ -108,6 +110,9 @@ SECTIONS
   .text :
   {
     . = ALIGN(4);
+    . = ALIGN(32);      /* a busy loop */
+    placed = .;
+    *(.text.delay) ASSERT(. > placed, "delay not found");
     *(.text)           /* .text sections (code) */
     *(.text*)          /* .text* sections (code) */
     *(.glue_7)         /* glue arm to thumb code */
@@ -185,6 +190,50 @@ SECTIONS
   } >DTCMRAM AT> FLASH
 
 
+  /* The buffers that must live in a RAM other than the DTCM, by their names. Before .bss, which takes the rest.
+     The startup code doesn't clear them, an initializer has to be zero, which is what ram_test_startup leaves in all of
+     the RAM. The bootstub has no RAM test: there they start with what was in RAM, and an SPI reply that is shorter than its
+     transfer ends with whatever spi_buf_tx held.
+     A name that matches nothing would end up in the DTCM, so the link fails. Only the SPI buffers are in the bootstub */
+  not_app = (ADDR(.isr_vector) != app_start);
+  .itcmram (NOLOAD) :
+  {
+    . = ALIGN(4);
+    placed = .; *(.bss.elems_tx2_q) ASSERT(. > placed || not_app, "elems_tx2_q not found");
+    placed = .; *(.bss.elems_tx1_q) ASSERT(. > placed || not_app, "elems_tx1_q not found");
+  } >ITCMRAM
+
+  .axisram (NOLOAD) :
+  {
+    . = ALIGN(4);
+    placed = .; *(.bss.elems_rx_q) ASSERT(. > placed || not_app, "elems_rx_q not found");
+  } >AXISRAM
+
+  .sram12 (NOLOAD) :
+  {
+    . = ALIGN(4);
+    placed = .; *(.bss.spi_buf_ready) ASSERT(. > placed, "spi_buf_ready not found");
+    placed = .; *(.bss.spi_buf_tx) ASSERT(. > placed, "spi_buf_tx not found");
+    placed = .; *(.bss.spi_buf_rx) ASSERT(. > placed, "spi_buf_rx not found");
+    placed = .; *(.bss.ram_test_backup*) ASSERT(. > placed || not_app, "ram_test_backup not found");
+    placed = .; *(.bss.dma_test_buf) ASSERT(. > placed || not_app, "dma_test_buf not found");
+  } >SRAM12
+
+  .sram4 (NOLOAD) :
+  {
+    . = ALIGN(4);
+    placed = .; *(.bss.mic_tx_buf) ASSERT(. > placed || not_app, "mic_tx_buf not found");
+    placed = .; *(.bss.mic_rx_buf) ASSERT(. > placed || not_app, "mic_rx_buf not found");
+    placed = .; *(.bss.sound_tx_buf) ASSERT(. > placed || not_app, "sound_tx_buf not found");
+    placed = .; *(.bss.sound_rx_buf) ASSERT(. > placed || not_app, "sound_rx_buf not found");
+  } >SRAM4
+
+  .backup_sram (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.backup_sram*)
+  } >BACKUP_SRAM
+
   /* Uninitialized data section */
   . = ALIGN(4);
   .bss :
@@ -220,36 +269,6 @@ SECTIONS
   ASSERT(DEFINED(safety_b) ? (safety_b >= safety_start && safety_b < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "safety_b not in the MPU region")
   ASSERT(DEFINED(current_copy) ? (current_copy >= safety_start && current_copy < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "current_copy not in the MPU region")
   ASSERT(DEFINED(safety_redundancy_fault) ? (safety_redundancy_fault >= safety_start && safety_redundancy_fault < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "safety_redundancy_fault not in the MPU region")
-
-  .itcmram (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.itcmram*)
-  } >ITCMRAM
-
-  .axisram (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.axisram*)
-  } >AXISRAM
-
-  .sram12 (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.sram12*)
-  } >SRAM12
-
-  .sram4 (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.sram4*)
-  } >SRAM4
-
-  .backup_sram (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.backup_sram*)
-  } >BACKUP_SRAM
 
   .ARM.attributes 0 : { *(.ARM.attributes) }
 }

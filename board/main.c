@@ -27,13 +27,15 @@
 // ****************************** safety mode ******************************
 
 // this is the only way to leave silent mode
-void set_safety_mode(uint16_t mode, uint16_t param) {
+static void set_safety_mode(uint16_t mode, uint16_t param) {
   uint16_t mode_copy = mode;
+#if PERMANENT_FAULTS != 0U
   if ((faults & PERMANENT_FAULTS) != 0U) {
     mode_copy = SAFETY_SILENT;
   }
+#endif
   mpu_safety_open();
-  int err = set_safety_hooks(mode_copy, param);
+  int32_t err = set_safety_hooks(mode_copy, param);
   if (err == -1) {
     print("Error: safety set mode failed. Falling back to SILENT\n");
     mode_copy = SAFETY_SILENT;
@@ -63,7 +65,7 @@ void set_safety_mode(uint16_t mode, uint16_t param) {
 
       // Clear any pending messages in the can core (i.e. sending while comma power is unplugged)
       // TODO: rewrite using hardware queues rather than fifo to cancel specific messages
-      can_clear_send(CANIF_FROM_CAN_NUM(1), 1);
+      can_clear_send(canif_from_can_num(1), 1);
       if (param == 0U) {
         current_board->set_can_mode(CAN_MODE_OBD_CAN2);
       } else {
@@ -82,12 +84,14 @@ void set_safety_mode(uint16_t mode, uint16_t param) {
   can_init_all();
 }
 
+#if PERMANENT_FAULTS != 0U
 // SILENT clears controls_allowed and opens the relay
-void fault_safe_state(void) {
+static void fault_safe_state(void) {
   set_safety_mode(SAFETY_SILENT, 0U);
 }
+#endif
 
-bool is_car_safety_mode(uint16_t mode) {
+static bool is_car_safety_mode(uint16_t mode) {
   return (mode != SAFETY_SILENT) &&
          (mode != SAFETY_NOOUTPUT) &&
          (mode != SAFETY_ALLOUTPUT) &&
@@ -97,15 +101,8 @@ bool is_car_safety_mode(uint16_t mode) {
 // ***************************** main code *****************************
 
 // called by the startup code
-// cppcheck-suppress unusedFunction ; used in headers not included in cppcheck
-// cppcheck-suppress misra-c2012-8.4
 void initialize_hardware_early(void) {
   early_initialization();
-}
-
-static void __attribute__ ((noinline)) enable_fpu(void) {
-  // enable the FPU
-  SCB->CPACR |= ((3UL << (10U * 2U)) | (3UL << (11U * 2U)));
 }
 
 // go into SILENT when heartbeat isn't received for this amount of seconds.
@@ -125,12 +122,14 @@ static void tick_handler(void) {
     heartbeat_tick_counter += 1U;
 
     // start the siren early on power loss while engaged
-    if (safety.heartbeat_engaged && (heartbeat_tick_counter > 2U) && (current_board->read_voltage_mV() < 6000U)) {
-      siren_countdown = 3U;
+    if (safety.heartbeat_engaged && (heartbeat_tick_counter > 2U)) {
+      if (current_board->read_voltage_mV() < 6000U) {
+        siren_countdown = 3U;
+      }
     }
 
     // siren
-    current_board->set_siren((loop_counter & 1U) && (siren_enabled || (siren_countdown > 0U)));
+    current_board->set_siren(((loop_counter & 1U) != 0U) && (siren_enabled || (siren_countdown > 0U)));
 
     // tick drivers at 8Hz
     fan_tick();
@@ -170,7 +169,7 @@ static void tick_handler(void) {
 
       // turn off the blue LED, turned on by CAN
       // unless we are in power saving mode
-      led_set(LED_BLUE, (uptime_cnt & 1U) && power_save_enabled);
+      led_set(LED_BLUE, ((uptime_cnt & 1U) != 0U) && power_save_enabled);
 
       const bool recent_heartbeat = heartbeat_counter == 0U;
 
@@ -275,7 +274,7 @@ int main(void) {
   init_interrupts(true);
 
   // register_map is zeroed with .bss after early_initialization
-  register_set(&(SCB->VTOR), (uint32_t)&g_pfnVectors, SCB_VTOR_TBLOFF_Msk);
+  register_set(&(SCB->VTOR), address_of(g_pfnVectors), SCB_VTOR_TBLOFF_Msk);
 
   // shouldn't have interrupts here, but just in case
   disable_interrupts();
@@ -297,7 +296,7 @@ int main(void) {
 
   print("Config:\n");
   print("  Board type: 0x"); puth(hw_type); print("\n");
-  print("  MCU UID: "); hexdump((const uint8_t *)UID_BASE, 12);
+  print("  MCU UID: "); hexdump(mcu_uid, sizeof(mcu_uid));
 
   // init board
   current_board->init();
@@ -326,7 +325,7 @@ int main(void) {
   simple_watchdog_init(FAULT_HEARTBEAT_LOOP_WATCHDOG, (3U * 1000000U / 8U));
 
   // 8Hz timer
-  REGISTER_INTERRUPT(TICK_TIMER_IRQ, tick_handler, 10U, FAULT_INTERRUPT_RATE_TICK)
+  REGISTER_INTERRUPT(TICK_TIMER_IRQ, &tick_handler, 10U, FAULT_INTERRUPT_RATE_TICK)
   interrupts[TICK_TIMER_IRQ].min_call_rate = 4U;
   tick_timer_init();
 
@@ -386,16 +385,14 @@ int main(void) {
         delay((MAX_LED_FADE - fade) >> 4);
       }
     } else {
-      if ((hw_type == HW_TYPE_CUATRO) && !current_board->read_som_gpio()) {
-        assert_fatal(safety_setup.current_safety_mode == SAFETY_SILENT, "Error: Entering low power mode while not in SAFETY_SILENT. Hanging\n");
-        enter_stop_mode(); // deep sleep, wakes on CAN or SBU activity
-        assert_fatal(false, "Error: enter_stop_mode returned after system reset. Hanging\n");
+      if (hw_type == HW_TYPE_CUATRO) {
+        if (!current_board->read_som_gpio()) {
+          assert_fatal(safety_setup.current_safety_mode == SAFETY_SILENT, "Error: Entering low power mode while not in SAFETY_SILENT. Hanging\n");
+          enter_stop_mode(); // deep sleep, wakes on CAN or SBU activity, doesn't return
+        }
       }
-      // cppcheck-suppress misra-c2012-17.3 ; CMSIS __WFI macro expands to inline asm
-      __WFI();
+      wait_for_interrupt();
       SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk;
     }
   }
-
-  return 0;
 }
