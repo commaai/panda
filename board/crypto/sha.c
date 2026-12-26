@@ -35,10 +35,11 @@ static inline uint32_t rol(uint32_t bits, uint32_t value) {
 
 static void SHA1_Transform(SHA_CTX* ctx) {
     uint32_t W[80] = {0};
+    const uint8_t* p = ctx->buf;
 
     for (uint32_t t = 0U; t < 16U; ++t) {
-        const uint8_t* p = &ctx->buf[t * 4U];
         W[t] = ((uint32_t)p[0] << 24U) | ((uint32_t)p[1] << 16U) | ((uint32_t)p[2] << 8U) | (uint32_t)p[3];
+        p = &p[4];
     }
 
     for (uint32_t t = 16U; t < 80U; ++t) {

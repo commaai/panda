@@ -21,9 +21,6 @@ IGNORED_PATHS = (
   # generated code, see suppressions_generated.txt
   'board/body/bldc/BLDC_controller',
   'board/body/bldc/rtwtypes.h',
-
-  # deviates from most of the mutated rules, see suppressions_crypto.txt
-  'board/crypto',
 )
 
 mutations = [
