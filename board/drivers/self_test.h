@@ -15,7 +15,7 @@
 #define RAM_TEST_BLOCK_WORDS 64U
 // consecutive blocks overlap by two words, for coupling across a block boundary
 #define RAM_TEST_STEP (RAM_TEST_BLOCK_WORDS - 2U)
-// bytes kept clear of the frames of the running test
+// kept clear of the frames of the running test
 #define RAM_TEST_STACK_WINDOW 512U
 // one alias per address bit above the block, AXI SRAM needs the most, 0x100 to 0x40000
 #define RAM_TEST_ALIASES 11U
@@ -74,7 +74,7 @@ static bool self_test_injected(uint8_t test) {
 }
 #endif
 
-// board/stm32h7/self_test.s, which calls nothing
+// board/stm32h7/self_test.s
 uint32_t cpu_test(void);
 uint32_t fpu_test(void);
 
@@ -248,7 +248,8 @@ static uint32_t flash_crc_len(void) {
 }
 
 static uint32_t flash_crc_stored(void) {
-  return read_u32((const uint8_t *)app_start, FLASH_CRC_MAX_LEN, flash_crc_len());
+  const uint8_t *p = &((const uint8_t *)app_start)[flash_crc_len()];
+  return (uint32_t)p[0] | ((uint32_t)p[1] << 8U) | ((uint32_t)p[2] << 16U) | ((uint32_t)p[3] << 24U);
 }
 
 // crc is set to the computed CRC once a pass completes

@@ -16,8 +16,7 @@ static void crc32_init(void) {
   }
 }
 
-// of the bytes from start to before end, in an array of size bytes.
-// Runs for every byte of every SPI transfer, the linker script puts its loop on a flash line
+// of the bytes from start to before end, in an array of size bytes
 static uint32_t crc32_update(uint32_t crc, const uint8_t *dat, uint32_t size, uint32_t start, uint32_t end) {
   uint32_t ret = crc;
   uint32_t n = min_u32(end, size);

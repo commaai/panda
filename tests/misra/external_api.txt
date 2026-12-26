@@ -34,7 +34,7 @@ DMA1_Stream1
 cpu_test
 fpu_test
 
-# assembly functions, see board/stm32h7/assembly.h
+# assembly functions, see board/stm32h7/assembly_app.h
 enable_fpu
 wait_for_interrupt
 inject_stack_overflow

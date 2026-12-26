@@ -46,6 +46,7 @@ separate IRQs for RX and TX.
 #include "board/flash_layout.h"
 
 #ifndef BOOTSTUB
+  #include "board/stm32h7/assembly_app.h"
   #include "board/stm32h7/lladc_declarations.h"
   #include "board/main_definitions.h"
   #include "board/sys/faults.h"

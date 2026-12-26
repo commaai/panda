@@ -110,8 +110,6 @@ SECTIONS
   .text :
   {
     . = ALIGN(4);
-    . = ALIGN(32) + 20; /* runs for every byte of every SPI transfer: its loop starts 12 bytes in, on a flash line */
-    *(.text.crc32_update)
     . = ALIGN(32);      /* a busy loop */
     *(.text.delay)
     *(.text)           /* .text sections (code) */

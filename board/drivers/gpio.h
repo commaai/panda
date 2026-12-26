@@ -68,6 +68,7 @@ static bool get_gpio_input(const GPIO_TypeDef *GPIO, uint32_t pin) {
   return (GPIO->IDR & (1UL << pin)) == (1UL << pin);
 }
 
+
 // Detection with internal pullup
 #define PULL_EFFECTIVE_DELAY 4096U
 static bool detect_with_pull(GPIO_TypeDef *GPIO, uint32_t pin, uint32_t mode) {
