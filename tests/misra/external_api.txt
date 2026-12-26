@@ -20,6 +20,8 @@ self_test_cookie
 fault_cfsr
 fault_addr
 fault_pc
+safety_start
+stack_guard
 
 # DMA channels, placed by board/stm32h7/peripheral_map.ld
 BDMA_Channel0

@@ -142,6 +142,9 @@ FDCAN3_IT1_IRQHandler
 TIM23_IRQHandler
 TIM24_IRQHandler
 
+# the vector table itself
+g_pfnVectors
+
 # NMI_Handler and HardFault_Handler there call these
 nmi_record
 hardfault_record
@@ -218,9 +221,6 @@ vrefint_cal
 device_serial_number
 provision_chunk
 system_bootloader
-vector_table_address
-safety_start_address
-stack_guard_address
 
 # assembly functions, see board/stm32h7/assembly.h
 enable_fpu

@@ -6,6 +6,7 @@
 #define ENTER_SOFTLOADER_MAGIC 0xdeadc0deU
 #define BOOT_NORMAL 0xdeadb111U
 
+extern const uint32_t g_pfnVectors[16U + NUM_INTERRUPTS];
 extern uint32_t enter_bootloader_mode;
 
 // called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s, each firmware implements it
@@ -49,7 +50,7 @@ static void early_initialization(void) {
   }
 
   // setup interrupt table
-  register_set(&(SCB->VTOR), vector_table_address, SCB_VTOR_TBLOFF_Msk);
+  register_set(&(SCB->VTOR), address_of(g_pfnVectors), SCB_VTOR_TBLOFF_Msk);
 
   // early GPIOs float everything
   early_gpio_float();

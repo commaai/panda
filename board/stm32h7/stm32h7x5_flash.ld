@@ -134,13 +134,6 @@ SECTIONS
     *(.rodata)         /* .rodata sections (constants, strings, etc.) */
     *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
     . = ALIGN(4);
-    /* addresses as numbers, C can't convert a pointer without a cast, see peripheral_map.h */
-    vector_table_address = .;
-    LONG(g_pfnVectors)
-    safety_start_address = .;
-    LONG(safety_start)
-    stack_guard_address = .;
-    LONG(stack_guard)
   } >FLASH
 
   .ARM.extab   : { *(.ARM.extab* .gnu.linkonce.armextab.*) } >FLASH

@@ -163,9 +163,4 @@ extern const uint8_t provision_chunk[0x20];
 // the ROM bootloader, starts with its vector table
 extern const uint32_t system_bootloader[2];
 
-// Addresses as numbers, for the registers that hold more than the address. The linker script stores them in flash
-extern const uint32_t vector_table_address;
-extern const uint32_t safety_start_address;
-extern const uint32_t stack_guard_address;
-
 #endif  // BOARD_STM32H7_PERIPHERAL_MAP_H

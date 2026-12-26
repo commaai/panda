@@ -119,7 +119,8 @@ static bool ram_test_skip(uint32_t start, uint32_t words) {
   uint32_t start_addr = D1_DTCMRAM_BASE + (start * 4U);
   uint32_t end_addr = start_addr + (words * 4U);
   uint32_t sp = __get_MSP();
-  bool guard_hit = (start_addr < (stack_guard_address + STACK_GUARD_SIZE)) && (end_addr > stack_guard_address);
+  uint32_t guard = address_of(stack_guard);
+  bool guard_hit = (start_addr < (guard + STACK_GUARD_SIZE)) && (end_addr > guard);
   bool stack_hit = (start_addr < (sp + RAM_TEST_STACK_WINDOW)) && (end_addr > (sp - RAM_TEST_STACK_WINDOW));
   return guard_hit || stack_hit;
 }

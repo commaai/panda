@@ -8,6 +8,10 @@
 // see mpu_stack_guard_rasr() and stm32h7x5_flash.ld
 #define STACK_GUARD_SIZE 512U
 
+// linker symbols, see stm32h7x5_flash.ld
+extern const uint8_t safety_start[2048];
+extern const uint8_t stack_guard[STACK_GUARD_SIZE];
+
 // read only once FAULT_MPU is permanent, until then a write to controls_allowed from outside the safety code is caught in mpu_safety_open()
 #if (PERMANENT_FAULTS & FAULT_MPU) != 0U
 #define MPU_SAFETY_CLOSED ARM_MPU_AP_PRO
@@ -65,11 +69,11 @@ static void mpu_safety_close(void) {
 
 static void mpu_init(void) {
   MPU->RNR = MPU_REGION_STACK_GUARD;
-  MPU->RBAR = stack_guard_address;
+  MPU->RBAR = address_of(stack_guard);
   MPU->RASR = mpu_stack_guard_rasr();
 
   MPU->RNR = MPU_REGION_SAFETY;
-  MPU->RBAR = safety_start_address;
+  MPU->RBAR = address_of(safety_start);
   MPU->RASR = mpu_safety_rasr(MPU_SAFETY_CLOSED);
   mpu_safety_controls_allowed_copy = safety.controls_allowed;
 
@@ -89,8 +93,8 @@ static bool mpu_region_ok(uint32_t region, uint32_t base, uint32_t rasr) {
 // RBAR and RASR are banked by RNR, so register_set can't read them back
 static void mpu_check(void) {
   ENTER_CRITICAL();
-  uint32_t bad = mpu_region_ok(MPU_REGION_STACK_GUARD, stack_guard_address, mpu_stack_guard_rasr()) ? 0U : (1UL << MPU_REGION_STACK_GUARD);
-  bad |= mpu_region_ok(MPU_REGION_SAFETY, safety_start_address, mpu_safety_rasr(MPU_SAFETY_CLOSED)) ? 0U : (1UL << MPU_REGION_SAFETY);
+  uint32_t bad = mpu_region_ok(MPU_REGION_STACK_GUARD, address_of(stack_guard), mpu_stack_guard_rasr()) ? 0U : (1UL << MPU_REGION_STACK_GUARD);
+  bad |= mpu_region_ok(MPU_REGION_SAFETY, address_of(safety_start), mpu_safety_rasr(MPU_SAFETY_CLOSED)) ? 0U : (1UL << MPU_REGION_SAFETY);
   // the M7 has at most 16
   const uint32_t regions = min_u32((MPU->TYPE & MPU_TYPE_DREGION_Msk) >> MPU_TYPE_DREGION_Pos, 16U);
   for (uint32_t region = MPU_REGION_STACK_GUARD + 1U; region < regions; region++) {
