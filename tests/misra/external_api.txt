@@ -20,6 +20,13 @@ fault_cfsr
 fault_addr
 fault_pc
 
+# DMA channels, placed by board/stm32h7/peripheral_map.ld
+BDMA_Channel0
+BDMA_Channel1
+DMA2_Stream7
+DMA1_Stream0
+DMA1_Stream1
+
 # assembly symbols: the CPU and FPU self tests in board/stm32h7/self_test.s
 cpu_test
 fpu_test

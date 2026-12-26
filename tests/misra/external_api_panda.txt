@@ -1,0 +1,5 @@
+# external_api.txt for the panda's firmware and bootstub: the body has no SPI
+
+# DMA streams, placed by board/stm32h7/peripheral_map.ld
+DMA2_Stream2
+DMA2_Stream3

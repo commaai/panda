@@ -9,6 +9,7 @@
 // Each peripheral is an array of one: its name is a pointer to its registers, like CMSIS's macro of the same name, which
 // is removed from stm32h725xx.h. SCB, NVIC and MPU are declared in core_cm7.h, since its functions use them.
 
+#ifndef PANDA_BODY
 // A register that holds an address is a pointer here, so nothing is converted: to what a DMA only reads, or its peripheral.
 // Set it with register_set_address()
 typedef const volatile void *volatile address_register;
@@ -29,9 +30,23 @@ typedef struct {
   volatile uint32_t NDTR;
   address_register PAR;
   buffer_register M0AR;
-  buffer_register M1AR;
+  volatile uint32_t M1AR;  // only for two buffers
   volatile uint32_t FCR;
 } dma_stream_to_memory;
+
+_Static_assert(sizeof(dma_stream_from_memory) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
+_Static_assert(sizeof(dma_stream_to_memory) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
+#endif
+
+#ifdef PANDA_APP
+typedef struct {
+  volatile uint32_t CR;
+  volatile uint32_t NDTR;
+  address_register PAR;
+  buffer_register M0AR;
+  buffer_register M1AR;
+  volatile uint32_t FCR;
+} dma_stream_to_two_buffers;
 
 typedef struct {
   volatile uint32_t CCR;
@@ -49,10 +64,10 @@ typedef struct {
   buffer_register CM1AR;
 } bdma_channel_to_memory;
 
-_Static_assert(sizeof(dma_stream_from_memory) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
-_Static_assert(sizeof(dma_stream_to_memory) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
+_Static_assert(sizeof(dma_stream_to_two_buffers) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
 _Static_assert(sizeof(bdma_channel_from_memory) == sizeof(BDMA_Channel_TypeDef), "BDMA channel layout");
 _Static_assert(sizeof(bdma_channel_to_memory) == sizeof(BDMA_Channel_TypeDef), "BDMA channel layout");
+#endif
 
 extern TIM_TypeDef TIM2[1];
 extern TIM_TypeDef TIM3[1];
@@ -94,8 +109,10 @@ extern ADC_TypeDef ADC2[1];
 extern ADC_TypeDef ADC3[1];
 extern ADC_Common_TypeDef ADC3_COMMON[1];
 extern BDMA_TypeDef BDMA[1];
+#ifdef PANDA_APP
 extern bdma_channel_to_memory BDMA_Channel0[1];
 extern bdma_channel_from_memory BDMA_Channel1[1];
+#endif
 extern RAMECC_MonitorTypeDef RAMECC1_Monitor1[1];
 extern RAMECC_MonitorTypeDef RAMECC1_Monitor2[1];
 extern RAMECC_MonitorTypeDef RAMECC1_Monitor3[1];
@@ -108,12 +125,18 @@ extern RAMECC_MonitorTypeDef RAMECC3_Monitor1[1];
 extern DMAMUX_Channel_TypeDef DMAMUX2_Channel0[1];
 extern DMAMUX_Channel_TypeDef DMAMUX2_Channel1[1];
 extern DMA_TypeDef DMA2[1];
+#ifndef PANDA_BODY
 extern dma_stream_to_memory DMA2_Stream2[1];
 extern dma_stream_from_memory DMA2_Stream3[1];
+#endif
+#ifdef PANDA_APP
 extern dma_stream_to_memory DMA2_Stream7[1];
+#endif
 extern DMA_TypeDef DMA1[1];
-extern dma_stream_to_memory DMA1_Stream0[1];
+#ifdef PANDA_APP
+extern dma_stream_to_two_buffers DMA1_Stream0[1];
 extern dma_stream_from_memory DMA1_Stream1[1];
+#endif
 extern DMAMUX_Channel_TypeDef DMAMUX1_Channel0[1];
 extern DMAMUX_Channel_TypeDef DMAMUX1_Channel1[1];
 extern DMAMUX_Channel_TypeDef DMAMUX1_Channel10[1];

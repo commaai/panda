@@ -187,8 +187,6 @@ ADC2
 ADC3
 ADC3_COMMON
 BDMA
-BDMA_Channel0
-BDMA_Channel1
 RAMECC1_Monitor1
 RAMECC1_Monitor2
 RAMECC1_Monitor3
@@ -201,12 +199,7 @@ RAMECC3_Monitor1
 DMAMUX2_Channel0
 DMAMUX2_Channel1
 DMA2
-DMA2_Stream2
-DMA2_Stream3
-DMA2_Stream7
 DMA1
-DMA1_Stream0
-DMA1_Stream1
 DMAMUX1_Channel0
 DMAMUX1_Channel1
 DMAMUX1_Channel10
