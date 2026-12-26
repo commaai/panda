@@ -151,12 +151,11 @@ static uint16_t spi_process_request(uint16_t n) {
   uint32_t req_len = SPI_REQ_HEADER_SIZE + (uint32_t)req.tx_len + SPI_CRC_SIZE;
   bool complete = (req.tx_len <= SPI_REQ_DATA_MAX) && (req_len <= n);
   uint32_t crc = 0U;
-  bool valid = false;
   if (complete) {
     crc = read_u32(spi_buf_rx, SPI_BUF_SIZE, req_len - SPI_CRC_SIZE);
-    valid = (crc32(spi_buf_rx, min_u32(req_len - SPI_CRC_SIZE, SPI_BUF_SIZE)) == crc) &&
-            (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
   }
+  bool valid = complete && (crc32(spi_buf_rx, min_u32(req_len - SPI_CRC_SIZE, SPI_BUF_SIZE)) == crc) &&
+               (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
 
   if (valid && !(handled && (req.id == handled_id) && (crc == handled_crc))) {
     // a new request. a repeat of the last one (same id) gets the same response again
