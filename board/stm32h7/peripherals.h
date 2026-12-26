@@ -1,16 +1,13 @@
 #ifndef BOARD_STM32H7_PERIPHERALS_H
 #define BOARD_STM32H7_PERIPHERALS_H
 
-#if defined(BOOTSTUB) || !defined(PANDA_BODY)
 static void gpio_usb_init(void) {
   // A11,A12: USB
   set_gpio_alternate(GPIOA, 11, GPIO_AF10_OTG1_FS);
   set_gpio_alternate(GPIOA, 12, GPIO_AF10_OTG1_FS);
   GPIOA->OSPEEDR = GPIO_OSPEEDR_OSPEED11 | GPIO_OSPEEDR_OSPEED12;
 }
-#endif
 
-#ifndef PANDA_BODY
 static void gpio_spi_init(void) {
   set_gpio_alternate(GPIOE, 11, GPIO_AF5_SPI4);
   set_gpio_alternate(GPIOE, 12, GPIO_AF5_SPI4);
@@ -18,9 +15,8 @@ static void gpio_spi_init(void) {
   set_gpio_alternate(GPIOE, 14, GPIO_AF5_SPI4);
   register_set_bits(&(GPIOE->OSPEEDR), GPIO_OSPEEDR_OSPEED11 | GPIO_OSPEEDR_OSPEED12 | GPIO_OSPEEDR_OSPEED13 | GPIO_OSPEEDR_OSPEED14);
 }
-#endif
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 // Common GPIO initialization
 static void common_init_gpio(void) {
   //F11: VOLT_S
@@ -145,7 +141,7 @@ static void enable_interrupt_timer(void) {
   register_set_bits(&(RCC->APB1LENR), RCC_APB1LENR_TIM6EN); // Enable interrupt timer peripheral
 }
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 // FLASH_SM_3: nothing unlocks the option bytes, and they boot from 0x08000000 when BOOT0 is low
 static void check_option_bytes(void) {
   uint32_t optlock = FLASH->OPTCR & FLASH_OPTCR_OPTLOCK;

@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 // An address as a number, read from the bytes of the pointer (little endian). Only where the number is the purpose: the hash
 // of a register's address and addresses in the log. GCC makes no code for it
 static inline uint32_t address_of(const volatile void *object) {

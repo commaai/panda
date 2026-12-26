@@ -29,7 +29,7 @@ static void early_initialization(void) {
   disable_interrupts();
   global_critical_depth = 0;
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
   // Init register table
   init_registers();
 #endif

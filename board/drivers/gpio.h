@@ -1,14 +1,14 @@
 #ifndef BOARD_DRIVERS_GPIO_H
 #define BOARD_DRIVERS_GPIO_H
 
+#define MODE_INPUT 0
 #define MODE_OUTPUT 1
 #define MODE_ALTERNATE 2
+
 #define PULL_NONE 0
-#if !defined(BOOTSTUB) || !defined(PANDA_BODY)
-#define MODE_INPUT 0
 #define PULL_UP 1
-#endif
-#ifdef PANDA_APP
+
+#ifndef BOOTSTUB
 #define MODE_ANALOG 3
 #define PULL_DOWN 2
 #endif
@@ -64,13 +64,10 @@ static void set_gpio_pullup(GPIO_TypeDef *GPIO, uint32_t pin, uint32_t mode) {
   }
 }
 
-#if !defined(BOOTSTUB) || !defined(PANDA_BODY)
 static bool get_gpio_input(const GPIO_TypeDef *GPIO, uint32_t pin) {
   return (GPIO->IDR & (1UL << pin)) == (1UL << pin);
 }
-#endif
 
-#ifndef PANDA_BODY
 // Detection with internal pullup
 #define PULL_EFFECTIVE_DELAY 4096U
 static bool detect_with_pull(GPIO_TypeDef *GPIO, uint32_t pin, uint32_t mode) {
@@ -84,6 +81,5 @@ static bool detect_with_pull(GPIO_TypeDef *GPIO, uint32_t pin, uint32_t mode) {
   set_gpio_pullup(GPIO, pin, PULL_NONE);
   return ret;
 }
-#endif
 
 #endif  // BOARD_DRIVERS_GPIO_H
