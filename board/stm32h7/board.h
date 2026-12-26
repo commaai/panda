@@ -4,29 +4,37 @@
 // ///////////////////////////////////////////////////////////// //
 // Hardware abstraction layer for all different supported boards //
 // ///////////////////////////////////////////////////////////// //
-#ifndef BOOTSTUB
-#include "board/drivers/harness_declarations.h"
-#endif
+// These should match the enums in cereal/log.capnp and __init__.py
+#define HW_TYPE_UNKNOWN 0U
+#define HW_TYPE_RED_PANDA 7U
+#define HW_TYPE_TRES 9U
+#define HW_TYPE_CUATRO 10U
+
+// in the table of boards
+#define BOARD_RED 0U
+#define BOARD_TRES 1U
+#define BOARD_CUATRO 2U
+
+#ifdef BOOTSTUB
+#include "board/boards/bootstub.h"
+#else
 #include "board/boards/board_declarations.h"
-#ifndef BOOTSTUB
 #include "board/boards/unused_funcs.h"
-#endif
+#include "board/boards/boards.h"
 
 // ///// Board definition and detection ///// //
-#ifndef BOOTSTUB
-#include "board/drivers/pwm.h"
 #include "board/stm32h7/lladc.h"
-#endif
-#include "board/boards/red.h"  // first, the drivers below use current_board
-#ifndef BOOTSTUB
+#include "board/stm32h7/lldts.h"
 #include "board/drivers/harness.h"
+#include "board/drivers/fan.h"
+#include "board/stm32h7/llfan.h"
 #include "board/stm32h7/sound.h"
 #include "board/drivers/fake_siren.h"
 #include "board/drivers/clock_source.h"
-#endif
+#include "board/boards/red.h"
 #include "board/boards/tres.h"
 #include "board/boards/cuatro.h"
-
+#endif
 
 // reads four consecutive ID pins, in order, as bits 0 to 3
 static uint8_t detect_id_pins(GPIO_TypeDef *GPIO, uint32_t first_pin) {
@@ -39,20 +47,6 @@ static uint8_t detect_id_pins(GPIO_TypeDef *GPIO, uint32_t first_pin) {
   return id;
 }
 
-static void assert_fatal(bool condition, const char *msg) {
-  if (!condition) {
-#ifdef BOOTSTUB
-    UNUSED(msg);
-#else
-    print("ASSERT FAILED\n");
-    print(msg);
-#endif
-    while (true) {
-      // hang
-    }
-  }
-}
-
 static void detect_board_type(void) {
   // On STM32H7 pandas, we use two different sets of pins.
   const uint8_t id1 = detect_id_pins(GPIOF, 7U);
@@ -60,17 +54,17 @@ static void detect_board_type(void) {
 
   if (id2 == 3U) {
     hw_type = HW_TYPE_CUATRO;
-    current_board = cuatro_board();
+    current_board = &boards[BOARD_CUATRO];
   } else if ((get_package_smps_type() == PACKAGE_WITH_SMPS) && (id1 == 0U)) {
     // id1 also reads 0 on cuatro, the package tells them apart
     hw_type = HW_TYPE_RED_PANDA;
-    current_board = &board_red;
+    current_board = &boards[BOARD_RED];
   } else if (id1 == 1U) {
-    // red panda v2, deprecated
+    // deprecated
     hw_type = HW_TYPE_UNKNOWN;
   } else if (id1 == 2U) {
     hw_type = HW_TYPE_TRES;
-    current_board = tres_board();
+    current_board = &boards[BOARD_TRES];
   } else {
     hw_type = HW_TYPE_UNKNOWN;
   }

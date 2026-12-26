@@ -2,6 +2,7 @@
 #define BOARD_DRIVERS_FAN_H
 
 #include "board/drivers/drivers.h"
+#include "board/drivers/pwm.h"
 
 struct fan_state_t {
   uint16_t tach_counter;

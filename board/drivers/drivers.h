@@ -24,17 +24,43 @@ typedef struct {
 } timer_check_t;
 static bool timer_check(timer_check_t *check, uint32_t *dt_out);
 static void interrupt_timer_init(void);
-#ifdef BOOTSTUB
-static uint32_t microsecond_timer_get(void);
-#else
-uint32_t microsecond_timer_get(void);  // opendbc's safety code calls it too
-#endif
 
 #define REGISTER_INTERRUPT(irq_num, func_ptr, call_rate_max, rate_fault) \
   interrupts[(irq_num)].handler = (func_ptr);  \
   interrupts[(irq_num)].call_counter = 0U;   \
   interrupts[(irq_num)].max_call_rate = (call_rate_max); \
   interrupts[(irq_num)].call_rate_fault = (rate_fault);
+
+#ifndef BOOTSTUB
+uint32_t microsecond_timer_get(void);  // opendbc's safety code calls it too
+
+// ******************** harness ********************
+
+#define HARNESS_STATUS_NC 0U
+#define HARNESS_STATUS_NORMAL 1U
+#define HARNESS_STATUS_FLIPPED 2U
+
+struct harness_t {
+  uint8_t status;
+  uint16_t sbu1_voltage_mV;
+  uint16_t sbu2_voltage_mV;
+  bool relay_driven;
+  bool sbu_adc_lock;
+};
+
+typedef struct {
+  GPIO_TypeDef * const GPIO_SBU1;
+  GPIO_TypeDef * const GPIO_SBU2;
+  GPIO_TypeDef * const GPIO_relay_SBU1;
+  GPIO_TypeDef * const GPIO_relay_SBU2;
+  const uint8_t pin_SBU1;
+  const uint8_t pin_SBU2;
+  const uint8_t pin_relay_SBU1;
+  const uint8_t pin_relay_SBU2;
+  const adc_signal_t adc_signal_SBU1;
+  const adc_signal_t adc_signal_SBU2;
+} harness_configuration;
+#endif
 
 #endif // STM32H7
 

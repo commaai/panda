@@ -114,14 +114,11 @@ static bool ram_test_march(volatile uint32_t p[RAM_TEST_BLOCK_WORDS], uint32_t b
 }
 
 // the stack guard faults on access and the running frames can't hold test patterns, both are covered at boot
-// words of the DTCM from the one at start on
-static bool ram_test_skip(uint32_t start, uint32_t words) {
-  uint32_t start_addr = D1_DTCMRAM_BASE + (start * 4U);
-  uint32_t end_addr = start_addr + (words * 4U);
+static bool ram_test_skip(uint32_t start, uint32_t end) {
   uint32_t sp = __get_MSP();
   uint32_t guard = address_of(stack_guard);
-  bool guard_hit = (start_addr < (guard + STACK_GUARD_SIZE)) && (end_addr > guard);
-  bool stack_hit = (start_addr < (sp + RAM_TEST_STACK_WINDOW)) && (end_addr > (sp - RAM_TEST_STACK_WINDOW));
+  bool guard_hit = (start < (guard + STACK_GUARD_SIZE)) && (end > guard);
+  bool stack_hit = (start < (sp + RAM_TEST_STACK_WINDOW)) && (end > (sp - RAM_TEST_STACK_WINDOW));
   return guard_hit || stack_hit;
 }
 
@@ -142,17 +139,19 @@ static bool ram_test_aliases_ok(const volatile uint32_t *ram, uint32_t size, con
   return ok;
 }
 
-// transparent, interrupts stay off while the block holds test patterns. block is the one from the word at start of ram
+// transparent, interrupts stay off while the block holds test patterns
 // the march covers the address decoder within the block, the aliases the address bits above it (UM2331 RAM_SM_8),
 // checked after both backgrounds since an alias can hold one of them already
-static bool ram_test_block(volatile uint32_t block[RAM_TEST_BLOCK_WORDS], uint32_t start, const volatile uint32_t *ram, uint32_t size) {
+static bool ram_test_block(volatile uint32_t *ram, uint32_t size, uint32_t address, uint32_t start) {
   // in SRAM1/2 by the linker script, outside the tested regions, copies are read back instead
   static volatile uint32_t ram_test_backup[RAM_TEST_BLOCK_WORDS];
+  volatile uint32_t *block = &ram[start];
   ram_alias alias[RAM_TEST_ALIASES] = {0};
   uint32_t bit = RAM_TEST_BLOCK_WORDS;
   for (uint8_t i = 0U; i < RAM_TEST_ALIASES; i++) {
     uint32_t word = start ^ bit;
-    alias[i].word = ((ram == dtcmram) && ram_test_skip(word, 1U)) ? UINT32_MAX : word;
+    uint32_t addr = address + (word * 4U);
+    alias[i].word = ram_test_skip(addr, addr + 4U) ? UINT32_MAX : word;
     bit <<= 1U;
   }
   bool ok = true;
@@ -191,38 +190,40 @@ static bool ram_test_block(volatile uint32_t block[RAM_TEST_BLOCK_WORDS], uint32
   return ok;
 }
 
+// the last block ends at the end of the RAM
+static bool ram_test_region(volatile uint32_t *ram, uint32_t size, uint32_t address, uint32_t next, uint32_t *failed) {
+  uint32_t start = min_u32(next, size - RAM_TEST_BLOCK_WORDS);
+  uint32_t addr = address + (start * 4U);
+  bool ok = true;
+  if (!ram_test_skip(addr, addr + (RAM_TEST_BLOCK_WORDS * 4U))) {
+    ok = ram_test_block(ram, size, address, start);
+  }
+  *failed = addr;
+  return ok;
+}
+
 // next block of the running pass, wraps around all regions, failed is set to the block address on a failure
 static bool ram_test_next(uint32_t *failed) {
   // SRAM1/2 and SRAM4 hold the DMA buffers, which DMA can write mid test, and the test's own backup, they're covered at boot, by ECC and the scrub
+  static const uint32_t region_words[] = {DTCMRAM_WORDS, AXISRAM_WORDS, ITCMRAM_WORDS};
   static uint8_t region = 0U;
-  static uint32_t next = 0U;
-  uint32_t start;
-  uint32_t size;
+  static uint32_t block = 0U;
   bool ok;
-  // the last block ends at the end of the RAM
-  if (region == 0U) {
-    size = DTCMRAM_WORDS;
-    start = min_u32(next, DTCMRAM_WORDS - RAM_TEST_BLOCK_WORDS);
-    ok = true;
-    if (!ram_test_skip(start, RAM_TEST_BLOCK_WORDS)) {
-      ok = ram_test_block(&dtcmram[start], start, dtcmram, DTCMRAM_WORDS);
-    }
-    *failed = D1_DTCMRAM_BASE + (start * 4U);
-  } else if (region == 1U) {
-    size = AXISRAM_WORDS;
-    start = min_u32(next, AXISRAM_WORDS - RAM_TEST_BLOCK_WORDS);
-    ok = ram_test_block(&axisram[start], start, axisram, AXISRAM_WORDS);
-    *failed = D1_AXISRAM_BASE + (start * 4U);
-  } else {
-    size = ITCMRAM_WORDS;
-    start = min_u32(next, ITCMRAM_WORDS - RAM_TEST_BLOCK_WORDS);
-    ok = ram_test_block(&itcmram[start], start, itcmram, ITCMRAM_WORDS);
-    *failed = start * 4U;  // it starts at address 0
+  switch (region) {
+    case 0U:
+      ok = ram_test_region(dtcmram, DTCMRAM_WORDS, D1_DTCMRAM_BASE, block, failed);
+      break;
+    case 1U:
+      ok = ram_test_region(axisram, AXISRAM_WORDS, D1_AXISRAM_BASE, block, failed);
+      break;
+    default:
+      ok = ram_test_region(itcmram, ITCMRAM_WORDS, D1_ITCMRAM_BASE, block, failed);
+      break;
   }
-  next += RAM_TEST_STEP;
-  if (next >= size) {
+  block += RAM_TEST_STEP;
+  if (block >= region_words[region]) {
     region = (uint8_t)((region + 1U) % 3U);
-    next = 0U;
+    block = 0U;
   }
   return ok;
 }

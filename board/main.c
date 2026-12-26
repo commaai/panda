@@ -6,9 +6,6 @@
 #include "board/drivers/usb.h"
 #include "board/drivers/simple_watchdog.h"
 #include "board/drivers/bootkick.h"
-#include "board/drivers/fan.h"
-#include "board/stm32h7/llfan.h"
-#include "board/stm32h7/lldts.h"
 
 #include "board/early_init.h"
 #include "board/provision.h"
@@ -152,7 +149,7 @@ static void tick_handler(void) {
     // re-init everything that uses harness status
     if (harness.status != prev_harness_status) {
       prev_harness_status = harness.status;
-      can_set_orientation(harness_flipped());
+      can_set_orientation(harness.status == HARNESS_STATUS_FLIPPED);
 
       // re-init everything that uses harness status
       can_init_all();

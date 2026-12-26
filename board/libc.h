@@ -13,4 +13,16 @@ static void delay(uint32_t a) {
   }
 }
 
+#ifndef BOOTSTUB
+static void assert_fatal(bool condition, const char *msg) {
+  if (!condition) {
+    print("ASSERT FAILED\n");
+    print(msg);
+    while (true) {
+      // hang
+    }
+  }
+}
+#endif
+
 #endif  // BOARD_LIBC_H
