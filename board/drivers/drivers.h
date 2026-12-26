@@ -46,6 +46,7 @@ uint32_t microsecond_timer_get(void);
 #ifndef BOOTSTUB
 static void print(const char *a);
 static void puth(uint32_t i);
+static void putd(uint32_t i);
 #endif
 
 #endif  // BOARD_DRIVERS_DRIVERS_H

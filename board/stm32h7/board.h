@@ -33,8 +33,12 @@ static uint8_t detect_id_pins(GPIO_TypeDef *GPIO, uint32_t first_pin) {
 
 static void assert_fatal(bool condition, const char *msg) {
   if (!condition) {
+#ifdef BOOTSTUB
+    UNUSED(msg);
+#else
     print("ASSERT FAILED\n");
     print(msg);
+#endif
     while (true) {
       // hang
     }

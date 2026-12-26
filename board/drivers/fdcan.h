@@ -155,7 +155,7 @@ static void process_can(uint8_t can_number) {
           to_push.addr = to_send.addr;
           to_push.bus = bus_number;
           to_push.data_len_code = to_send.data_len_code;
-          (void)memcpy(to_push.data, to_send.data, dlc_to_len[to_push.data_len_code]);
+          can_copy_data(&to_push, &to_send);
           can_set_checksum(&to_push);
 
           can_push_rx(&to_push);
@@ -237,7 +237,7 @@ static void can_rx(uint8_t can_number) {
       to_send.addr = to_push.addr;
       to_send.bus = to_push.bus;
       to_send.data_len_code = to_push.data_len_code;
-      (void)memcpy(to_send.data, to_push.data, dlc_to_len[to_push.data_len_code]);
+      can_copy_data(&to_send, &to_push);
       can_set_checksum(&to_send);
 
       can_send(&to_send, (uint8_t)bus_fwd_num, true);

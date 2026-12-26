@@ -589,9 +589,11 @@ static void usb_irqhandler(void) {
   uint32_t gotgint = USBx->GOTGINT;
   uint32_t daint = USBx_DEVICE->DAINT;
 
+#ifndef BOOTSTUB
   if ((gintsts & USB_OTG_GINTSTS_CIDSCHG) != 0U) {
     print("connector ID status change\n");
   }
+#endif
 
   if ((gintsts & USB_OTG_GINTSTS_USBRST) != 0U) {
     usb_reset();
@@ -705,7 +707,10 @@ static void usb_irqhandler(void) {
         #endif
         break;
       default:
+        // no such setting
+#ifndef BOOTSTUB
         print("current_int0_alt_setting value invalid\n");
+#endif
         break;
     }
 

@@ -68,7 +68,9 @@ static void adc_calibrate_vdda(void) {
   register_set_bits(&(SYSCFG->ADC2ALT), SYSCFG_ADC2ALT_ADC2_ROUT1);
 
   adc_avdd_mV = adc_measure_avdd_mV();
+#ifndef BOOTSTUB
   print("  AVDD: 0x"); puth(adc_avdd_mV); print(" mV\n");
+#endif
 }
 
 // the main loop is using ADC2

@@ -4,14 +4,15 @@
 #include "board/sys/sys.h"
 
 #ifdef BOOTSTUB
-// the bootstub has no debug output, no health packet and no safety mode
-static inline void fault_occurred(uint32_t fault) {
-  UNUSED(fault);
+// no debug output, health packet or safety mode here: a debugger can read what happened
+static void fault_occurred(uint32_t fault) {
+  static volatile uint32_t faults = 0U;
+  faults |= fault;
 }
 
-static inline void fault_occurred_value(uint32_t fault, uint32_t value) {
-  UNUSED(fault);
+static void fault_occurred_value(uint32_t fault, uint32_t value) {
   UNUSED(value);
+  fault_occurred(fault);
 }
 #else
 
@@ -54,19 +55,6 @@ static void fault_occurred(uint32_t fault) {
 }
 #endif
 
-static void print_decimal(uint32_t i) {
-  static const char digits[] = "0123456789";
-  uint32_t place = 1U;
-  while ((i / place) >= 10U) {
-    place *= 10U;
-  }
-  while (place != 0U) {
-    const char digit[2] = {digits[(i / place) % 10U], '\0'};
-    print(digit);
-    place /= 10U;
-  }
-}
-
 #define FAULT_SITES 32U
 
 typedef struct {
@@ -86,7 +74,7 @@ static void fault_occurred_at(uint32_t fault, uint32_t value, const char *file, 
     sites[site_cnt].file = file;
     sites[site_cnt].line = line;
     site_cnt++;
-    print("Fault 0x"); puth(fault); print(" at "); print(file); print(":"); print_decimal(line); print(" value 0x"); puth(value); print("\n");
+    print("Fault 0x"); puth(fault); print(" at "); print(file); print(":"); putd(line); print(" value 0x"); puth(value); print("\n");
   }
   fault_occurred(fault);
 }

@@ -58,6 +58,19 @@ static void puth(uint32_t i) {
   puthx(i, 8U);
 }
 
+// decimal
+static void putd(uint32_t i) {
+  const char c[] = "0123456789";
+  uint32_t place = 1U;
+  while ((i / place) >= 10U) {
+    place *= 10U;
+  }
+  while (place != 0U) {
+    putch(c[(i / place) % 10U]);
+    place /= 10U;
+  }
+}
+
 static void hexdump(const uint8_t *a, uint32_t len) {
   for (uint32_t i = 0U; i < len; i++) {
     if ((i != 0U) && ((i % 16U) == 0U)) {

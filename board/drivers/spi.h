@@ -57,6 +57,9 @@ typedef struct {
 
 #define SPI_ENDPOINT_INFO 0xF0U
 
+// request, param1 (u16), param2 (u16), length (u16)
+#define CONTROL_PACKET_SIZE 7U
+
 #ifndef BOOTSTUB
 // for the health packet
 static uint16_t spi_error_count = 0;

@@ -48,7 +48,9 @@ static void fake_siren_codec_enable(bool enabled) {
     ok = i2c_set_reg_bits(I2C5, CODEC_I2C_ADDR, 0x4C, (1U << 7)) && ok; // Enable INA
     ok = i2c_set_reg_bits(I2C5, CODEC_I2C_ADDR, 0x51, (1U << 7)) && ok; // Disable global shutdown
     if (!ok) {
+#ifndef BOOTSTUB
       print("Siren codec enable failed\n");
+#endif
       fault_occurred(FAULT_SIREN_MALFUNCTION);
     }
   } else {

@@ -57,12 +57,13 @@ static int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
     }
 
     uint32_t ptr = can_partial.read.ptr;
-    if (ptr < can_partial.read.size) {
-      uint32_t len = min_u32(max_len - pos, can_partial.read.size - ptr);
-      (void)memcpy(&data[pos], &can_partial.read.data[ptr], len);
-      can_partial.read.ptr = ptr + len;
-      pos += len;
+    uint32_t size = can_partial.read.size;
+    while ((ptr < size) && (pos < max_len)) {
+      data[pos] = can_partial.read.data[ptr];
+      ptr++;
+      pos++;
     }
+    can_partial.read.ptr = ptr;
   }
 
   return (int32_t)pos;

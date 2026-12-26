@@ -98,7 +98,9 @@ static uint8_t harness_detect_orientation(void) {
       #ifdef ALLOW_DEBUG
       sbu1_adc2_mV += harness_adc2_offset_mV;
       #endif
-      adc_mismatches = (abs_i32((int32_t)harness.sbu1_voltage_mV - (int32_t)sbu1_adc2_mV) <= 100) ? 0U : (adc_mismatches + 1U);
+      uint32_t sbu1_mV = harness.sbu1_voltage_mV;
+      uint32_t diff_mV = (sbu1_mV > sbu1_adc2_mV) ? (sbu1_mV - sbu1_adc2_mV) : (sbu1_adc2_mV - sbu1_mV);
+      adc_mismatches = (diff_mV <= 100U) ? 0U : (adc_mismatches + 1U);
     }
 
     // Detect connection and orientation

@@ -18,6 +18,10 @@ static void puth(unsigned int i) {
   printf("%u", i);
 }
 
+static void putd(uint32_t i) {
+  printf("%u", i);
+}
+
 typedef struct {
   uint32_t CNT;
 } TIM_TypeDef;

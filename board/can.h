@@ -41,8 +41,11 @@ static void can_pack_header(const CANPacket_t *packet, uint8_t header[CANPACKET_
 // returns the length
 static uint32_t can_pack(const CANPacket_t *packet, uint8_t bytes[CANPACKET_SIZE_MAX]) {
   can_pack_header(packet, bytes);
-  (void)memcpy(&bytes[CANPACKET_HEAD_SIZE], packet->data, GET_LEN(packet));
-  return CANPACKET_HEAD_SIZE + GET_LEN(packet);
+  uint32_t len = GET_LEN(packet);
+  for (uint32_t i = 0U; i < len; i++) {
+    bytes[CANPACKET_HEAD_SIZE + i] = packet->data[i];
+  }
+  return CANPACKET_HEAD_SIZE + len;
 }
 
 static void can_unpack(const uint8_t bytes[CANPACKET_SIZE_MAX], CANPacket_t *packet) {
@@ -55,7 +58,17 @@ static void can_unpack(const uint8_t bytes[CANPACKET_SIZE_MAX], CANPacket_t *pac
   packet->extended = (uint8_t)((word >> 2U) & 0x1U);
   packet->addr = word >> 3U;
   packet->checksum = bytes[5];
-  (void)memcpy(packet->data, &bytes[CANPACKET_HEAD_SIZE], GET_LEN(packet));
+  uint32_t len = GET_LEN(packet);
+  for (uint32_t i = 0U; i < len; i++) {
+    packet->data[i] = bytes[CANPACKET_HEAD_SIZE + i];
+  }
+}
+
+static void can_copy_data(CANPacket_t *to, const CANPacket_t *from) {
+  uint32_t len = GET_LEN(from);
+  if (len > 0U) {
+    (void)memcpy(to->data, from->data, len);
+  }
 }
 
 #endif  // BOARD_CAN_H

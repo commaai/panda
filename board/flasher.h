@@ -81,12 +81,10 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
       // this allows reflashing of the bootstub
       switch (req->param1) {
         case 0U:
-          print("-> entering bootloader\n");
           enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
           reset_requested = true;
           break;
         case 1U:
-          print("-> entering softloader\n");
           enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
           reset_requested = true;
           break;
@@ -131,9 +129,6 @@ static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
 }
 
 static _Noreturn void soft_flasher_start(void) {
-  print("\n\n\n************************ FLASHER START ************************\n");
-
-
   enter_bootloader_mode = 0;
 
   flasher_peripherals_init();

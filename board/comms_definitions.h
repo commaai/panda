@@ -9,8 +9,6 @@ typedef struct {
   uint16_t length;
 } ControlPacket_t;
 
-#define CONTROL_PACKET_SIZE 7U
-
 // the response of a control request fits in one USB packet, SPI has space for more
 #define CTRL_RESP_MAX 0x40U
 

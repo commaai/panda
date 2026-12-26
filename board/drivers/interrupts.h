@@ -5,7 +5,9 @@
 
 static void unused_interrupt_handler(void) {
   // Something is wrong if this handler is called!
+#ifndef BOOTSTUB
   print("Unused interrupt handler called!\n");
+#endif
   fault_occurred_value(FAULT_UNUSED_INTERRUPT_HANDLED, __get_IPSR());
 }
 
@@ -106,14 +108,18 @@ static void interrupt_timer_handler(void) {
       fault_occurred_value(FAULT_TIMER, dt);
     }
     for (uint16_t i = 0U; i < NUM_INTERRUPTS; i++) {
+#ifndef BOOTSTUB
       // Log IRQ call rate faults
       if (check_interrupt_rate && (interrupts[i].call_counter > interrupts[i].max_call_rate)) {
         print("Interrupt 0x"); puth(i); print(" fired too often (0x"); puth(interrupts[i].call_counter); print("/s)!\n");
       }
+#endif
 
       // the first window spans boot
       if (check_interrupt_rate && (interrupt_timer_windows > 1U) && (interrupts[i].call_counter < interrupts[i].min_call_rate)) {
+#ifndef BOOTSTUB
         print("Interrupt 0x"); puth(i); print(" stopped firing (0x"); puth(interrupts[i].call_counter); print("/s)!\n");
+#endif
         fault_occurred(FAULT_INTERRUPT_MISSING);
       }
 

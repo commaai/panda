@@ -28,7 +28,9 @@ static void register_set_address(address_register *addr, const volatile void *va
     address_register_map[i].address = addr;
     address_register_map[i].value = val;
   } else {
+#ifndef BOOTSTUB
     print("Address register map full: address 0x"); puth(address_of(addr)); print("!\n");
+#endif
   }
   EXIT_CRITICAL()
 }
