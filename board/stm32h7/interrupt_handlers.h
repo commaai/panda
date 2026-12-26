@@ -1,6 +1,8 @@
 #ifndef BOARD_STM32H7_INTERRUPT_HANDLERS_H
 #define BOARD_STM32H7_INTERRUPT_HANDLERS_H
 
+#include "board/stm32h7/interrupt_handler_declarations.h"
+
 // ********************* Bare interrupt handlers *********************
 // Interrupts for STM32H7x5
 

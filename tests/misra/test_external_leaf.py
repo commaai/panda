@@ -60,8 +60,8 @@ class TestExternalLeaf(unittest.TestCase):
     for name in names:
       with self.subTest(name):
         assert funcs.get(name), "not in the assembly"
-        # jump_to_app leaves for the app, for good
-        assert len(leaves(funcs[name])) == (1 if name == "jump_to_app" else 0), leaves(funcs[name])
+        # jump_to_image leaves for the other image, for good
+        assert len(leaves(funcs[name])) == (1 if name == "jump_to_image" else 0), leaves(funcs[name])
 
 
 if __name__ == "__main__":

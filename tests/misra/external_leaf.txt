@@ -5,8 +5,8 @@
 enable_fpu
 wait_for_interrupt
 
-# board/stm32h7/jump_to_app.s, the app starts anew with its own stack
-jump_to_app
+# board/stm32h7/jump_to_image.s, the other image starts anew with its own stack
+jump_to_image
 
 # board/stm32h7/fault_inject.s
 inject_hardfault

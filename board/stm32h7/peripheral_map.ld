@@ -80,6 +80,6 @@ fdcan_ram = 0x4000AC00;
 
 mcu_uid = 0x1FF1E800;
 vrefint_cal = 0x1FF1E860;
-bootloader_reset_vector = 0x1FF09804;
+system_bootloader = 0x1FF09800;
 device_serial_number = 0x080FFFC0;
 provision_chunk = 0x080FFFE0;

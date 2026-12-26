@@ -47,9 +47,10 @@ static bool can_loopback = false;
 
 #ifdef STM32H7
 // ITCM RAM and DTCM RAM are the fastest for Cortex-M7 core access
-SECTION(".axisram") static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE] = {0};
-SECTION(".itcmram") static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE] = {0};
-SECTION(".itcmram") static CANPacket_t elems_tx2_q[CAN_TX_BUFFER_SIZE] = {0};
+// in the AXI SRAM and the ITCM, by the linker script
+static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE] = {0};
+static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE] = {0};
+static CANPacket_t elems_tx2_q[CAN_TX_BUFFER_SIZE] = {0};
 #else  // kept for PC
 static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE] = {0};
 static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE] = {0};

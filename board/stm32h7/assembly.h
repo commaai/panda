@@ -8,8 +8,8 @@
 void enable_fpu(void);
 void wait_for_interrupt(void);
 
-// jump_to_app.s
-void jump_to_app(void);
+// jump_to_image.s
+void jump_to_image(const uint32_t vectors[]);
 
 // fault_inject.s
 void inject_hardfault(void);

@@ -9,8 +9,13 @@
 
 static bool i2c_status_wait(const volatile uint32_t *status_reg, uint32_t mask, uint32_t val) {
   uint32_t start_time = microsecond_timer_get();
-  // cppcheck-suppress misra-c2025-13.5 ; reading the timer has no side effect
-  while(((*status_reg & mask) != val) && (get_ts_elapsed(microsecond_timer_get(), start_time) < I2C_TIMEOUT_US)) {}
+  bool waiting = true;
+  while (waiting) {
+    waiting = (*status_reg & mask) != val;
+    if (waiting) {
+      waiting = get_ts_elapsed(microsecond_timer_get(), start_time) < I2C_TIMEOUT_US;
+    }
+  }
   return ((*status_reg & mask) == val);
 }
 
@@ -21,105 +26,74 @@ static void i2c_reset(I2C_TypeDef *I2C) {
   register_set_bits(&I2C->CR1, I2C_CR1_PE);
 }
 
-static bool i2c_write_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg_addr, uint8_t value) {
+// Setup transfer of cr2 and send START + addr
+static bool i2c_start(I2C_TypeDef *I2C, uint32_t cr2) {
   bool ret = false;
-
-  // Setup transfer and send START + addr
-  for (uint32_t i = 0U; i < I2C_RETRY_COUNT; i++) {
-    I2C->CR2 = (((uint32_t)addr << 1U) & I2C_CR2_SADD_Msk) | I2C_CR2_AUTOEND | (2UL << I2C_CR2_NBYTES_Pos);
+  for (uint32_t i = 0U; (i < I2C_RETRY_COUNT) && !ret; i++) {
+    I2C->CR2 = cr2;
 
     I2C->CR2 |= I2C_CR2_START;
-    if(!i2c_status_wait(&I2C->CR2, I2C_CR2_START, 0U)) {
-      continue;
-    }
-
-    // check if we lost arbitration
-    if ((I2C->ISR & I2C_ISR_ARLO) != 0U) {
-      I2C->ICR = I2C_ICR_ARLOCF;
-    } else {
-      ret = true;
-      break;
+    if (i2c_status_wait(&I2C->CR2, I2C_CR2_START, 0U)) {
+      // check if we lost arbitration
+      if ((I2C->ISR & I2C_ISR_ARLO) != 0U) {
+        I2C->ICR = I2C_ICR_ARLOCF;
+      } else {
+        ret = true;
+      }
     }
   }
+  return ret;
+}
 
-  if (!ret) {
-    goto end;
+static bool i2c_send(I2C_TypeDef *I2C, uint8_t value) {
+  bool ret = i2c_status_wait(&I2C->ISR, I2C_ISR_TXIS, I2C_ISR_TXIS);
+  if (ret) {
+    I2C->TXDR = value;
   }
+  return ret;
+}
 
-  // Send data
-  ret = i2c_status_wait(&I2C->ISR, I2C_ISR_TXIS, I2C_ISR_TXIS);
-  if(!ret) {
-    goto end;
+static bool i2c_write_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg_addr, uint8_t value) {
+  bool ret = i2c_start(I2C, (((uint32_t)addr << 1U) & I2C_CR2_SADD_Msk) | I2C_CR2_AUTOEND | (2UL << I2C_CR2_NBYTES_Pos));
+  if (ret) {
+    ret = i2c_send(I2C, reg_addr);
   }
-  I2C->TXDR = reg_addr;
-
-  ret = i2c_status_wait(&I2C->ISR, I2C_ISR_TXIS, I2C_ISR_TXIS);
-  if(!ret) {
-    goto end;
+  if (ret) {
+    ret = i2c_send(I2C, value);
   }
-  I2C->TXDR = value;
-
-end:
   return ret;
 }
 
 static bool i2c_read_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg_addr, uint8_t *value) {
-  bool ret = false;
-
-  // Setup transfer and send START + addr
-  for (uint32_t i = 0U; i < I2C_RETRY_COUNT; i++) {
-    I2C->CR2 = (((uint32_t)addr << 1U) & I2C_CR2_SADD_Msk) | (1UL << I2C_CR2_NBYTES_Pos);
-
-    I2C->CR2 |= I2C_CR2_START;
-    if(!i2c_status_wait(&I2C->CR2, I2C_CR2_START, 0U)) {
-      continue;
-    }
-
-    // check if we lost arbitration
-    if ((I2C->ISR & I2C_ISR_ARLO) != 0U) {
-      I2C->ICR = I2C_ICR_ARLOCF;
-    } else {
-      ret = true;
-      break;
-    }
+  bool ret = i2c_start(I2C, (((uint32_t)addr << 1U) & I2C_CR2_SADD_Msk) | (1UL << I2C_CR2_NBYTES_Pos));
+  if (ret) {
+    ret = i2c_send(I2C, reg_addr);
   }
-
-  if (!ret) {
-    goto end;
-  }
-
-  // Send data
-  ret = i2c_status_wait(&I2C->ISR, I2C_ISR_TXIS, I2C_ISR_TXIS);
-  if(!ret) {
-    goto end;
-  }
-  I2C->TXDR = reg_addr;
 
   // Restart
-  I2C->CR2 = ((((uint32_t)addr << 1U) | 0x1U) & I2C_CR2_SADD_Msk) | (1UL << I2C_CR2_NBYTES_Pos) | I2C_CR2_RD_WRN | I2C_CR2_START;
-  ret = i2c_status_wait(&I2C->CR2, I2C_CR2_START, 0U);
-  if(!ret) {
-    goto end;
+  if (ret) {
+    I2C->CR2 = ((((uint32_t)addr << 1U) | 0x1U) & I2C_CR2_SADD_Msk) | (1UL << I2C_CR2_NBYTES_Pos) | I2C_CR2_RD_WRN | I2C_CR2_START;
+    ret = i2c_status_wait(&I2C->CR2, I2C_CR2_START, 0U);
   }
 
   // check if we lost arbitration
-  if ((I2C->ISR & I2C_ISR_ARLO) != 0U) {
-    I2C->ICR = I2C_ICR_ARLOCF;
-    ret = false;
-    goto end;
+  if (ret) {
+    if ((I2C->ISR & I2C_ISR_ARLO) != 0U) {
+      I2C->ICR = I2C_ICR_ARLOCF;
+      ret = false;
+    }
   }
 
   // Read data
-  ret = i2c_status_wait(&I2C->ISR, I2C_ISR_RXNE, I2C_ISR_RXNE);
-  if(!ret) {
-    goto end;
+  if (ret) {
+    ret = i2c_status_wait(&I2C->ISR, I2C_ISR_RXNE, I2C_ISR_RXNE);
   }
-  *value = (uint8_t)I2C->RXDR;
+  if (ret) {
+    *value = (uint8_t)I2C->RXDR;
 
-  // Stop
-  I2C->CR2 |= I2C_CR2_STOP;
-
-end:
+    // Stop
+    I2C->CR2 |= I2C_CR2_STOP;
+  }
 
   if (!ret) {
     i2c_reset(I2C);

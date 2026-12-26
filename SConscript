@@ -113,7 +113,6 @@ def build_project(project_name, project, main, extra_flags):
   bs_env = env.Clone()
   bs_env.Append(CFLAGS="-DBOOTSTUB", ASFLAGS="-DBOOTSTUB", LINKFLAGS="-DBOOTSTUB")
   bs_elf = bs_env.Program(f"{project_dir}/bootstub.elf", startup + [
-    "./board/stm32h7/jump_to_app.s",
     "./board/crypto/rsa.c",
     "./board/crypto/sha.c",
     "./board/bootstub.c",
@@ -130,7 +129,7 @@ def build_project(project_name, project, main, extra_flags):
 
 
 base_project_h7 = {
-  "STARTUP_FILES": ["./board/stm32h7/startup_stm32h7x5xx.s", "./board/stm32h7/libc.s"],
+  "STARTUP_FILES": ["./board/stm32h7/startup_stm32h7x5xx.s", "./board/stm32h7/libc.s", "./board/stm32h7/jump_to_image.s"],
   "LINKER_SCRIPT": "./board/stm32h7/stm32h7x5_flash.ld",
   "APP_START_ADDRESS": "0x8020000",
   "FLAGS": [

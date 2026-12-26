@@ -1,8 +1,6 @@
 # external_api.txt for all builds
 
 # the handlers that the vector table in board/stm32h7/startup_stm32h7x5xx.s points to
-NMI_Handler
-HardFault_Handler
 WWDG_IRQHandler
 PVD_AVD_IRQHandler
 TAMP_STAMP_IRQHandler
@@ -144,6 +142,10 @@ FDCAN3_IT1_IRQHandler
 TIM23_IRQHandler
 TIM24_IRQHandler
 
+# NMI_Handler and HardFault_Handler there call these
+nmi_record
+hardfault_record
+
 # objects in board/stm32h7/peripheral_map.h, which board/stm32h7/peripheral_map.ld and stm32h7x5_flash.ld place
 TIM2
 TIM3
@@ -220,5 +222,7 @@ mcu_uid
 vrefint_cal
 device_serial_number
 provision_chunk
-bootloader_reset_vector
+system_bootloader
 vector_table_address
+safety_start_address
+stack_guard_address

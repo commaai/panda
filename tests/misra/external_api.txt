@@ -8,19 +8,11 @@ initialize_hardware_early
 
 # linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
 app_start
-safety_start
-stack_guard
-stack_guard_end
-dtcmram_start
-dtcmram_end
-axisram_start
-axisram_end
-itcmram_start
-itcmram_end
-sram12_start
-sram12_end
-sram4_start
-sram4_end
+dtcmram
+axisram
+itcmram
+sram12
+sram4
 enter_bootloader_mode
 fault_cookie
 self_test_cookie

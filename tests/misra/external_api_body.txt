@@ -10,8 +10,6 @@ fault_cookie
 fault_cfsr
 fault_addr
 fault_pc
-safety_start
-stack_guard
 
 
 # declared with external linkage by opendbc's safety code, which uses it

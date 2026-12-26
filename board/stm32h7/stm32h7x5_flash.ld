@@ -63,15 +63,15 @@ fault_addr = 0x38003FF0;
 fault_pc = 0x38003FEC;
 
 _estack = 0x20020000;    /* end of RAM */
-dtcmram_start = ORIGIN(DTCMRAM);
+dtcmram = ORIGIN(DTCMRAM);
 dtcmram_end = ORIGIN(DTCMRAM) + LENGTH(DTCMRAM);
-sram12_start = ORIGIN(SRAM12);
+sram12 = ORIGIN(SRAM12);
 sram12_end = ORIGIN(SRAM12) + LENGTH(SRAM12);
-sram4_start = ORIGIN(SRAM4);
+sram4 = ORIGIN(SRAM4);
 sram4_end = ORIGIN(SRAM4) + LENGTH(SRAM4);
-axisram_start = ORIGIN(AXISRAM);
+axisram = ORIGIN(AXISRAM);
 axisram_end = ORIGIN(AXISRAM) + LENGTH(AXISRAM);
-itcmram_start = ORIGIN(ITCMRAM);
+itcmram = ORIGIN(ITCMRAM);
 itcmram_end = ORIGIN(ITCMRAM) + LENGTH(ITCMRAM);
 app_start = 0x08020000; /* Reserve Sector 0(128K) for bootloader */
 
@@ -137,6 +137,10 @@ SECTIONS
     /* addresses as numbers, C can't convert a pointer without a cast, see peripheral_map.h */
     vector_table_address = .;
     LONG(g_pfnVectors)
+    safety_start_address = .;
+    LONG(safety_start)
+    stack_guard_address = .;
+    LONG(stack_guard)
   } >FLASH
 
   .ARM.extab   : { *(.ARM.extab* .gnu.linkonce.armextab.*) } >FLASH
@@ -194,13 +198,39 @@ SECTIONS
   } >DTCMRAM AT> FLASH
 
 
-  /* before .bss, which takes the rest of the objects */
+  /* The buffers that must live in a RAM other than the DTCM, by their names. Before .bss, which takes the rest.
+     The startup code doesn't clear them, an initializer has to be zero, which is what ram_test_startup leaves in all of
+     the RAM. The bootstubs have no RAM test: there they start with what was in RAM and must be written before they're read */
+  .itcmram (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.bss.elems_tx1_q .bss.elems_tx2_q)
+  } >ITCMRAM
+
+  .axisram (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.bss.elems_rx_q)
+  } >AXISRAM
+
   .sram12 (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.sram12*)
     *(.bss.spi_buf_rx .bss.spi_buf_tx .bss.spi_buf_ready)
+    *(.bss.ram_test_backup* .bss.dma_test_buf)
   } >SRAM12
+
+  .sram4 (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.bss.sound_rx_buf .bss.sound_tx_buf .bss.mic_rx_buf .bss.mic_tx_buf)
+  } >SRAM4
+
+  .backup_sram (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.backup_sram*)
+  } >BACKUP_SRAM
 
   /* Uninitialized data section */
   . = ALIGN(4);
@@ -237,30 +267,6 @@ SECTIONS
   ASSERT(DEFINED(safety_b) ? (safety_b >= safety_start && safety_b < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "safety_b not in the MPU region")
   ASSERT(DEFINED(current_copy) ? (current_copy >= safety_start && current_copy < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "current_copy not in the MPU region")
   ASSERT(DEFINED(safety_redundancy_fault) ? (safety_redundancy_fault >= safety_start && safety_redundancy_fault < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "safety_redundancy_fault not in the MPU region")
-
-  .itcmram (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.itcmram*)
-  } >ITCMRAM
-
-  .axisram (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.axisram*)
-  } >AXISRAM
-
-  .sram4 (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.sram4*)
-  } >SRAM4
-
-  .backup_sram (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.backup_sram*)
-  } >BACKUP_SRAM
 
   .ARM.attributes 0 : { *(.ARM.attributes) }
 }

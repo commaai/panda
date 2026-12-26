@@ -15,9 +15,6 @@ misra-c2025-8.9:*/board/boards/*.h
 misra-c2025-dir-1.2:*/board/health.h
 misra-c2025-dir-1.2:*/board/comms_definitions.h
 #
-# Required: called by the vector table, each has a weak default there and no declaration in C
-misra-c2025-8.4:*/board/stm32h7/interrupt_handlers.h
-#
 # The USB setup packet is a union, to read its words from the FIFO and use the fields.
 # Required
 misra-c2025-19.3:*/board/drivers/usb.h
@@ -25,9 +22,6 @@ misra-c2025-19.3:*/board/drivers/usb.h
 misra-c2025-19.2:*/board/drivers/usb.h
 misra-c2025-2.4:*/board/drivers/usb.h
 misra-c2025-11.5:*/board/drivers/usb.h
-#
-# Advisory: a failed step of an I2C transfer goes to the common end, which resets the peripheral after a read
-misra-c2025-15.1:*/board/stm32h7/lli2c.h
 #
 # Advisory: the state of the motor controller is in one place, next to the model's inputs and outputs
 misra-c2025-8.9:*/board/body/bldc/bldc.h

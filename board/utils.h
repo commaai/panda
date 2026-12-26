@@ -4,18 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// places an object in a linker section, for buffers that must live in a RAM region other than the DTCM.
-// These sections are NOLOAD and the startup code doesn't clear them: an initializer there has to be zero, which is what
-// ram_test_startup leaves in all of the RAM. The bootstubs have no RAM test: there these buffers start with what was in
-// RAM, whatever their initializer says, and must be written before they are read
-// cppcheck-suppress-macro misra-c2025-dir-1.2 ; ISO C has no way to choose the section of an object
-#define SECTION(name) __attribute__((section(name)))
-
-// code runs from flash without an instruction cache, and flash is read in 32-byte lines: a small loop that
-// crosses a line boundary fetches two lines on every iteration, so hot loops start on a line instead
-// cppcheck-suppress-macro misra-c2025-dir-1.2 ; ISO C has no way to align a function
-#define FLASH_LINE_ALIGNED __attribute__((aligned(32)))
-
 // An address as a number, read from the bytes of the pointer (little endian). Only where the number is the purpose: the hash
 // of a register's address and addresses in the log. GCC makes no code for it
 static inline uint32_t address_of(const volatile void *object) {

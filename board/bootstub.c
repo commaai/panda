@@ -71,7 +71,7 @@ int main(void) {
   }
 
   if (verify_app()) {
-    jump_to_app();
+    jump_to_image(app_start);
   }
 
   // here is a failure

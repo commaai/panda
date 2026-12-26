@@ -2,6 +2,7 @@
 #define BOARD_DRIVERS_SELF_TEST_H
 
 #include "board/crc.h"
+#include "board/drivers/address_registers.h"
 
 // UM2331 CPU_SM_0, RAM_SM_0/7/8, FLASH_SM_0/7/9
 // at boot: all of RAM in board/stm32h7/self_test.s before the C runtime, then CPU, FPU and the whole flash image
@@ -14,8 +15,8 @@
 // all IRQs share one priority, so each tick slice stays short
 #define RAM_TEST_BLOCK_WORDS 64U
 // consecutive blocks overlap by two words, for coupling across a block boundary
-#define RAM_TEST_STEP ((RAM_TEST_BLOCK_WORDS - 2U) * 4U)
-// kept clear of the frames of the running test
+#define RAM_TEST_STEP (RAM_TEST_BLOCK_WORDS - 2U)
+// bytes kept clear of the frames of the running test
 #define RAM_TEST_STACK_WINDOW 512U
 // one alias per address bit above the block, AXI SRAM needs the most, 0x100 to 0x40000
 #define RAM_TEST_ALIASES 11U
@@ -24,23 +25,18 @@
 #define FLASH_CRC_CHUNK 0x400U
 
 // linker symbols, see stm32h7x5_flash.ld
-extern uint32_t dtcmram_start;
-extern uint32_t dtcmram_end;
-extern uint32_t axisram_start;
-extern uint32_t axisram_end;
-extern uint32_t itcmram_start;
-extern uint32_t itcmram_end;
-extern uint32_t sram12_start;
-extern uint32_t sram12_end;
-extern uint32_t sram4_start;
-extern uint32_t sram4_end;
-extern uint32_t stack_guard_end;
+// all of a RAM, whatever objects are in it
+#define DTCMRAM_WORDS (0x20000U / 4U)
+#define AXISRAM_WORDS (0x50000U / 4U)
+#define ITCMRAM_WORDS (0x10000U / 4U)
+#define SRAM12_WORDS (0x8000U / 4U)
+#define SRAM4_WORDS (0x4000U / 4U)
+extern volatile uint32_t dtcmram[DTCMRAM_WORDS];
+extern volatile uint32_t axisram[AXISRAM_WORDS];
+extern volatile uint32_t itcmram[ITCMRAM_WORDS];
+extern const volatile uint32_t sram12[SRAM12_WORDS];
+extern const volatile uint32_t sram4[SRAM4_WORDS];
 extern uint32_t self_test_cookie;
-
-typedef struct {
-  const uint32_t *start;
-  const uint32_t *end;
-} ram_region;
 
 // RM0468 Table 11, every RAM in use, not the ETM and backup RAMs
 static RAMECC_MonitorTypeDef *const ecc_monitors[] = {
@@ -87,10 +83,6 @@ static bool cpu_fpu_ok(void) {
   return cpu_ok && fpu_ok;
 }
 
-// The RAM tests walk every RAM by its address, whatever objects are there. The linker script bounds the regions, and ITCM
-// starts at address 0, so C can't express that these accesses are valid.
-// cppcheck-suppress-begin [misra-c2025-1.3, misra-c2025-18.1] ; accesses by address to the linker script's RAM regions
-
 // march c-, word wide
 static bool ram_test_march(volatile uint32_t *p, uint32_t n, uint32_t bg) {
   const uint32_t inv = ~bg;
@@ -121,23 +113,33 @@ static bool ram_test_march(volatile uint32_t *p, uint32_t n, uint32_t bg) {
 }
 
 // the stack guard faults on access and the running frames can't hold test patterns, both are covered at boot
+// from the word at start up to the one at end, both in the DTCM
 static bool ram_test_skip(uint32_t start, uint32_t end) {
+  uint32_t start_addr = D1_DTCMRAM_BASE + (start * 4U);
+  uint32_t end_addr = D1_DTCMRAM_BASE + (end * 4U);
   uint32_t sp = __get_MSP();
-  bool guard_hit = (start < (uint32_t)&stack_guard_end) && (end > (uint32_t)&stack_guard);
-  bool stack_hit = (start < (sp + RAM_TEST_STACK_WINDOW)) && (end > (sp - RAM_TEST_STACK_WINDOW));
+  bool guard_hit = (start_addr < (stack_guard_address + STACK_GUARD_SIZE)) && (end_addr > stack_guard_address);
+  bool stack_hit = (start_addr < (sp + RAM_TEST_STACK_WINDOW)) && (end_addr > (sp - RAM_TEST_STACK_WINDOW));
   return guard_hit || stack_hit;
 }
 
+typedef struct {
+  volatile uint32_t *words;
+  uint32_t size;
+  uint32_t address;
+  bool stack;
+} ram_region;
+
 // a decoder fault on an address bit above the block makes the block share cells with an alias, which then reads the patterns
 typedef struct {
-  const volatile uint32_t *addr;
+  uint32_t word;
   uint32_t val;
 } ram_alias;
 
-static bool ram_test_aliases_ok(const ram_alias *alias, uint8_t n) {
+static bool ram_test_aliases_ok(const ram_region *ram, const ram_alias alias[RAM_TEST_ALIASES], uint8_t n) {
   bool ok = true;
   for (uint8_t i = 0U; i < n; i++) {
-    ok = (*alias[i].addr == alias[i].val) && ok;
+    ok = (ram->words[alias[i].word] == alias[i].val) && ok;
   }
   return ok;
 }
@@ -145,16 +147,16 @@ static bool ram_test_aliases_ok(const ram_alias *alias, uint8_t n) {
 // transparent, interrupts stay off while the block holds test patterns
 // the march covers the address decoder within the block, the aliases the address bits above it (UM2331 RAM_SM_8),
 // checked after both backgrounds since an alias can hold one of them already
-static bool ram_test_block(uint32_t addr, uint32_t words, uint32_t start, uint32_t end) {
-  // outside the tested regions, copies are read back instead
-  SECTION(".sram12") static volatile uint32_t ram_test_backup[RAM_TEST_BLOCK_WORDS];
-  volatile uint32_t *p = (uint32_t *)addr;
+static bool ram_test_block(const ram_region *ram, uint32_t block, uint32_t words) {
+  // in SRAM1/2 by the linker script, outside the tested regions, copies are read back instead
+  static volatile uint32_t ram_test_backup[RAM_TEST_BLOCK_WORDS];
+  volatile uint32_t *p = &ram->words[block];
   ram_alias alias[RAM_TEST_ALIASES] = {0};
   uint8_t aliases = 0U;
-  for (uint32_t bit = RAM_TEST_BLOCK_WORDS * 4U; bit < (end - start); bit <<= 1U) {
-    uint32_t a = addr ^ bit;
-    if ((aliases < RAM_TEST_ALIASES) && (a >= start) && ((a + 4U) <= end) && !ram_test_skip(a, a + 4U)) {
-      alias[aliases].addr = (const uint32_t *)a;
+  for (uint32_t bit = RAM_TEST_BLOCK_WORDS; bit < ram->size; bit <<= 1U) {
+    uint32_t a = block ^ bit;
+    if ((aliases < RAM_TEST_ALIASES) && (a < ram->size) && !(ram->stack && ram_test_skip(a, a + 1U))) {
+      alias[aliases].word = a;
       aliases++;
     }
   }
@@ -162,6 +164,8 @@ static bool ram_test_block(uint32_t addr, uint32_t words, uint32_t start, uint32
   ENTER_CRITICAL()
   // the block can hold the MPU protected safety state
   mpu_safety_open();
+  // and any other object, so all are written before the test and read again after it
+  __DMB();
   for (uint32_t i = 0U; i < words; i++) {
     ram_test_backup[i] = p[i];
   }
@@ -170,12 +174,12 @@ static bool ram_test_block(uint32_t addr, uint32_t words, uint32_t start, uint32
     ok = (p[i] == backup) && ok;
   }
   for (uint8_t i = 0U; i < aliases; i++) {
-    alias[i].val = *alias[i].addr;
+    alias[i].val = ram->words[alias[i].word];
   }
   ok = ram_test_march(p, words, 0x00000000U) && ok;
-  ok = ram_test_aliases_ok(alias, aliases) && ok;
+  ok = ram_test_aliases_ok(ram, alias, aliases) && ok;
   ok = ram_test_march(p, words, 0x55555555U) && ok;
-  ok = ram_test_aliases_ok(alias, aliases) && ok;
+  ok = ram_test_aliases_ok(ram, alias, aliases) && ok;
   for (uint32_t i = 0U; i < words; i++) {
     p[i] = ram_test_backup[i];
   }
@@ -183,6 +187,7 @@ static bool ram_test_block(uint32_t addr, uint32_t words, uint32_t start, uint32
     uint32_t backup = ram_test_backup[i];
     ok = (p[i] == backup) && ok;
   }
+  __DMB();
   mpu_safety_close();
   EXIT_CRITICAL()
   return ok;
@@ -192,25 +197,21 @@ static bool ram_test_block(uint32_t addr, uint32_t words, uint32_t start, uint32
 static bool ram_test_next(uint32_t *failed) {
   // SRAM1/2 and SRAM4 hold the DMA buffers, which DMA can write mid test, and the test's own backup, they're covered at boot, by ECC and the scrub
   static const ram_region ram_regions[] = {
-    {&dtcmram_start, &dtcmram_end},
-    {&axisram_start, &axisram_end},
-    {&itcmram_start, &itcmram_end},
+    {dtcmram, DTCMRAM_WORDS, D1_DTCMRAM_BASE, true},
+    {axisram, AXISRAM_WORDS, D1_AXISRAM_BASE, false},
+    {itcmram, ITCMRAM_WORDS, D1_ITCMRAM_BASE, false},
   };
   static uint8_t region = 0U;
   static uint32_t block = 0U;
-  const uint32_t start = (uint32_t)ram_regions[region].start;
-  const uint32_t end = (uint32_t)ram_regions[region].end;
-  if (block == 0U) {
-    block = start;
-  }
-  uint32_t words = min_u32(RAM_TEST_BLOCK_WORDS, (end - block) / 4U);
+  const ram_region *ram = &ram_regions[region];
+  uint32_t words = min_u32(RAM_TEST_BLOCK_WORDS, ram->size - block);
   bool ok = true;
-  if (!ram_test_skip(block, block + (words * 4U))) {
-    ok = ram_test_block(block, words, start, end);
+  if (!(ram->stack && ram_test_skip(block, block + words))) {
+    ok = ram_test_block(ram, block, words);
   }
-  *failed = block;
+  *failed = ram->address + (block * 4U);
   block += RAM_TEST_STEP;
-  if (block >= end) {
+  if (block >= ram->size) {
     region = (uint8_t)((region + 1U) % (sizeof(ram_regions) / sizeof(ram_regions[0])));
     block = 0U;
   }
@@ -219,29 +220,16 @@ static bool ram_test_next(uint32_t *failed) {
 
 // UM2331 RAM_SM_7, a read reveals an ECC error in RAM that isn't march tested at runtime
 static void ram_scrub_next(void) {
-  static const ram_region scrub_regions[] = {
-    {&sram12_start, &sram12_end},
-    {&sram4_start, &sram4_end},
-  };
-  static uint8_t region = 0U;
-  static uint32_t addr = 0U;
-  if (addr == 0U) {
-    addr = (uint32_t)scrub_regions[region].start;
-  }
-  const uint32_t end = (uint32_t)scrub_regions[region].end;
-  const volatile uint32_t *p = (const uint32_t *)addr;
-  uint32_t words = min_u32(RAM_SCRUB_WORDS, (end - addr) / 4U);
-  for (uint32_t i = 0U; i < words; i++) {
-    (void)p[i];
-  }
-  addr += words * 4U;
-  if (addr >= end) {
-    region = (uint8_t)((region + 1U) % (sizeof(scrub_regions) / sizeof(scrub_regions[0])));
-    addr = 0U;
+  static uint32_t word = 0U;
+  for (uint32_t i = 0U; i < RAM_SCRUB_WORDS; i++) {
+    if (word < SRAM12_WORDS) {
+      (void)sram12[word];
+    } else {
+      (void)sram4[word - SRAM12_WORDS];
+    }
+    word = (word + 1U) % (SRAM12_WORDS + SRAM4_WORDS);
   }
 }
-
-// cppcheck-suppress-end [misra-c2025-1.3, misra-c2025-18.1]
 
 // board/crypto/sign.py: length, image, crc32 of everything before it, version tag and version, signature
 static uint32_t flash_crc_len(void) {
@@ -282,7 +270,8 @@ static bool flash_test_next(uint32_t *crc_out) {
 static const uint32_t dma_test_pattern[DMA_TEST_WORDS] = {
   0x5AA5F00FU, 0xA55A0FF0U, 0x12345678U, 0x9ABCDEF0U, 0x0F1E2D3CU, 0x4B5A6978U, 0x87968574U, 0xC3D2E1F0U,
 };
-SECTION(".sram12") static uint32_t dma_test_buf[DMA_TEST_WORDS] = {0};
+// in SRAM1, by the linker script
+static uint32_t dma_test_buf[DMA_TEST_WORDS] = {0};
 
 static void dma_test_start(void) {
   uint32_t len = DMA_TEST_WORDS;

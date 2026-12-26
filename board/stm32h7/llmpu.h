@@ -3,12 +3,10 @@
 
 #include "opendbc/safety/declarations.h"
 
-// linker symbols, see stm32h7x5_flash.ld
-extern uint32_t safety_start;
-extern uint32_t stack_guard;
-
 #define MPU_REGION_SAFETY 0U
 #define MPU_REGION_STACK_GUARD 1U
+// see mpu_stack_guard_rasr() and stm32h7x5_flash.ld
+#define STACK_GUARD_SIZE 512U
 
 // read only once FAULT_MPU is permanent, until then a write to controls_allowed from outside the safety code is caught in mpu_safety_open()
 #if (PERMANENT_FAULTS & FAULT_MPU) != 0U
@@ -51,7 +49,7 @@ static void mpu_safety_open(void) {
     if ((MPU->CTRL & MPU_CTRL_ENABLE_Msk) != 0U) {
       if (!mpu_safety_changed && (safety.controls_allowed != mpu_safety_controls_allowed_copy)) {
         mpu_safety_changed = true;
-        mpu_safety_changed_addr = (uint32_t)&safety.controls_allowed;
+        mpu_safety_changed_addr = address_of(&safety.controls_allowed);
       }
     }
     mpu_set_safety_access(ARM_MPU_AP_PRIV);
@@ -70,11 +68,11 @@ static void mpu_safety_close(void) {
 
 static inline void mpu_init(void) {
   MPU->RNR = MPU_REGION_STACK_GUARD;
-  MPU->RBAR = (uint32_t)&stack_guard;
+  MPU->RBAR = stack_guard_address;
   MPU->RASR = mpu_stack_guard_rasr();
 
   MPU->RNR = MPU_REGION_SAFETY;
-  MPU->RBAR = (uint32_t)&safety_start;
+  MPU->RBAR = safety_start_address;
   MPU->RASR = mpu_safety_rasr(MPU_SAFETY_CLOSED);
   mpu_safety_controls_allowed_copy = safety.controls_allowed;
 
@@ -94,8 +92,8 @@ static bool mpu_region_ok(uint32_t region, uint32_t base, uint32_t rasr) {
 // RBAR and RASR are banked by RNR, so register_set can't read them back
 static inline void mpu_check(void) {
   ENTER_CRITICAL();
-  uint32_t bad = mpu_region_ok(MPU_REGION_STACK_GUARD, (uint32_t)&stack_guard, mpu_stack_guard_rasr()) ? 0U : (1UL << MPU_REGION_STACK_GUARD);
-  bad |= mpu_region_ok(MPU_REGION_SAFETY, (uint32_t)&safety_start, mpu_safety_rasr(MPU_SAFETY_CLOSED)) ? 0U : (1UL << MPU_REGION_SAFETY);
+  uint32_t bad = mpu_region_ok(MPU_REGION_STACK_GUARD, stack_guard_address, mpu_stack_guard_rasr()) ? 0U : (1UL << MPU_REGION_STACK_GUARD);
+  bad |= mpu_region_ok(MPU_REGION_SAFETY, safety_start_address, mpu_safety_rasr(MPU_SAFETY_CLOSED)) ? 0U : (1UL << MPU_REGION_SAFETY);
   // the M7 has at most 16
   const uint32_t regions = min_u32((MPU->TYPE & MPU_TYPE_DREGION_Msk) >> MPU_TYPE_DREGION_Pos, 16U);
   for (uint32_t region = MPU_REGION_STACK_GUARD + 1U; region < regions; region++) {
