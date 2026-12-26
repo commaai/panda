@@ -1,4 +1,4 @@
-/* What the core does with one instruction or register that C has no way to say. See board/stm32h7/cpu.h */
+/* What the core does with one instruction or register that C has no way to say. */
 
   .syntax unified
   .cpu cortex-m7

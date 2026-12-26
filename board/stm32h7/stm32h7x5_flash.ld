@@ -115,6 +115,8 @@ SECTIONS
     . = ALIGN(4);
     . = ALIGN(32);     /* runs for every byte of every SPI transfer, so its loop is in one flash line */
     *(.text.crc32_update)
+    . = ALIGN(32);
+    *(.text.delay)
     *(.text)           /* .text sections (code) */
     *(.text*)          /* .text* sections (code) */
     *(.glue_7)         /* glue arm to thumb code */

@@ -31,7 +31,7 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
   resp[5] = 0xadU;
   resp[6] = 0xd0U;
   resp[7] = 0x0dU;
-  write_u32(&resp[8], flasher.unlocked ? (APP_START_ADDRESS + (flasher.words * 4U)) : 0U);
+  write_u32(resp, CTRL_RESP_MAX, 8U, flasher.unlocked ? (APP_START_ADDRESS + (flasher.words * 4U)) : 0U);
 
   switch (req->request) {
     // **** 0xb0: flasher echo
@@ -118,7 +118,7 @@ static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
   for (uint32_t i = 0U; (i + 4U) <= len; i += 4U) {
     // nothing to write to before the unlock or past the end of the flash
     if (flasher.unlocked && (flasher.words < APP_FLASH_WORDS)) {
-      flash_write_word(&app_start[flasher.words], read_u32(&data[i]));
+      flash_write_word(&app_start[flasher.words], read_u32(data, len, i));
       flasher.words += 1U;
     }
   }

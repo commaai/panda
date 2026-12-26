@@ -138,7 +138,7 @@ static uint16_t spi_process_request(uint16_t n) {
   // n can include filler from the host's reads if we were slow, it's ignored
   const spi_req_header_t req = {
     .endpoint = spi_buf_rx[0],
-    .id = read_u32(&spi_buf_rx[1]),
+    .id = read_u32(spi_buf_rx, SPI_BUF_SIZE, 1U),
     .tx_len = read_u16(&spi_buf_rx[5]),
     .rx_len = read_u16(&spi_buf_rx[7]),
   };
@@ -147,7 +147,7 @@ static uint16_t spi_process_request(uint16_t n) {
   uint32_t crc = 0U;
   bool valid = false;
   if (complete) {
-    crc = read_u32(&spi_buf_rx[req_len - SPI_CRC_SIZE]);
+    crc = read_u32(spi_buf_rx, SPI_BUF_SIZE, req_len - SPI_CRC_SIZE);
     valid = (crc32(spi_buf_rx, req_len - SPI_CRC_SIZE) == crc) &&
             (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
   }
@@ -161,10 +161,10 @@ static uint16_t spi_process_request(uint16_t n) {
     // like USB, a response is cut off at what the host reads
     data_len = ack ? (uint16_t)min_u32(data_len, max_data_len) : 0U;
     spi_buf_tx[0] = ack ? SPI_ACK : SPI_NACK;
-    write_u32(&spi_buf_tx[1], req.id);
+    write_u32(spi_buf_tx, SPI_BUF_SIZE, 1U, req.id);
     write_u16(&spi_buf_tx[5], data_len);
     uint32_t len = SPI_RESP_HEADER_SIZE + (uint32_t)data_len;
-    write_u32(&spi_buf_tx[len], crc32(spi_buf_tx, len));
+    write_u32(spi_buf_tx, SPI_BUF_SIZE, len, crc32(spi_buf_tx, len));
     handled = true;
     handled_id = req.id;
     handled_crc = crc;

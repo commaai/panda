@@ -11,7 +11,6 @@
 #include "board/stm32h7/lldts.h"
 
 #include "board/early_init.h"
-#include "board/stm32h7/cpu.h"
 
 #include "opendbc/safety/safety.h"
 

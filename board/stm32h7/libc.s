@@ -69,29 +69,3 @@ memset:
   bne   1b
   bx    lr
   .size  memset, .-memset
-
-/* void delay(uint32_t a): a * 13 / 5 rounds of a busy loop. The timing is that of these instructions in one flash line,
-   the loop is 2.6x faster when 32-byte aligned (ART accelerator prefetches flash in 32-byte chunks) */
-  .section  .text.delay,"ax",%progbits
-  .balign 32
-  .global  delay
-  .type  delay, %function
-delay:
-  movs  r3, #13
-  sub   sp, #8
-  muls  r0, r3, r0
-  movs  r3, #5
-  udiv  r0, r0, r3
-  movs  r3, #0
-1:
-  str   r3, [sp, #4]
-  ldr   r3, [sp, #4]
-  cmp   r3, r0
-  bcc   2f
-  add   sp, #8
-  bx    lr
-2:
-  ldr   r3, [sp, #4]
-  adds  r3, r3, #1
-  b     1b
-  .size  delay, .-delay

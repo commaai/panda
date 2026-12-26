@@ -8,6 +8,9 @@ initialize_hardware_early
 
 # linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
 app_start
+mcu_uid
+device_serial_number
+provision_chunk
 safety_start
 stack_guard
 stack_guard_end
@@ -34,26 +37,15 @@ g_pfnVectors
 cpu_test
 fpu_test
 
-# memset and memcpy are also called by code that the compiler generates
-memset
-memcpy
-
 # declared with external linkage by opendbc's safety code, which uses it
 microsecond_timer_get
 
 # called by the CAN tests through tests/libpanda
 can_set_checksum
 can_slots_empty
-comms_can_read
-comms_can_write
-comms_can_reset
 
 # shared driver macros that only the body firmware uses
 FAULT_INTERRUPT_RATE_EXTI
 
 # only used when PERMANENT_FAULTS isn't 0
 FAULT_STATUS_PERMANENT
-
-# prototypes in board/comms_definitions.h, which the host shares
-comms_control_handler
-comms_endpoint2_write

@@ -65,8 +65,8 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
 
     // **** 0xdd: get healthpacket and CANPacket version hashes
     case 0xdd:
-      write_u32(&resp[0], HEALTH_PACKET_VERSION);
-      write_u32(&resp[4], CAN_PACKET_VERSION_HASH);
+      write_u32(resp, CTRL_RESP_MAX, 0U, HEALTH_PACKET_VERSION);
+      write_u32(resp, CTRL_RESP_MAX, 4U, CAN_PACKET_VERSION_HASH);
       resp_len = 8U;
       break;
 

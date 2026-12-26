@@ -51,6 +51,7 @@ separate IRQs for RX and TX.
 #endif
 
 #include "board/libc.h"
+#include "board/stm32h7/assembly.h"
 #include "board/sys/critical.h"
 #include "board/sys/faults.h"
 #include "board/utils.h"

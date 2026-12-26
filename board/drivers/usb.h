@@ -92,7 +92,7 @@ static uint16_t current_int0_alt_setting = 0U;
 // the FIFO is read a word at a time. dest has size bytes, a multiple of 4
 static void USB_ReadPacket(uint8_t *dest, uint32_t size, uint32_t len) {
   for (uint32_t i = 0U; (i < len) && (i < size); i += 4U) {
-    write_u32(&dest[i], USBx_DFIFO(0U));
+    write_u32(dest, size, i, USBx_DFIFO(0U));
   }
 }
 
@@ -109,7 +109,7 @@ static void USB_WritePacket(const uint8_t *src, uint32_t size, uint32_t requeste
   // load the FIFO
   uint32_t pos = 0U;
   while ((pos + 4U) <= len) {
-    USBx_DFIFO(ep) = read_u32(&src[pos]);
+    USBx_DFIFO(ep) = read_u32(src, size, pos);
     pos += 4U;
   }
 
@@ -502,7 +502,7 @@ static void usb_setup(void) {
                 response[2U + (i * 4U) + 3U] = 0U;
               }
 
-              USB_WritePacket(response, response[0], setup.wLength, 0U);
+              USB_WritePacket(response, 2U + (MCU_UID_SIZE * 4U), setup.wLength, 0U);
               break;
             case STRING_OFFSET_ICONFIGURATION:
               USB_WritePacket(string_configuration_desc, sizeof(string_configuration_desc), setup.wLength, 0U);
@@ -710,11 +710,16 @@ static void usb_irqhandler(void) {
     }
 
     if ((USBx_INEP(0U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
-      if ((ep0_txpos < ep0_txlen) && (ep0_txpos < sizeof(ep0_txdata))) {
+      if (ep0_txpos < ep0_txlen) {
         if ((USBx_INEP(0U)->DTXFSTS & USB_OTG_DTXFSTS_INEPTFSAV) >= USBPACKET_MAX_SIZE) {
-          uint32_t len = min_u32(ep0_txlen - ep0_txpos, USBPACKET_MAX_SIZE);
-          USB_WritePacket(&ep0_txdata[ep0_txpos], sizeof(ep0_txdata) - ep0_txpos, len, 0U);
-          ep0_txpos += len;
+          uint8_t packet[USBPACKET_MAX_SIZE] = {0};
+          uint32_t len = 0U;
+          while ((len < USBPACKET_MAX_SIZE) && (ep0_txpos < ep0_txlen) && (ep0_txpos < sizeof(ep0_txdata))) {
+            packet[len] = ep0_txdata[ep0_txpos];
+            ep0_txpos++;
+            len++;
+          }
+          USB_WritePacket(packet, sizeof(packet), len, 0U);
           if (ep0_txpos == ep0_txlen) {
             USBx_DEVICE->DIEPEMPMSK &= ~1U;
             USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;

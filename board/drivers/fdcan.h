@@ -131,7 +131,7 @@ static void process_can(uint8_t can_number) {
           data_len_w += ((dlc_to_len[to_send.data_len_code] % 4U) > 0U) ? 1U : 0U;
           for (uint32_t i = 0U; i < data_len_w; i++) {
             // cppcheck-suppress misra-c2025-18.1 ; at most 64 bytes, from dlc_to_len
-            fifo->data_word[i] = read_u32(&to_send.data[i*4U]);
+            fifo->data_word[i] = read_u32(to_send.data, sizeof(to_send.data), i * 4U);
           }
 
           FDCANx->TXBAR = (1UL << tx_index);
@@ -204,7 +204,7 @@ static void can_rx(uint8_t can_number) {
     data_len_w += ((dlc_to_len[to_push.data_len_code] % 4U) > 0U) ? 1U : 0U;
     for (uint32_t i = 0U; i < data_len_w; i++) {
       // cppcheck-suppress misra-c2025-18.1 ; at most 64 bytes, from dlc_to_len
-      write_u32(&to_push.data[i*4U], fifo->data_word[i]);
+      write_u32(to_push.data, sizeof(to_push.data), i * 4U, fifo->data_word[i]);
     }
     can_set_checksum(&to_push);
 

@@ -10,9 +10,6 @@
 static void set_safety_mode(uint16_t mode, uint16_t param);
 #ifdef ALLOW_DEBUG
 static void self_test_inject(uint8_t test);
-// board/stm32h7/fault_inject.s
-void inject_hardfault(void);
-void inject_stack_overflow(void);
 #endif
 static bool is_car_safety_mode(uint16_t mode);
 
@@ -98,7 +95,7 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
   switch (req->request) {
     // **** 0xa8: get microsecond timer
     case 0xa8:
-      write_u32(resp, microsecond_timer_get());
+      write_u32(resp, CTRL_RESP_MAX, 0U, microsecond_timer_get());
       resp_len = 4U;
       break;
     // **** 0xb0: set IR power
@@ -164,7 +161,7 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
     // **** 0xc4: get interrupt call rate
     case 0xc4:
       if (req->param1 < NUM_INTERRUPTS) {
-        write_u32(resp, interrupts[req->param1].call_rate);
+        write_u32(resp, CTRL_RESP_MAX, 0U, interrupts[req->param1].call_rate);
         resp_len = 4U;
       }
       break;
@@ -239,8 +236,8 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
       break;
     // **** 0xdd: get health and CAN packet versions
     case 0xdd:
-      write_u32(&resp[0], HEALTH_PACKET_VERSION);
-      write_u32(&resp[4], CAN_PACKET_VERSION_HASH);
+      write_u32(resp, CTRL_RESP_MAX, 0U, HEALTH_PACKET_VERSION);
+      write_u32(resp, CTRL_RESP_MAX, 4U, CAN_PACKET_VERSION_HASH);
       resp_len = 8U;
       break;
     // **** 0xde: set can bitrate

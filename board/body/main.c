@@ -7,7 +7,6 @@
 #include "board/drivers/usb.h"
 #include "board/early_init.h"
 #include "board/flash_layout.h"
-#include "board/stm32h7/cpu.h"
 #include "opendbc/safety/safety.h"
 #include "board/drivers/can_common.h"
 #include "board/drivers/fdcan.h"

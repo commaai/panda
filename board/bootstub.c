@@ -27,9 +27,6 @@ static void fault_safe_state(void) {
 }
 #endif
 
-// board/stm32h7/jump_to_app.s
-void jump_to_app(void);
-
 // the version is in the last bytes of the signed area and the signature follows it
 static bool verify_app(void) {
   bool valid = false;
@@ -41,7 +38,7 @@ static bool verify_app(void) {
     (void)SHA_hash(&app[4], (int32_t)len - 4, digest);
 
     // verify version, last bytes in the signed area
-    if ((read_u32(&app[len - 8U]) == VERS_TAG) && (read_u32(&app[len - 4U]) >= MIN_VERSION)) {
+    if ((read_u32(app, APP_FLASH_SIZE, len - 8U) == VERS_TAG) && (read_u32(app, APP_FLASH_SIZE, len - 4U) >= MIN_VERSION)) {
       // verify RSA signature
       valid = RSA_verify(&release_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0;
 
