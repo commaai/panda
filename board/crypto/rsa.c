@@ -135,9 +135,7 @@ static void modpow(const RSAPublicKey* key,
 // Returns true on successful verification, false on failure.
 bool RSA_verify(const RSAPublicKey *key,
                 const uint8_t signature[RSANUMBYTES],
-                uint32_t len,
-                const uint8_t hash[SHA_DIGEST_SIZE],
-                uint32_t hash_len) {
+                const uint8_t hash[SHA_DIGEST_SIZE]) {
     // Expected signature padding bytes. They have no ASN1 prefix that names the hash.
     static const uint8_t sha_padding_1024[RSANUMBYTES] = {
         0x00U, 0x01U, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU,
@@ -160,18 +158,6 @@ bool RSA_verify(const RSAPublicKey *key,
     };
     uint8_t buf[RSANUMBYTES] = {0};
 
-    if (key->len != RSANUMWORDS) {
-        return false;  // Wrong key passed in.
-    }
-
-    if (len != RSANUMBYTES) {
-        return false;  // Wrong input length.
-    }
-
-    if (hash_len != SHA_DIGEST_SIZE) {
-        return false;  // Unsupported hash.
-    }
-
     for (uint32_t i = 0U; i < RSANUMBYTES; ++i) {  // Copy input to local workspace.
         buf[i] = signature[i];
     }
@@ -189,7 +175,5 @@ bool RSA_verify(const RSAPublicKey *key,
         }
     }
 
-    // All checked out OK, unless the exponent is unsupported. It has one value in all keys,
-    // so it can't decide an if.
-    return (key->exponent == 3U) || (key->exponent == 65537U);
+    return true;  // All checked out OK.
 }

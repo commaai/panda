@@ -13,18 +13,14 @@
 #define PULL_DOWN 2
 #endif
 
-#define GPIO_PIN_COUNT 16U
-
 static void set_gpio_mode(GPIO_TypeDef *GPIO, uint32_t pin, uint32_t mode) {
-  if (pin < GPIO_PIN_COUNT) {
-    ENTER_CRITICAL();
-    uint32_t shift = pin * 2U;
-    uint32_t tmp = GPIO->MODER;
-    tmp &= ~(3UL << shift);
-    tmp |= (mode << shift);
-    register_set(&(GPIO->MODER), tmp, (3UL << shift));
-    EXIT_CRITICAL();
-  }
+  ENTER_CRITICAL();
+  uint32_t shift = pin * 2U;
+  uint32_t tmp = GPIO->MODER;
+  tmp &= ~(3UL << shift);
+  tmp |= (mode << shift);
+  register_set(&(GPIO->MODER), tmp, (3UL << shift));
+  EXIT_CRITICAL();
 }
 
 static void set_gpio_output(GPIO_TypeDef *GPIO, uint32_t pin, bool enabled) {
@@ -53,15 +49,13 @@ static void set_gpio_alternate(GPIO_TypeDef *GPIO, uint32_t pin, uint32_t mode) 
 }
 
 static void set_gpio_pullup(GPIO_TypeDef *GPIO, uint32_t pin, uint32_t mode) {
-  if (pin < GPIO_PIN_COUNT) {
-    ENTER_CRITICAL();
-    uint32_t shift = pin * 2U;
-    uint32_t tmp = GPIO->PUPDR;
-    tmp &= ~(3UL << shift);
-    tmp |= (mode << shift);
-    register_set(&(GPIO->PUPDR), tmp, (3UL << shift));
-    EXIT_CRITICAL();
-  }
+  ENTER_CRITICAL();
+  uint32_t shift = pin * 2U;
+  uint32_t tmp = GPIO->PUPDR;
+  tmp &= ~(3UL << shift);
+  tmp |= (mode << shift);
+  register_set(&(GPIO->PUPDR), tmp, (3UL << shift));
+  EXIT_CRITICAL();
 }
 
 static bool get_gpio_input(const GPIO_TypeDef *GPIO, uint32_t pin) {

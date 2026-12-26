@@ -70,11 +70,12 @@ static void hexdump(const uint8_t *a, uint32_t len) {
 // decimal, without leading zeros
 static void putd(uint32_t i) {
   const char c[] = "0123456789";
-  for (uint32_t place = 1000000000U; place > 0U; place /= 10U) {
-    if ((i >= place) || (place == 1U)) {
+  for (uint32_t place = 1000000000U; place > 1U; place /= 10U) {
+    if (i >= place) {
       putch(c[(i / place) % 10U]);
     }
   }
+  putch(c[i % 10U]);
 }
 
 #endif  // BOARD_DRIVERS_DEBUG_H

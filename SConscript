@@ -50,7 +50,6 @@ def get_key_header(name):
 
   r = [
     f"#define {name.upper()}_RSA_KEY {{ \\",
-    f"  .len = 32U, \\",
     f"  .n0inv = {n0inv}U, \\",
     f"  .n = {to_c_uint32(n)}, \\",
     f"  .rr = {to_c_uint32(rr)}, \\",

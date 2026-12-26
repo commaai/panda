@@ -37,7 +37,6 @@
 #define RSANUMWORDS 32U
 
 typedef struct {
-    uint32_t len;             /* Length of n[] in number of uint32_t */
     uint32_t n0inv;           /* -1 / n[0] mod 2^32 */
     uint32_t n[RSANUMWORDS];  /* modulus as little endian array */
     uint32_t rr[RSANUMWORDS]; /* R^2 as little endian array */
@@ -46,8 +45,6 @@ typedef struct {
 
 bool RSA_verify(const RSAPublicKey *key,
                 const uint8_t signature[RSANUMBYTES],
-                uint32_t len,
-                const uint8_t hash[SHA_DIGEST_SIZE],
-                uint32_t hash_len);
+                const uint8_t hash[SHA_DIGEST_SIZE]);
 
 #endif // SYSTEM_CORE_INCLUDE_MINCRYPT_RSA_H_

@@ -144,33 +144,30 @@ static uint16_t spi_process_request(uint16_t n) {
   // n can include filler from the host's reads if we were slow, it's ignored
   const spi_req_header_t req = {
     .endpoint = spi_buf_rx[0],
-    .id = read_u32(spi_buf_rx, SPI_BUF_SIZE, 1U),
+    .id = read_u32(&spi_buf_rx[1]),
     .tx_len = read_u16(&spi_buf_rx[5]),
     .rx_len = read_u16(&spi_buf_rx[7]),
   };
-  uint32_t req_len = SPI_REQ_HEADER_SIZE + (uint32_t)req.tx_len + SPI_CRC_SIZE;
-  bool complete = (req.tx_len <= SPI_REQ_DATA_MAX) && (req_len <= n);
-  uint32_t crc = 0U;
-  if (complete) {
-    crc = read_u32(spi_buf_rx, SPI_BUF_SIZE, req_len - SPI_CRC_SIZE);
-  }
-  bool valid = complete && (crc32(spi_buf_rx, min_u32(req_len - SPI_CRC_SIZE, SPI_BUF_SIZE)) == crc) &&
+  uint16_t tx_len = (uint16_t)min_u32(req.tx_len, SPI_REQ_DATA_MAX);
+  uint32_t crc_pos = SPI_REQ_HEADER_SIZE + (uint32_t)tx_len;
+  uint32_t crc = read_u32(&spi_buf_rx[crc_pos]);
+  bool complete = (req.tx_len == tx_len) && ((crc_pos + SPI_CRC_SIZE) <= n);
+  bool valid = complete && (crc32(spi_buf_rx, crc_pos) == crc) &&
                (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
 
   if (valid && !(handled && (req.id == handled_id) && (crc == handled_crc))) {
     // a new request. a repeat of the last one (same id) gets the same response again
     uint16_t max_data_len = (uint16_t)min_u32((uint32_t)req.rx_len - SPI_RESP_OVERHEAD, SPI_RESP_DATA_MAX);
     uint16_t data_len = 0U;
-    uint16_t tx_len = (uint16_t)min_u32(req.tx_len, SPI_REQ_DATA_MAX);
     bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[SPI_REQ_HEADER_SIZE], tx_len, max_data_len,
                                    &spi_buf_tx[SPI_RESP_HEADER_SIZE], &data_len);
     // like USB, a response is cut off at what the host reads
-    data_len = ack ? (uint16_t)min_u32(data_len, max_data_len) : 0U;
+    uint32_t resp_len = ack ? min_u32(data_len, max_data_len) : 0U;
     spi_buf_tx[0] = ack ? SPI_ACK : SPI_NACK;
-    write_u32(spi_buf_tx, SPI_BUF_SIZE, 1U, req.id);
-    write_u16(&spi_buf_tx[5], data_len);
-    uint32_t len = SPI_RESP_HEADER_SIZE + (uint32_t)data_len;
-    write_u32(spi_buf_tx, SPI_BUF_SIZE, len, crc32(spi_buf_tx, min_u32(len, SPI_BUF_SIZE)));
+    write_u32(&spi_buf_tx[1], req.id);
+    write_u16(&spi_buf_tx[5], (uint16_t)resp_len);
+    uint32_t resp_crc_pos = SPI_RESP_HEADER_SIZE + resp_len;
+    write_u32(&spi_buf_tx[resp_crc_pos], crc32(spi_buf_tx, resp_crc_pos));
     handled = true;
     handled_id = req.id;
     handled_crc = crc;

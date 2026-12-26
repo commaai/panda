@@ -88,64 +88,62 @@ static void update_can_health_pkt(uint8_t can_number, uint32_t ir_reg) {
 // ***************************** CAN *****************************
 // FDFDCANx_IT1 IRQ Handler (TX)
 static void process_can(uint8_t can_number) {
-  if (can_number != 0xffU) {
-    ENTER_CRITICAL();
+  ENTER_CRITICAL();
 
-    FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
-    uint8_t bus_number = bus_num_from_can_num(can_number);
+  FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
+  uint8_t bus_number = bus_num_from_can_num(can_number);
 
-    FDCANx->IR |= FDCAN_IR_TFE; // Clear Tx FIFO Empty flag
+  FDCANx->IR |= FDCAN_IR_TFE; // Clear Tx FIFO Empty flag
 
-    if ((FDCANx->TXFQS & FDCAN_TXFQS_TFQF) == 0U) {
-      CANPacket_t to_send = {0};
-      if (can_pop(can_queues[bus_number], &to_send)) {
-        if (can_check_checksum(&to_send)) {
-          can_health[can_number].total_tx_cnt += 1U;
+  if ((FDCANx->TXFQS & FDCAN_TXFQS_TFQF) == 0U) {
+    CANPacket_t to_send = {0};
+    if (can_pop(can_queues[bus_number], &to_send)) {
+      if (can_check_checksum(&to_send)) {
+        can_health[can_number].total_tx_cnt += 1U;
 
-          // get the index of the next TX FIFO element (0 to FDCAN_TX_FIFO_EL_CNT - 1)
-          uint32_t tx_index = min_u32((FDCANx->TXFQS >> FDCAN_TXFQS_TFQPI_Pos) & 0x1FU, FDCAN_TX_FIFO_EL_CNT - 1U);
-          // only send if we have received a packet
-          canfd_fifo *fifo = &fdcan_ram[can_number].tx_fifo[tx_index];
+        // get the index of the next TX FIFO element (0 to FDCAN_TX_FIFO_EL_CNT - 1)
+        uint32_t tx_index = min_u32((FDCANx->TXFQS >> FDCAN_TXFQS_TFQPI_Pos) & 0x1FU, FDCAN_TX_FIFO_EL_CNT - 1U);
+        // only send if we have received a packet
+        canfd_fifo *fifo = &fdcan_ram[can_number].tx_fifo[tx_index];
 
-          fifo->header[0] = ((uint32_t)to_send.extended << 30) | ((to_send.extended != 0U) ? (uint32_t)to_send.addr : ((uint32_t)to_send.addr << 18));
+        fifo->header[0] = ((uint32_t)to_send.extended << 30) | ((to_send.extended != 0U) ? (uint32_t)to_send.addr : ((uint32_t)to_send.addr << 18));
 
-          // If canfd_auto is set, outgoing packets will be automatically sent as CAN-FD if an incoming CAN-FD packet was seen
-          bool fd = bus_config[can_number].canfd_auto ? bus_config[can_number].canfd_enabled : (to_send.fd > 0U);
-          uint32_t canfd_enabled_header = fd ? (1UL << 21) : 0UL;
+        // If canfd_auto is set, outgoing packets will be automatically sent as CAN-FD if an incoming CAN-FD packet was seen
+        bool fd = bus_config[can_number].canfd_auto ? bus_config[can_number].canfd_enabled : (to_send.fd > 0U);
+        uint32_t canfd_enabled_header = fd ? (1UL << 21) : 0UL;
 
-          uint32_t brs_enabled_header = bus_config[can_number].brs_enabled ? (1UL << 20) : 0UL;
-          fifo->header[1] = ((uint32_t)to_send.data_len_code << 16) | canfd_enabled_header | brs_enabled_header;
+        uint32_t brs_enabled_header = bus_config[can_number].brs_enabled ? (1UL << 20) : 0UL;
+        fifo->header[1] = ((uint32_t)to_send.data_len_code << 16) | canfd_enabled_header | brs_enabled_header;
 
-          uint32_t data_len_w = (GET_LEN(&to_send) + 3U) / 4U;
-          for (uint32_t i = 0U; i < data_len_w; i++) {
-            fifo->data_word[i] = read_u32(to_send.data, sizeof(to_send.data), i * 4U);
-          }
-
-          FDCANx->TXBAR = (1UL << tx_index);
-
-          // Send back to USB
-          CANPacket_t to_push = {0};
-
-          to_push.fd = fd ? 1U : 0U;
-          to_push.returned = 1U;
-          to_push.rejected = 0U;
-          to_push.extended = to_send.extended;
-          to_push.addr = to_send.addr;
-          to_push.bus = bus_number;
-          to_push.data_len_code = to_send.data_len_code;
-          can_copy_data(&to_push, &to_send);
-          can_set_checksum(&to_push);
-
-          rx_buffer_overflow += can_push(&can_rx_q, &to_push) ? 0U : 1U;
-        } else {
-          can_health[can_number].total_tx_checksum_error_cnt += 1U;
+        uint32_t data_len_w = (GET_LEN(&to_send) + 3U) / 4U;
+        for (uint32_t i = 0U; i < data_len_w; i++) {
+          fifo->data_word[i] = read_u32(&to_send.data[i * 4U]);
         }
 
-        refresh_can_tx_slots_available();
+        FDCANx->TXBAR = (1UL << tx_index);
+
+        // Send back to USB
+        CANPacket_t to_push = {0};
+
+        to_push.fd = fd ? 1U : 0U;
+        to_push.returned = 1U;
+        to_push.rejected = 0U;
+        to_push.extended = to_send.extended;
+        to_push.addr = to_send.addr;
+        to_push.bus = bus_number;
+        to_push.data_len_code = to_send.data_len_code;
+        can_copy_data(&to_push, &to_send);
+        can_set_checksum(&to_push);
+
+        rx_buffer_overflow += can_push(&can_rx_q, &to_push) ? 0U : 1U;
+      } else {
+        can_health[can_number].total_tx_checksum_error_cnt += 1U;
       }
+
+      refresh_can_tx_slots_available();
     }
-    EXIT_CRITICAL();
   }
+  EXIT_CRITICAL();
 }
 
 // FDFDCANx_IT0 IRQ Handler (RX and errors)
@@ -185,7 +183,7 @@ static void can_rx(uint8_t can_number) {
 
     uint32_t data_len_w = (GET_LEN(&to_push) + 3U) / 4U;
     for (uint32_t i = 0U; i < data_len_w; i++) {
-      write_u32(to_push.data, sizeof(to_push.data), i * 4U, fifo->data_word[i]);
+      write_u32(&to_push.data[i * 4U], fifo->data_word[i]);
     }
     can_set_checksum(&to_push);
 

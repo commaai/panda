@@ -41,14 +41,14 @@ static bool verify_app(void) {
     SHA_final(&ctx, digest);
 
     // verify version, last bytes in the signed area
-    if ((read_u32(app, APP_FLASH_SIZE, len - 8U) == VERS_TAG) && (read_u32(app, APP_FLASH_SIZE, len - 4U) >= MIN_VERSION)) {
+    if ((read_u32(&app[len - 8U]) == VERS_TAG) && (read_u32(&app[len - 4U]) >= MIN_VERSION)) {
       // verify RSA signature
-      valid = RSA_verify(&release_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE);
+      valid = RSA_verify(&release_rsa_key, &app[len], digest);
 
       // allow debug if built from source
 #ifdef ALLOW_DEBUG
       if (!valid) {
-        valid = RSA_verify(&debug_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE);
+        valid = RSA_verify(&debug_rsa_key, &app[len], digest);
       }
 #endif
     }

@@ -17,7 +17,7 @@ static uint32_t can_packed_len(uint8_t first_byte) {
 static void can_pack_header(const CANPacket_t *packet, uint8_t header[CANPACKET_HEAD_SIZE]) {
   uint32_t addr = ((uint32_t)packet->addr << 3U) | ((uint32_t)packet->extended << 2U) | ((uint32_t)packet->returned << 1U) | (uint32_t)packet->rejected;
   header[0] = (uint8_t)(((uint32_t)packet->data_len_code << 4U) | ((uint32_t)packet->bus << 1U) | (uint32_t)packet->fd);
-  write_u32(header, CANPACKET_HEAD_SIZE, 1U, addr);
+  write_u32(&header[1], addr);
   header[5] = packet->checksum;
 }
 
@@ -32,7 +32,7 @@ static uint32_t can_pack(const CANPacket_t *packet, uint8_t bytes[CANPACKET_SIZE
 }
 
 static void can_unpack(const uint8_t bytes[CANPACKET_SIZE_MAX], CANPacket_t *packet) {
-  uint32_t addr = read_u32(bytes, CANPACKET_HEAD_SIZE, 1U);
+  uint32_t addr = read_u32(&bytes[1]);
   packet->fd = bytes[0] & 0x1U;
   packet->bus = (bytes[0] >> 1U) & 0x7U;
   packet->data_len_code = bytes[0] >> 4U;

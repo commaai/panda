@@ -39,7 +39,7 @@ static uint16_t adc_get_raw(const adc_signal_t *signal) {
 
   // oversampling
   signal->adc->CFGR2 = (((1UL << (uint32_t) signal->oversampling) - 1U) << ADC_CFGR2_OVSR_Pos) | ((uint32_t) signal->oversampling << ADC_CFGR2_OVSS_Pos);
-  signal->adc->CFGR2 |= (signal->oversampling != OVERSAMPLING_1) ? ADC_CFGR2_ROVSE : 0U;
+  signal->adc->CFGR2 |= ADC_CFGR2_ROVSE;
 
   // start conversion
   signal->adc->CR |= ADC_CR_ADSTART;

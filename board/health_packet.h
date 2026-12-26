@@ -19,7 +19,7 @@ static uint32_t put_u16(uint8_t resp[CTRL_RESP_MAX], uint32_t pos, uint16_t val)
 }
 
 static uint32_t put_u32(uint8_t resp[CTRL_RESP_MAX], uint32_t pos, uint32_t val) {
-  write_u32(resp, CTRL_RESP_MAX, pos, val);
+  write_u32(&resp[pos], val);
   return pos + 4U;
 }
 

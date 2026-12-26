@@ -92,10 +92,11 @@ static uint16_t current_int0_alt_setting = 0U;
 
 // packet read and write
 
-// the FIFO is read a word at a time. dest has size bytes, a multiple of 4
-static void USB_ReadPacket(uint8_t *dest, uint32_t size, uint32_t len) {
-  for (uint32_t i = 0U; (i < len) && (i < size); i += 4U) {
-    write_u32(dest, size, i, USBx_DFIFO[0U][0]);
+// the FIFO is read a word at a time, so dest has room for len rounded up to a multiple of 4
+static void USB_ReadPacket(uint8_t *dest, uint32_t len) {
+  uint32_t words = (len + 3U) / 4U;
+  for (uint32_t i = 0U; i < words; i++) {
+    write_u32(&dest[i * 4U], USBx_DFIFO[0U][0]);
   }
 }
 
@@ -110,7 +111,7 @@ static void USB_WritePacket(const uint8_t *src, uint32_t len, uint32_t ep) {
   // load the FIFO
   uint32_t pos = 0U;
   while ((pos + 4U) <= len) {
-    USBx_DFIFO[ep][0] = read_u32(src, len, pos);
+    USBx_DFIFO[ep][0] = read_u32(&src[pos]);
     pos += 4U;
   }
 
@@ -131,7 +132,7 @@ static void USB_WritePacket_EP0(const uint8_t *src, uint32_t len) {
   USB_WritePacket(src, wplen, 0U);
 
   if (wplen < len) {
-    for (uint32_t i = 0U; (i < len) && (i < sizeof(ep0_txdata)); i++) {
+    for (uint32_t i = 0U; i < len; i++) {
       ep0_txdata[i] = src[i];
     }
     ep0_txpos = wplen;
@@ -667,10 +668,10 @@ static void usb_irqhandler(void) {
       uint32_t endpoint = (rxst & USB_OTG_GRXSTSP_EPNUM);
       // the byte count comes from the core and is at most the endpoint's packet size
       uint32_t len = min_u32((rxst & USB_OTG_GRXSTSP_BCNT) >> 4, sizeof(usbdata));
-      USB_ReadPacket(usbdata, sizeof(usbdata), len);
+      USB_ReadPacket(usbdata, len);
       usb_endpoint_write(endpoint, usbdata, len);
     } else if (status == STS_SETUP_UPDT) {
-      USB_ReadPacket(setup_packet, sizeof(setup_packet), sizeof(setup_packet));
+      USB_ReadPacket(setup_packet, sizeof(setup_packet));
     } else {
       // status is neither STS_DATA_UPDT or STS_SETUP_UPDT, skip
     }
