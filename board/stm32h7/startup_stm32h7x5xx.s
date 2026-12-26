@@ -122,6 +122,14 @@ Default_Handler:
   b  HardFault_Handler
   .size  Default_Handler, .-Default_Handler
 
+/* an undefined instruction, for what must not go on: the HardFault is recorded and resets */
+    .section  .text.raise_hardfault,"ax",%progbits
+  .global  raise_hardfault
+  .type  raise_hardfault, %function
+raise_hardfault:
+  udf  #255
+  .size  raise_hardfault, .-raise_hardfault
+
 /* these pass the exception frame to board/early_init.h, before anything is pushed */
     .section  .text.NMI_Handler,"ax",%progbits
   .type  NMI_Handler, %function

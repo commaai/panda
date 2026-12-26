@@ -8,6 +8,8 @@ wait_for_interrupt
 # board/stm32h7/jump_to_image.s, the other image starts anew with its own stack
 jump_to_image
 
+# board/stm32h7/startup_stm32h7x5xx.s
+raise_hardfault
+
 # board/stm32h7/fault_inject.s
-inject_hardfault
 inject_stack_overflow

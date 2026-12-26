@@ -11,8 +11,10 @@ void wait_for_interrupt(void);
 // jump_to_image.s
 void jump_to_image(const uint32_t vectors[]);
 
+// startup_stm32h7x5xx.s
+void raise_hardfault(void);
+
 // fault_inject.s
-void inject_hardfault(void);
 void inject_stack_overflow(void);
 
 #endif  // BOARD_STM32H7_ASSEMBLY_H

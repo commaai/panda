@@ -299,7 +299,7 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
       break;
     // **** 0xeb: inject HardFault, for testing
     case 0xeb:
-      inject_hardfault();
+      raise_hardfault();
       break;
     // **** 0xec: inject NMI, for testing
     case 0xec:

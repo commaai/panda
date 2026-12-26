@@ -86,10 +86,12 @@ static void handle_interrupt(IRQn_Type irq_type){
 #endif
 
   interrupts[irq_type].call_counter++;
-  // init_interrupts sets all handlers at the start of main, before any interrupt is enabled
   void (*handler)(void) = interrupts[irq_type].handler;
   if (handler != NULL) {
     handler();
+  } else {
+    // init_interrupts sets all handlers before any interrupt is enabled, so the table is damaged
+    raise_hardfault();
   }
 
   // Check that the interrupts don't fire too often

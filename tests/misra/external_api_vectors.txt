@@ -226,5 +226,5 @@ stack_guard_address
 enable_fpu
 wait_for_interrupt
 jump_to_image
-inject_hardfault
+raise_hardfault
 inject_stack_overflow
