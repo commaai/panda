@@ -125,5 +125,7 @@ extern void (*const bootloader_reset_vector)(void);
 
 // Addresses as numbers, for the registers that hold more than the address. The linker script stores them in flash
 extern const uint32_t vector_table_address;
+extern const uint32_t safety_start_address;
+extern const uint32_t stack_guard_address;
 
 #endif  // BOARD_STM32H7_PERIPHERAL_MAP_H

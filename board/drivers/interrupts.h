@@ -41,9 +41,10 @@ static inline void nvic_check(void) {
   }
   // nothing sets a priority, all IRQs stay at 0
   for (uint8_t i = 0U; i < 240U; i++) {
-    // cppcheck-suppress misra-c2025-13.5 ; reading a priority has no side effect
-    if ((diff == 0U) && (NVIC->IP[i] != 0U)) {
-      first = 0x100U + (uint32_t)i;
+    if (diff == 0U) {
+      if (NVIC->IP[i] != 0U) {
+        first = 0x100U + (uint32_t)i;
+      }
     }
     diff |= NVIC->IP[i];
   }

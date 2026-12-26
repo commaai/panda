@@ -369,9 +369,9 @@ ram_test_startup:
   .section .rodata.ram_test_regions
   .align 2
 ram_test_regions:
-  .word dtcmram_start, dtcmram_end
-  .word axisram_start, axisram_end
-  .word itcmram_start, itcmram_end
-  .word sram12_start, sram12_end
-  .word sram4_start, sram4_end
+  .word dtcmram, dtcmram_end
+  .word axisram, axisram_end
+  .word itcmram, itcmram_end
+  .word sram12, sram12_end
+  .word sram4, sram4_end
   .word 0, 0

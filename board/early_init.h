@@ -71,7 +71,10 @@ extern uint32_t fault_cfsr;
 extern uint32_t fault_addr;
 extern uint32_t fault_pc;
 
-// cppcheck-suppress-begin [misra-c2025-dir-1.2, misra-c2025-8.4] ; only called by the vector table, through inline assembly
+// NMI_Handler and HardFault_Handler in startup_stm32h7x5xx.s come here with the stack pointer they got
+_Noreturn void nmi_record(const uint32_t frame[8]);
+_Noreturn void hardfault_record(const uint32_t frame[8]);
+
 // frame is the stacked r0-r3, r12, lr, pc and xpsr, panda only runs on the MSP
 static _Noreturn void fault_record(uint32_t cookie, const uint32_t frame[8]) {
   fault_cookie = cookie;
@@ -84,22 +87,12 @@ static _Noreturn void fault_record(uint32_t cookie, const uint32_t frame[8]) {
   NVIC_SystemReset();
 }
 
-__attribute__((used)) static _Noreturn void nmi_record(const uint32_t frame[8]) {
+_Noreturn void nmi_record(const uint32_t frame[8]) {
   fault_record(NMI_COOKIE, frame);
 }
 
-__attribute__((used)) static _Noreturn void hardfault_record(const uint32_t frame[8]) {
+_Noreturn void hardfault_record(const uint32_t frame[8]) {
   fault_record(HARDFAULT_COOKIE, frame);
 }
-
-// naked to read the frame before anything is pushed
-__attribute__((naked)) void NMI_Handler(void) {
-  __asm volatile ("mrs r0, msp\n b nmi_record");
-}
-
-__attribute__((naked)) void HardFault_Handler(void) {
-  __asm volatile ("mrs r0, msp\n b hardfault_record");
-}
-// cppcheck-suppress-end [misra-c2025-dir-1.2, misra-c2025-8.4]
 
 #endif  // BOARD_EARLY_INIT_H
