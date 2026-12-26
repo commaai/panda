@@ -5,7 +5,8 @@
 
 // places an object in a linker section, for buffers that must live in a RAM region other than the DTCM.
 // These sections are NOLOAD and the startup code doesn't clear them: an initializer there has to be zero, which is what
-// ram_test_startup leaves in all of the RAM
+// ram_test_startup leaves in all of the RAM. The bootstubs have no RAM test: there these buffers start with what was in
+// RAM, whatever their initializer says, and must be written before they are read
 // cppcheck-suppress-macro misra-c2025-dir-1.2 ; ISO C has no way to choose the section of an object
 #define SECTION(name) __attribute__((section(name)))
 

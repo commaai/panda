@@ -11,7 +11,7 @@ misra-c2025-11.4
 misra-c2025-8.9:*/board/boards/*.h
 #
 # Advisory: these structs are the bytes sent to and from the host, which includes the same headers. Packed keeps
-# the layout that the host already uses, and the versions reported to it are hashes of these files.
+# the layout that the host already uses. The health packet version reported to it is a hash of health.h.
 misra-c2025-dir-1.2:*/board/health.h
 misra-c2025-dir-1.2:*/board/comms_definitions.h
 #

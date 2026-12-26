@@ -168,11 +168,11 @@ static uint8_t calculate_checksum(const uint8_t *dat, uint32_t len) {
 
 void can_set_checksum(CANPacket_t *packet) {
   packet->checksum = 0U;
-  packet->checksum = calculate_checksum((uint8_t *) packet, CANPACKET_HEAD_SIZE + GET_LEN(packet));
+  packet->checksum = calculate_checksum((uint8_t *) packet, CANPACKET_HEAD_SIZE + (uint32_t)GET_LEN(packet));
 }
 
 static bool can_check_checksum(CANPacket_t *packet) {
-  return (calculate_checksum((uint8_t *) packet, CANPACKET_HEAD_SIZE + GET_LEN(packet)) == 0U);
+  return (calculate_checksum((uint8_t *) packet, CANPACKET_HEAD_SIZE + (uint32_t)GET_LEN(packet)) == 0U);
 }
 
 static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook) {

@@ -35,6 +35,9 @@ misra-c2025-14.3:*/board/drivers/usb.h
 misra-c2025-14.3:*/board/drivers/interrupts.h
 misra-c2025-2.2:*/board/drivers/interrupts.h
 #
+# Required: only the panda app has the request that sets the ADC offset for testing (ALLOW_DEBUG)
+misra-c2025-2.2:*/board/drivers/harness.h
+#
 # Required: the bootstubs drop CAN data from the host
 misra-c2025-2.2:*/board/drivers/usb.h
 #
@@ -62,6 +65,7 @@ misra-c2025-2.5:*/board/stm32h7/stm32h7_config.h
 misra-c2025-2.5:*/board/sys/sys.h
 misra-c2025-8.9:*/board/drivers/can_common.h
 misra-c2025-8.9:*/board/drivers/fdcan.h
+misra-c2025-8.9:*/board/drivers/harness.h
 misra-c2025-8.9:*/board/drivers/spi.h
 misra-c2025-8.9:*/board/stm32h7/lladc.h
 misra-c2025-8.9:*/board/sys/faults.h

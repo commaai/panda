@@ -40,14 +40,17 @@ misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG --external-api $DIR/external_api.txt
 # the other builds use a part of the headers they share with board/main.c
 SHARED="--suppressions-list $DIR/suppressions_builds.txt"
 BOOTSTUB="--suppressions-list $DIR/suppressions_crypto.txt $PANDA_DIR/board/bootstub.c $PANDA_DIR/board/crypto/rsa.c $PANDA_DIR/board/crypto/sha.c"
-printf "\n${GREEN}** BODY H7 CODE **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx -DPANDA_BODY $SHARED --suppressions-list $DIR/suppressions_generated.txt \
-      --external-api $DIR/external_api_body.txt $PANDA_DIR/board/body/main.c
-printf "\n${GREEN}** PANDA H7 BOOTSTUB **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB $SHARED --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
-printf "\n${GREEN}** BODY H7 BOOTSTUB **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB -DPANDA_BODY $SHARED --suppressions-list $DIR/suppressions_body_bootstub.txt \
-      --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
+# scons builds all of them with ALLOW_DEBUG, except for a release
+for DEBUG in "" "-DALLOW_DEBUG"; do
+  printf "\n${GREEN}** BODY H7 CODE ${DEBUG:+with ALLOW_DEBUG }**${NC}\n"
+  misra -DSTM32H7 -DSTM32H725xx -DPANDA_BODY $DEBUG $SHARED --suppressions-list $DIR/suppressions_generated.txt \
+        --external-api $DIR/external_api_body.txt $PANDA_DIR/board/body/main.c
+  printf "\n${GREEN}** PANDA H7 BOOTSTUB ${DEBUG:+with ALLOW_DEBUG }**${NC}\n"
+  misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB $DEBUG $SHARED --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
+  printf "\n${GREEN}** BODY H7 BOOTSTUB ${DEBUG:+with ALLOW_DEBUG }**${NC}\n"
+  misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB -DPANDA_BODY $DEBUG $SHARED --suppressions-list $DIR/suppressions_body_bootstub.txt \
+        --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
+done
 
 if [ "$FAILED" -ne 0 ]; then
   exit 1

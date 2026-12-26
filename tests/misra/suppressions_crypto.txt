@@ -1,7 +1,7 @@
 # Deviations for the bootstub's signature check: the SHA-1 and RSA of Android's mincrypt, adopted code that has verified
 # every boot in the field, and the keys that SConscript generates for it. It's kept as it is, since a mistake in a rewrite
-# lets unsigned firmware run or stops devices from booting. The changes to it are initializers, for rule 9.1, which is
-# mandatory. No mandatory rule is listed, and every rule that isn't listed is checked.
+# lets unsigned firmware run or stops devices from booting. The changes to it are initializers, for rule 9.1, and the
+# size of SHA_hash's digest parameter, for rule 21.18. Both rules are mandatory and neither changes what it computes. No mandatory rule is listed, and every rule that isn't listed is checked.
 #
 # Required: how it's written: types without U suffixes and casts, single statement bodies without braces, names used twice
 misra-c2025-5.3:*/board/crypto/*
