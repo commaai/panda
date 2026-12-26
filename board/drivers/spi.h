@@ -148,7 +148,7 @@ static uint16_t spi_process_request(uint16_t n) {
   bool valid = false;
   if (complete) {
     crc = read_u32(spi_buf_rx, SPI_BUF_SIZE, req_len - SPI_CRC_SIZE);
-    valid = (crc32(spi_buf_rx, req_len - SPI_CRC_SIZE) == crc) &&
+    valid = (crc32(spi_buf_rx, SPI_BUF_SIZE, req_len - SPI_CRC_SIZE) == crc) &&
             (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
   }
 
@@ -156,7 +156,8 @@ static uint16_t spi_process_request(uint16_t n) {
     // a new request. a repeat of the last one (same id) gets the same response again
     uint16_t max_data_len = (uint16_t)min_u32((uint32_t)req.rx_len - SPI_RESP_OVERHEAD, SPI_RESP_DATA_MAX);
     uint16_t data_len = 0U;
-    bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[SPI_REQ_HEADER_SIZE], req.tx_len, max_data_len,
+    uint16_t tx_len = (uint16_t)min_u32(req.tx_len, SPI_REQ_DATA_MAX);
+    bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[SPI_REQ_HEADER_SIZE], tx_len, max_data_len,
                                    &spi_buf_tx[SPI_RESP_HEADER_SIZE], &data_len);
     // like USB, a response is cut off at what the host reads
     data_len = ack ? (uint16_t)min_u32(data_len, max_data_len) : 0U;
@@ -164,7 +165,7 @@ static uint16_t spi_process_request(uint16_t n) {
     write_u32(spi_buf_tx, SPI_BUF_SIZE, 1U, req.id);
     write_u16(&spi_buf_tx[5], data_len);
     uint32_t len = SPI_RESP_HEADER_SIZE + (uint32_t)data_len;
-    write_u32(spi_buf_tx, SPI_BUF_SIZE, len, crc32(spi_buf_tx, len));
+    write_u32(spi_buf_tx, SPI_BUF_SIZE, len, crc32(spi_buf_tx, SPI_BUF_SIZE, len));
     handled = true;
     handled_id = req.id;
     handled_crc = crc;

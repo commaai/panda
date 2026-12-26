@@ -712,14 +712,13 @@ static void usb_irqhandler(void) {
     if ((USBx_INEP(0U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
       if (ep0_txpos < ep0_txlen) {
         if ((USBx_INEP(0U)->DTXFSTS & USB_OTG_DTXFSTS_INEPTFSAV) >= USBPACKET_MAX_SIZE) {
-          uint8_t packet[USBPACKET_MAX_SIZE] = {0};
           uint32_t len = 0U;
           while ((len < USBPACKET_MAX_SIZE) && (ep0_txpos < ep0_txlen) && (ep0_txpos < sizeof(ep0_txdata))) {
-            packet[len] = ep0_txdata[ep0_txpos];
+            response[len] = ep0_txdata[ep0_txpos];
             ep0_txpos++;
             len++;
           }
-          USB_WritePacket(packet, sizeof(packet), len, 0U);
+          USB_WritePacket(response, sizeof(response), len, 0U);
           if (ep0_txpos == ep0_txlen) {
             USBx_DEVICE->DIEPEMPMSK &= ~1U;
             USBx_OUTEP(0U)->DOEPCTL |= USB_OTG_DOEPCTL_CNAK;
