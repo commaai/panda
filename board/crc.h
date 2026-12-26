@@ -20,6 +20,7 @@ static void crc32_init(void) {
 FLASH_LINE_ALIGNED static uint32_t crc32_update(uint32_t crc, const uint8_t *dat, uint32_t len) {
   uint32_t ret = crc;
   for (uint32_t i = 0U; i < len; i++) {
+    // cppcheck-suppress misra-c2025-18.1 ; len is the size of dat, the callers bound it by the SPI buffers and the app flash
     ret = crc32_table[(ret ^ dat[i]) & 0xFFU] ^ (ret >> 8U);
   }
   return ret;

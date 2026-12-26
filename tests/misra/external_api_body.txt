@@ -24,8 +24,6 @@ memcpy
 microsecond_timer_get
 
 # called by the CAN tests through tests/libpanda
-can_pop
-can_push
 can_set_checksum
 can_slots_empty
 comms_can_read

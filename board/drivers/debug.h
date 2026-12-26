@@ -63,6 +63,7 @@ static void hexdump(const uint8_t *a, int32_t len) {
     if ((i != 0) && ((i % 16) == 0)) {
       print("\n");
     }
+    // cppcheck-suppress misra-c2025-18.1 ; the one caller passes the 12 bytes of the UID, in flash at UID_BASE
     puthx(a[i], 2U);
     print(" ");
   }

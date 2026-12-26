@@ -55,26 +55,22 @@ int main(void) {
 
   // compute SHA hash
   uint8_t digest[SHA_DIGEST_SIZE] = {0};
-  // cppcheck-suppress [misra-c2025-1.3, misra-c2025-18.1] ; len is checked above, app_start covers the whole app
   (void)SHA_hash(&app[4], (int32_t)len - 4, digest);
 
   // verify version, last bytes in the signed area
   uint32_t vers[2] = {0};
-  // cppcheck-suppress misra-c2025-18.1 ; len is checked above, app_start covers the whole app
   (void)memcpy(vers, &app[len - sizeof(vers)], sizeof(vers));
   if ((vers[0] != VERS_TAG) || (vers[1] < MIN_VERSION)) {
     goto fail;
   }
 
   // verify RSA signature
-  // cppcheck-suppress misra-c2025-18.1 ; len is checked above, app_start covers the whole app
   if (RSA_verify(&release_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0) {
     goto good;
   }
 
   // allow debug if built from source
 #ifdef ALLOW_DEBUG
-  // cppcheck-suppress misra-c2025-18.1 ; len is checked above, app_start covers the whole app
   if (RSA_verify(&debug_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0) {
     goto good;
   }

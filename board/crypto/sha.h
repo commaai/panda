@@ -34,15 +34,15 @@ extern "C" {
 
 typedef HASH_CTX SHA_CTX;
 
+#define SHA_DIGEST_SIZE 20
+
 void SHA_init(SHA_CTX* ctx);
 void SHA_update(SHA_CTX* ctx, const void* data, int len);
 const uint8_t* SHA_final(SHA_CTX* ctx);
 
 // Convenience method. Returns digest address.
 // NOTE: *digest needs to hold SHA_DIGEST_SIZE bytes.
-const uint8_t* SHA_hash(const void* data, int len, uint8_t* digest);
-
-#define SHA_DIGEST_SIZE 20
+const uint8_t* SHA_hash(const void* data, int len, uint8_t digest[SHA_DIGEST_SIZE]);
 
 #ifdef __cplusplus
 }

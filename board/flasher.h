@@ -13,7 +13,7 @@ static uint32_t *prog_ptr = NULL;
 static bool unlocked = false;
 
 // cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
-int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
+int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
   int32_t resp_len = 0xc;
 
@@ -128,8 +128,10 @@ void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
     // nothing to write to before the unlock or past the end of the flash
     if ((prog_ptr != NULL) && ((uint32_t)prog_ptr < (APP_START_ADDRESS + APP_FLASH_SIZE))) {
       uint32_t word;
+      // cppcheck-suppress misra-c2025-18.1 ; i is less than len / 4, data has len bytes
       BYTE_ARRAY_TO_WORD(word, &data[i * 4U]);
       flash_write_word(prog_ptr, word);
+      // cppcheck-suppress misra-c2025-18.1 ; checked above, it stays in the app flash or is one past its end
       prog_ptr++;
     }
   }

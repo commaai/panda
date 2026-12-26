@@ -78,7 +78,7 @@ extern uint32_t fault_pc;
 
 // cppcheck-suppress-begin [misra-c2025-dir-1.2, misra-c2025-8.4] ; only called by the vector table, through inline assembly
 // frame is the stacked r0-r3, r12, lr, pc and xpsr, panda only runs on the MSP
-static _Noreturn void fault_record(uint32_t cookie, const uint32_t *frame) {
+static _Noreturn void fault_record(uint32_t cookie, const uint32_t frame[8]) {
   fault_cookie = cookie;
   if (cookie == HARDFAULT_COOKIE) {
     fault_cfsr = SCB->CFSR;
@@ -89,11 +89,11 @@ static _Noreturn void fault_record(uint32_t cookie, const uint32_t *frame) {
   NVIC_SystemReset();
 }
 
-__attribute__((used)) static _Noreturn void nmi_record(const uint32_t *frame) {
+__attribute__((used)) static _Noreturn void nmi_record(const uint32_t frame[8]) {
   fault_record(NMI_COOKIE, frame);
 }
 
-__attribute__((used)) static _Noreturn void hardfault_record(const uint32_t *frame) {
+__attribute__((used)) static _Noreturn void hardfault_record(const uint32_t frame[8]) {
   fault_record(HARDFAULT_COOKIE, frame);
 }
 

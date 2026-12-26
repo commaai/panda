@@ -12,7 +12,7 @@ void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
 }
 
 // cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
-int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
+int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
   uint32_t resp_len = 0;
 

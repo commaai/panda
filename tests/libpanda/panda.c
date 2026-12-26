@@ -17,7 +17,15 @@ static void mpu_safety_close(void) { }
 #include "boards/board_declarations.h"
 #include "opendbc/safety/safety.h"
 #include "main_definitions.h"
+
+// static in the firmware, so MISRA's 19.1 can be checked for all of their callers. The tests call them by these names
+#define can_pop firmware_can_pop
+#define can_push firmware_can_push
 #include "drivers/can_common.h"
+#undef can_pop
+#undef can_push
+bool can_pop(can_ring *q, CANPacket_t *elem) { return firmware_can_pop(q, elem); }
+bool can_push(can_ring *q, const CANPacket_t *elem) { return firmware_can_push(q, elem); }
 
 can_ring *rx_q = &can_rx_q;
 can_ring *tx1_q = &can_tx1_q;

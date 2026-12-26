@@ -77,9 +77,11 @@ static bool self_test_injected(uint8_t test) {
 }
 #endif
 
-// board/stm32h7/self_test.s
-uint32_t cpu_test(void);
-uint32_t fpu_test(void);
+// board/stm32h7/self_test.s, which calls nothing
+// cppcheck-suppress-macro misra-c2025-dir-1.2 ; ISO C has no way to say that a function doesn't call back into the program
+#define CALLS_NOTHING __attribute__((leaf))
+uint32_t cpu_test(void) CALLS_NOTHING;
+uint32_t fpu_test(void) CALLS_NOTHING;
 
 static bool cpu_fpu_ok(void) {
   bool cpu_ok = cpu_test() == SELF_TEST_PASS;
@@ -261,10 +263,13 @@ static bool flash_test_next(uint32_t *crc_out) {
   static uint32_t crc = 0xFFFFFFFFU;
   bool ok = true;
   uint32_t len = flash_crc_len();
-  uint32_t n = min_u32(FLASH_CRC_CHUNK, len - offset);
-  // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
-  crc = crc32_update(crc, &((const uint8_t *)app_start)[offset], n);
-  offset += n;
+  // the length is in the flash under test, so it can change during a pass
+  if (offset < len) {
+    uint32_t n = min_u32(FLASH_CRC_CHUNK, len - offset);
+    // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
+    crc = crc32_update(crc, &((const uint8_t *)app_start)[offset], n);
+    offset += n;
+  }
   if (offset >= len) {
 #ifdef ALLOW_DEBUG
     crc ^= flash_crc_flip;

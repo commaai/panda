@@ -43,11 +43,12 @@ static can_ring can_tx3_q = { .w_ptr = 0U, .r_ptr = 0U, .fifo_size = CAN_TX_BUFF
 static can_ring *const can_queues[PANDA_CAN_CNT] = {&can_tx1_q, &can_tx2_q, &can_tx3_q};
 
 // ********************* interrupt safe queue *********************
-bool can_pop(can_ring *q, CANPacket_t *elem) {
+static bool can_pop(can_ring *q, CANPacket_t *elem) {
   bool ret = false;
 
   ENTER_CRITICAL();
   if (q->w_ptr != q->r_ptr) {
+    // cppcheck-suppress misra-c2025-18.1 ; r_ptr wraps at fifo_size below, the size of elems, and nothing else sets it but can_clear to 0
     *elem = q->elems[q->r_ptr];
     if ((q->r_ptr + 1U) == q->fifo_size) {
       q->r_ptr = 0;
@@ -61,7 +62,7 @@ bool can_pop(can_ring *q, CANPacket_t *elem) {
   return ret;
 }
 
-bool can_push(can_ring *q, const CANPacket_t *elem) {
+static bool can_push(can_ring *q, const CANPacket_t *elem) {
   bool ret = false;
   uint32_t next_w_ptr;
 
@@ -72,6 +73,7 @@ bool can_push(can_ring *q, const CANPacket_t *elem) {
     next_w_ptr = q->w_ptr + 1U;
   }
   if (next_w_ptr != q->r_ptr) {
+    // cppcheck-suppress misra-c2025-18.1 ; w_ptr wraps at fifo_size above, the size of elems, and nothing else sets it but can_clear to 0
     q->elems[q->w_ptr] = *elem;
     q->w_ptr = next_w_ptr;
     ret = true;

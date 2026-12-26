@@ -28,7 +28,8 @@ static inline void assert_fatal(bool condition, const char *msg) {
 // GCC emits calls to memset and memcpy for struct copies and initializers, even with -fno-builtin.
 // They keep the standard names and signatures, so their void pointers become byte and word pointers.
 // Nothing in them can bound the pointers: like the standard's, they rely on the size the caller passes.
-// cppcheck-suppress-begin [misra-c2025-dir-4.6, misra-c2025-5.10, misra-c2025-11.3, misra-c2025-11.5, misra-c2025-1.3, misra-c2025-18.1, misra-c2025-8.3, misra-c2025-8.5] ; the standard functions GCC calls, crypto/sha.c declares memcpy itself
+// The bytes that memcpy copies can be those of an address (18.6): it copies values, and doesn't keep an address itself.
+// cppcheck-suppress-begin [misra-c2025-dir-4.6, misra-c2025-5.10, misra-c2025-11.3, misra-c2025-11.5, misra-c2025-18.1, misra-c2025-8.3, misra-c2025-8.5, misra-c2025-18.6] ; the standard functions GCC calls, crypto/sha.c declares memcpy itself
 void *memset(void *str, int c, size_t n);
 void *memcpy(void *dest, const void *src, size_t len);
 
@@ -77,12 +78,11 @@ void *memcpy(void *dest, const void *src, size_t len) {
   }
   return dest;
 }
-// cppcheck-suppress-end [misra-c2025-dir-4.6, misra-c2025-5.10, misra-c2025-11.3, misra-c2025-11.5, misra-c2025-1.3, misra-c2025-18.1, misra-c2025-8.3, misra-c2025-8.5]
+// cppcheck-suppress-end [misra-c2025-dir-4.6, misra-c2025-5.10, misra-c2025-11.3, misra-c2025-11.5, misra-c2025-18.1, misra-c2025-8.3, misra-c2025-8.5, misra-c2025-18.6]
 
 static inline bool bytes_equal(const uint8_t *a, const uint8_t *b, uint32_t len) {
   bool equal = true;
   for (uint32_t i = 0U; (i < len) && equal; i++) {
-    // cppcheck-suppress misra-c2025-18.1 ; len is the size of both, the caller passes it
     equal = (a[i] == b[i]);
   }
   return equal;

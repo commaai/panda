@@ -40,8 +40,6 @@ typedef struct {
 
 // ********************* interrupt safe queue *********************
 // not static, tests/libpanda calls these
-bool can_pop(can_ring *q, CANPacket_t *elem);
-bool can_push(can_ring *q, const CANPacket_t *elem);
 uint32_t can_slots_empty(const can_ring *q);
 void can_set_checksum(CANPacket_t *packet);
 

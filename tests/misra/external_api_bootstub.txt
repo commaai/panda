@@ -20,8 +20,6 @@ memcpy
 
 # external in the apps, where opendbc's safety code and the CAN tests use them
 microsecond_timer_get
-can_pop
-can_push
 can_set_checksum
 can_slots_empty
 comms_can_read

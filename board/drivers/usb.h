@@ -119,6 +119,7 @@ static void USB_WritePacket(const void *src, uint32_t len, uint32_t ep) {
   USBx_INEP(ep)->DIEPCTL |= (USB_OTG_DIEPCTL_CNAK | USB_OTG_DIEPCTL_EPENA);
 
   // load the FIFO
+  // cppcheck-suppress-begin misra-c2025-18.1 ; the callers bound len by the size of src, whatever length the host asks for
   if (src != NULL) {
     const uint32_t *src_copy = (const uint32_t *)src;
     for (uint32_t i = 0; i < (len / 4U); i++) {
@@ -136,6 +137,7 @@ static void USB_WritePacket(const void *src, uint32_t len, uint32_t ep) {
       USBx_DFIFO(ep) = tail;
     }
   }
+  // cppcheck-suppress-end misra-c2025-18.1
 }
 
 // IN EP 0 TX FIFO has a max size of 127 bytes (much smaller than the rest)
@@ -500,6 +502,7 @@ static void usb_setup(void) {
 
               // 96 bits = 12 bytes
               for (int32_t i = 0; i < 12; i++){
+                // cppcheck-suppress misra-c2025-18.1 ; the UID is 12 bytes, in flash at UID_BASE
                 uint8_t cc = ((uint8_t *)UID_BASE)[i];
                 response[2 + (i * 4)] = (uint8_t)to_hex_char((cc >> 4) & 0xFU);
                 response[2 + (i * 4) + 1] = 0U;
@@ -708,6 +711,7 @@ static void usb_irqhandler(void) {
       if ((ep0_txlen != 0U) && ((USBx_INEP(0U)->DTXFSTS & USB_OTG_DTXFSTS_INEPTFSAV) >= 0x40U)) {
         uint32_t len = min_u32(ep0_txlen, 0x40U);
         USB_WritePacket(ep0_txdata, len, 0);
+        // cppcheck-suppress misra-c2025-18.1 ; len is at most ep0_txlen, what is left at ep0_txdata
         ep0_txdata = &ep0_txdata[len];
         ep0_txlen -= len;
         if (ep0_txlen == 0U) {

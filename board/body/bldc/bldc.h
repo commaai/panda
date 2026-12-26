@@ -238,7 +238,7 @@ static void bldc_step(void) {
     return;
   }
 
-  // cppcheck-suppress-begin [misra-c2025-10.1, misra-c2025-1.3] ; ADC values are 16 bits, and GCC shifts arithmetically, the current scale includes its rounding down
+  // cppcheck-suppress-begin misra-c2025-10.1 ; ADC values are 16 bits, and GCC shifts arithmetically, the current scale includes its rounding down
   // Get Left motor currents
   curL_phaA = (int16_t)(((int32_t)offsetrlA - (int32_t)adc_get_raw(&adc_curL_phaA)) >> 5);
   curL_phaC = (int16_t)(((int32_t)offsetrlC - (int32_t)adc_get_raw(&adc_curL_phaC)) >> 5);
@@ -248,7 +248,7 @@ static void bldc_step(void) {
   curR_phaA = (int16_t)(((int32_t)offsetrrA - (int32_t)adc_get_raw(&adc_curR_phaA)) >> 5);
   curR_phaC = (int16_t)(((int32_t)offsetrrC - (int32_t)adc_get_raw(&adc_curR_phaC)) >> 5);
   curR_DC   = (int16_t)(((int32_t)offsetdcr - (int32_t)adc_get_raw(&adc_curR_DC)) >> 4);
-  // cppcheck-suppress-end [misra-c2025-10.1, misra-c2025-1.3]
+  // cppcheck-suppress-end misra-c2025-10.1
 
   // Safety: Don't enable if offsets are bogus (e.g. ADC failed)
   // cppcheck-suppress misra-c2025-13.5 ; reading the flag has no side effect

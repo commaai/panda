@@ -73,6 +73,7 @@ static void handle_interrupt(IRQn_Type irq_type){
   EXIT_CRITICAL();
 
   interrupts[irq_type].call_counter++;
+  // cppcheck-suppress misra-c2025-1.3 ; init_interrupts sets all handlers at the start of main, before any interrupt is enabled
   interrupts[irq_type].handler();
 
   // Check that the interrupts don't fire too often

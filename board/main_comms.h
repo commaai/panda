@@ -10,6 +10,9 @@ static void self_test_inject(uint8_t test);
 #endif
 static bool is_car_safety_mode(uint16_t mode);
 
+// kbps multiplied by 10, the bit timing is computed with a division by the speed
+#define CAN_SPEED_MIN 100U
+
 // ********************* Globals **********************
 // main.c's state that the health packet reports or the control requests set
 static uint32_t uptime_cnt = 0;
@@ -28,7 +31,7 @@ _Static_assert(sizeof(struct health_t) <= USBPACKET_MAX_SIZE, "health packet mus
 _Static_assert(sizeof(can_health_t) <= USBPACKET_MAX_SIZE, "CAN health packet must fit in one USB packet");
 _Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in one USB packet");
 
-static uint32_t get_health_pkt(uint8_t *resp) {
+static uint32_t get_health_pkt(uint8_t resp[CTRL_RESP_MAX]) {
   struct health_t health = {0};
 
   health.uptime_pkt = uptime_cnt;
@@ -60,10 +63,8 @@ static uint32_t get_health_pkt(uint8_t *resp) {
   health.fault_status_pkt = fault_status;
   health.faults_pkt = faults;
 
-  // cppcheck-suppress-begin misra-c2025-1.3 ; a share of the time, from 0 to 1
   float interrupt_load_scaled = (clamp_f32(interrupt_load, 0.0f, 1.0f) * 255.0f) + 0.5f;
   health.interrupt_load_pkt = (uint8_t)interrupt_load_scaled;
-  // cppcheck-suppress-end misra-c2025-1.3
 
   health.fan_power = fan_state.power;
 
@@ -98,7 +99,7 @@ static void __attribute__((noinline)) stack_guard_hit(void) {
 #endif
 
 // cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
-int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
+int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
   // kbps multiplied by 10
   static const uint32_t speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U};
@@ -259,7 +260,8 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
     }
     // **** 0xde: set can bitrate
     case 0xde:
-      if ((req->param1 < PANDA_CAN_CNT) && is_speed_valid(req->param2, speeds, sizeof(speeds)/sizeof(speeds[0]))) {
+      if ((req->param1 < PANDA_CAN_CNT) && (req->param2 >= CAN_SPEED_MIN) &&
+           is_speed_valid(req->param2, speeds, sizeof(speeds)/sizeof(speeds[0]))) {
         bus_config[req->param1].can_speed = req->param2;
         bool ret = can_init(can_num_from_bus_num(req->param1));
         UNUSED(ret);
@@ -424,7 +426,7 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t *resp) {
       break;
     // **** 0xf9: set CAN FD data bitrate
     case 0xf9:
-      if ((req->param1 < PANDA_CAN_CNT) &&
+      if ((req->param1 < PANDA_CAN_CNT) && (req->param2 >= CAN_SPEED_MIN) &&
            is_speed_valid(req->param2, data_speeds, sizeof(data_speeds)/sizeof(data_speeds[0]))) {
         bus_config[req->param1].can_data_speed = req->param2;
         bus_config[req->param1].canfd_enabled = (req->param2 >= bus_config[req->param1].can_speed);

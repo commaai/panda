@@ -68,11 +68,14 @@ int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
     while ((pos < max_len) && can_pop(&can_rx_q, &can_packet)) {
       uint32_t pckt_len = CANPACKET_HEAD_SIZE + (uint32_t)dlc_to_len[can_packet.data_len_code];
       if ((pos + pckt_len) <= max_len) {
+        // cppcheck-suppress misra-c2025-18.1 ; checked above, data has max_len bytes
         (void)memcpy(&data[pos], (uint8_t*)&can_packet, pckt_len);
         pos += pckt_len;
       } else {
+        // cppcheck-suppress misra-c2025-18.1 ; pos is less than max_len, the size of data
         (void)memcpy(&data[pos], (uint8_t*)&can_packet, max_len - pos);
         can_read_buffer.ptr += pckt_len - (max_len - pos);
+        // cppcheck-suppress misra-c2025-18.1 ; what fits is less than pckt_len, and that at most 70 of the 72 bytes
         (void)memcpy(can_read_buffer.data, &((uint8_t*)&can_packet)[(max_len - pos)], can_read_buffer.ptr);
         pos = max_len;
       }
@@ -93,6 +96,7 @@ void comms_can_write(const uint8_t *data, uint32_t len) {
     if (can_write_buffer.tail_size <= (len - pos)) {
       // we have enough data to complete the buffer
       CANPacket_t to_push = {0};
+      // cppcheck-suppress misra-c2025-18.1 ; ptr + tail_size is the length of one packet, at most 70 of the 72 bytes
       (void)memcpy(&can_write_buffer.data[can_write_buffer.ptr], &data[pos], can_write_buffer.tail_size);
       can_write_buffer.ptr += can_write_buffer.tail_size;
       pos += can_write_buffer.tail_size;
@@ -107,6 +111,7 @@ void comms_can_write(const uint8_t *data, uint32_t len) {
     } else {
       // maybe next time
       uint32_t data_size = len - pos;
+      // cppcheck-suppress misra-c2025-18.1 ; data_size is less than tail_size, and ptr + tail_size the length of one packet
       (void) memcpy(&can_write_buffer.data[can_write_buffer.ptr], &data[pos], data_size);
       can_write_buffer.tail_size -= data_size;
       can_write_buffer.ptr += data_size;
@@ -116,13 +121,16 @@ void comms_can_write(const uint8_t *data, uint32_t len) {
 
   // rest of the message
   while (pos < len) {
+    // cppcheck-suppress misra-c2025-18.1 ; pos is less than len, the size of data
     uint32_t pckt_len = CANPACKET_HEAD_SIZE + (uint32_t)dlc_to_len[(data[pos] >> 4U)];
     if ((pos + pckt_len) <= len) {
       CANPacket_t to_push = {0};
+      // cppcheck-suppress misra-c2025-18.1 ; checked above, data has len bytes
       (void)memcpy((uint8_t*)&to_push, &data[pos], pckt_len);
       can_send(&to_push, to_push.bus, false);
       pos += pckt_len;
     } else {
+      // cppcheck-suppress misra-c2025-18.1 ; pos is less than len, the size of data
       (void)memcpy(can_write_buffer.data, &data[pos], len - pos);
       can_write_buffer.ptr = len - pos;
       can_write_buffer.tail_size = pckt_len - can_write_buffer.ptr;
