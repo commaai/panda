@@ -43,12 +43,9 @@ static void mpu_set_safety_access(uint32_t access) {
 void mpu_safety_open(void) {
   ENTER_CRITICAL();
   if (mpu_safety_depth == 0U) {
-    // body firmware runs without the MPU
-    if ((MPU->CTRL & MPU_CTRL_ENABLE_Msk) != 0U) {
-      if (!mpu_safety_changed && (safety.controls_allowed != mpu_safety_controls_allowed_copy)) {
-        mpu_safety_changed = true;
-        mpu_safety_changed_addr = (uint32_t)&safety.controls_allowed;
-      }
+    if (!mpu_safety_changed && (safety.controls_allowed != mpu_safety_controls_allowed_copy)) {
+      mpu_safety_changed = true;
+      mpu_safety_changed_addr = (uint32_t)&safety.controls_allowed;
     }
     mpu_set_safety_access(ARM_MPU_AP_PRIV);
   }
