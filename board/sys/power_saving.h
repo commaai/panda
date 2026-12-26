@@ -1,6 +1,7 @@
 #ifndef BOARD_SYS_POWER_SAVING_H
 #define BOARD_SYS_POWER_SAVING_H
 
+#include "board/stm32h7/cpu.h"
 #include "board/sys/sys.h"
 
 // WARNING: To stay in compliance with the SIL2 rules laid out in STM UM2331, we should never use any of the available hardware low power modes during safety function execution.
@@ -54,12 +55,6 @@ static void set_power_save_state(bool enabled) {
 
     power_save_enabled = enabled;
   }
-}
-
-// the core sleeps until the next interrupt, in stop mode if SLEEPDEEP is set
-static inline void wait_for_interrupt(void) {
-  // cppcheck-suppress misra-c2025-dir-1.2 ; CMSIS __WFI() is inline assembly
-  __WFI();
 }
 
 static _Noreturn void enter_stop_mode(void) {

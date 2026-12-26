@@ -41,14 +41,8 @@ separate IRQs for RX and TX.
 #define INTERRUPT_TIMER_IRQ TIM6_DAC_IRQn
 #define INTERRUPT_TIMER TIM6
 
-#define PROVISION_CHUNK_ADDRESS 0x080FFFE0U
-// sectors 1 to 7, the app with its signature at the end
-#define APP_FLASH_SIZE 0xE0000U
-
-#define DEVICE_SERIAL_NUMBER_ADDRESS 0x080FFFC0U
-
-#include "board/can.h"
 #include "board/comms_definitions.h"
+#include "board/flash_layout.h"
 
 #ifndef BOOTSTUB
   #include "board/main_definitions.h"
@@ -89,8 +83,11 @@ separate IRQs for RX and TX.
 
 #include "board/stm32h7/llusb.h"
 
-#include "board/drivers/spi.h"
-#include "board/stm32h7/llspi.h"
+// the body has no SPI
+#ifndef PANDA_BODY
+  #include "board/drivers/spi.h"
+  #include "board/stm32h7/llspi.h"
+#endif
 
 static void early_gpio_float(void) {
   RCC->AHB4ENR = RCC_AHB4ENR_GPIOAEN | RCC_AHB4ENR_GPIOBEN | RCC_AHB4ENR_GPIOCEN | RCC_AHB4ENR_GPIODEN | RCC_AHB4ENR_GPIOEEN | RCC_AHB4ENR_GPIOFEN | RCC_AHB4ENR_GPIOGEN | RCC_AHB4ENR_GPIOHEN;

@@ -11,11 +11,9 @@
 #include "board/stm32h7/lldts.h"
 
 #include "board/early_init.h"
-#include "board/provision.h"
+#include "board/stm32h7/cpu.h"
 
 #include "opendbc/safety/safety.h"
-
-#include "board/health.h"
 
 #include "board/drivers/can_common.h"
 
@@ -24,6 +22,7 @@
 #include "board/sys/power_saving.h"
 
 #include "board/can_comms.h"
+#include "board/can_comms_reset.h"
 #include "board/main_comms.h"
 #include "board/drivers/self_test.h"
 
@@ -107,12 +106,6 @@ static bool is_car_safety_mode(uint16_t mode) {
 // called by the startup code
 void initialize_hardware_early(void) {
   early_initialization();
-}
-
-// cppcheck-suppress misra-c2025-dir-1.2 ; not inlined, so nothing uses the FPU before it's enabled
-static void __attribute__ ((noinline)) enable_fpu(void) {
-  // enable the FPU
-  SCB->CPACR |= ((3UL << (10U * 2U)) | (3UL << (11U * 2U)));
 }
 
 // go into SILENT when heartbeat isn't received for this amount of seconds.
@@ -306,7 +299,7 @@ int main(void) {
 
   print("Config:\n");
   print("  Board type: 0x"); puth(hw_type); print("\n");
-  print("  MCU UID: "); hexdump((const uint8_t *)UID_BASE, 12);
+  print("  MCU UID: "); hexdump(mcu_uid, MCU_UID_SIZE);
 
   // init board
   current_board->init();

@@ -1,8 +1,30 @@
 #ifndef BOARD_DRIVERS_CAN_COMMON_H
 #define BOARD_DRIVERS_CAN_COMMON_H
 
+#include "board/can.h"
+#include "board/can_health.h"
+#include "board/comms_definitions.h"
 #include "board/drivers/drivers.h"
 #include "opendbc/safety/ignition.h"
+
+typedef struct {
+  // only accessed in critical sections
+  uint32_t w_ptr;
+  uint32_t r_ptr;
+  uint32_t fifo_size;
+  CANPacket_t *elems;
+} can_ring;
+
+typedef struct {
+  uint8_t bus_lookup;
+  uint8_t can_num_lookup;
+  uint32_t can_speed;
+  uint32_t can_data_speed;
+  bool canfd_auto;
+  bool canfd_enabled;
+  bool brs_enabled;
+  bool canfd_non_iso;
+} bus_config_t;
 
 // defined in fdcan.h, which is included after this
 static bool can_init(uint8_t can_number);

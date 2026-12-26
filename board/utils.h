@@ -2,6 +2,7 @@
 #define BOARD_UTILS_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 // places an object in a linker section, for buffers that must live in a RAM region other than the DTCM.
 // These sections are NOLOAD and the startup code doesn't clear them: an initializer there has to be zero, which is what
@@ -19,18 +20,15 @@ static inline uint32_t min_u32(uint32_t a, uint32_t b) {
   return (a < b) ? a : b;
 }
 
-static inline uint8_t clamp_u8(uint8_t x, uint8_t low, uint8_t high) {
-  return (x > high) ? high : ((x < low) ? low : x);
+#ifndef BOOTSTUB
+static int32_t abs_i32(int32_t a) {
+  int32_t ret = a;
+  if (a < 0) {
+    ret = (a > -INT32_MAX) ? -a : INT32_MAX;
+  }
+  return ret;
 }
-
-static inline float clamp_f32(float x, float low, float high) {
-  return (x > high) ? high : ((x < low) ? low : x);
-}
-
-static inline int32_t abs_i32(int32_t a) {
-  // cppcheck-suppress misra-c2025-1.3 ; the callers' values come from 16 bits, far from INT32_MIN
-  return (a > 0) ? a : -a;
-}
+#endif
 
 // STM32 HAL defines this
 #ifndef UNUSED

@@ -6,89 +6,7 @@
 // that not all three of them call are static inline, so GCC doesn't warn that
 // they're unused.
 
-#include "board/can.h"
-#include "board/health.h"
-#include "board/crc.h"
 #ifdef STM32H7
-#include "board/stm32h7/lladc_declarations.h"
-#endif
-
-// ******************** can_common ********************
-
-typedef struct {
-  // only accessed in critical sections
-  uint32_t w_ptr;
-  uint32_t r_ptr;
-  uint32_t fifo_size;
-  CANPacket_t *elems;
-} can_ring;
-
-typedef struct {
-  uint8_t bus_lookup;
-  uint8_t can_num_lookup;
-  uint32_t can_speed;
-  uint32_t can_data_speed;
-  bool canfd_auto;
-  bool canfd_enabled;
-  bool brs_enabled;
-  bool canfd_non_iso;
-} bus_config_t;
-
-// helpers
-#define WORD_TO_BYTE_ARRAY(dst8, src32) (dst8)[0] = (uint8_t)((src32) & 0xFFU); (dst8)[1] = (uint8_t)(((src32) >> 8U) & 0xFFU); (dst8)[2] = (uint8_t)(((src32) >> 16U) & 0xFFU); (dst8)[3] = (uint8_t)(((src32) >> 24U) & 0xFFU)
-#define BYTE_ARRAY_TO_WORD(dst32, src8) ((dst32) = (uint32_t)(src8)[0] | ((uint32_t)(src8)[1] << 8U) | ((uint32_t)(src8)[2] << 16U) | ((uint32_t)(src8)[3] << 24U))
-
-// ********************* interrupt safe queue *********************
-// not static, tests/libpanda calls these
-uint32_t can_slots_empty(const can_ring *q);
-void can_set_checksum(CANPacket_t *packet);
-
-// ******************** fan ********************
-
-struct fan_state_t {
-  uint16_t tach_counter;
-  uint16_t rpm;
-  uint8_t power;
-  uint8_t cooldown_counter;
-};
-
-// ******************** fdcan ********************
-#ifdef STM32H7
-
-typedef struct {
-  volatile uint32_t header[2];
-  volatile uint32_t data_word[CANPACKET_DATA_SIZE_MAX/4U];
-} canfd_fifo;
-
-#define CAN_ACK_ERROR 3U
-
-// ******************** harness ********************
-
-#define HARNESS_STATUS_NC 0U
-#define HARNESS_STATUS_NORMAL 1U
-#define HARNESS_STATUS_FLIPPED 2U
-
-struct harness_t {
-  uint8_t status;
-  uint16_t sbu1_voltage_mV;
-  uint16_t sbu2_voltage_mV;
-  bool relay_driven;
-  bool sbu_adc_lock;
-};
-
-typedef struct {
-  GPIO_TypeDef * const GPIO_SBU1;
-  GPIO_TypeDef * const GPIO_SBU2;
-  GPIO_TypeDef * const GPIO_relay_SBU1;
-  GPIO_TypeDef * const GPIO_relay_SBU2;
-  const uint8_t pin_SBU1;
-  const uint8_t pin_SBU2;
-  const uint8_t pin_relay_SBU1;
-  const uint8_t pin_relay_SBU2;
-  const adc_signal_t adc_signal_SBU1;
-  const adc_signal_t adc_signal_SBU2;
-} harness_configuration;
-
 // ******************** interrupts ********************
 
 typedef struct {
@@ -109,7 +27,6 @@ static bool timer_check(timer_check_t *check, uint32_t *dt_out);
 static void interrupt_timer_init(void);
 uint32_t microsecond_timer_get(void);
 
-// cppcheck-suppress-macro misra-c2025-2.2 ; only the panda app reads call_rate, for the host
 #define REGISTER_INTERRUPT(irq_num, func_ptr, call_rate_max, rate_fault) \
   interrupts[(irq_num)].handler = (func_ptr);  \
   interrupts[(irq_num)].call_counter = 0U;   \
@@ -125,30 +42,10 @@ uint32_t microsecond_timer_get(void);
 #define REGISTER_MAP_SIZE 0x400U
 #define HASHING_PRIME 23U
 
-// ******************** simple_watchdog ********************
-
-typedef struct {
-  uint32_t fault;
-  uint32_t last_ts;
-  uint32_t threshold;
-} simple_watchdog_state_t;
-
-// ******************** spi ********************
-
-// got max rate from hitting a non-existent endpoint
-// in a tight loop, plus some buffer
-#define SPI_IRQ_RATE  16000U
-
-#define SPI_BUF_SIZE 4096U
-
 // ******************** debug ********************
 #ifndef BOOTSTUB
 static void print(const char *a);
 static void puth(uint32_t i);
 #endif
-
-// ******************** usb ********************
-
-static void refresh_can_tx_slots_available(void);
 
 #endif  // BOARD_DRIVERS_DRIVERS_H

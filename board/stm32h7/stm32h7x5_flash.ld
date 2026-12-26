@@ -73,6 +73,11 @@ itcmram_start = ORIGIN(ITCMRAM);
 itcmram_end = ORIGIN(ITCMRAM) + LENGTH(ITCMRAM);
 app_start = 0x08020000; /* Reserve Sector 0(128K) for bootloader */
 
+/* see board/flash_layout.h */
+mcu_uid = 0x1FF1E800;
+device_serial_number = 0x080FFFC0;
+provision_chunk = 0x080FFFE0;
+
 /* Generate a link error if heap and stack don't fit into RAM */
 _Min_Heap_Size = 0x200;      /* required amount of heap  */
 _Min_Stack_Size = 0x400; /* required amount of stack */
@@ -108,6 +113,8 @@ SECTIONS
   .text :
   {
     . = ALIGN(4);
+    . = ALIGN(32);     /* runs for every byte of every SPI transfer, so its loop is in one flash line */
+    *(.text.crc32_update)
     *(.text)           /* .text sections (code) */
     *(.text*)          /* .text* sections (code) */
     *(.glue_7)         /* glue arm to thumb code */
@@ -185,6 +192,14 @@ SECTIONS
   } >DTCMRAM AT> FLASH
 
 
+  /* before .bss, which takes the rest of the objects */
+  .sram12 (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.sram12*)
+    *(.bss.spi_buf_rx .bss.spi_buf_tx .bss.spi_buf_ready)
+  } >SRAM12
+
   /* Uninitialized data section */
   . = ALIGN(4);
   .bss :
@@ -232,12 +247,6 @@ SECTIONS
     . = ALIGN(4);
     *(.axisram*)
   } >AXISRAM
-
-  .sram12 (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.sram12*)
-  } >SRAM12
 
   .sram4 (NOLOAD) :
   {

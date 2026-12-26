@@ -3,16 +3,10 @@
 
 #include "board/config.h"
 #include "board/body/body.h"
+#include "board/bytes.h"
 #include "board/signature.h"
 
-// Endpoint 2 is only used by the bootstub for flashing.
-void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
-  UNUSED(data);
-  UNUSED(len);
-}
-
-// cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
-int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
+static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
   uint32_t resp_len = 0;
 
@@ -58,7 +52,9 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
 
     // **** 0xd6: get version
     case 0xd6:
-      (void)memcpy(resp, version, sizeof(version));
+      for (uint32_t i = 0U; i < sizeof(version); i++) {
+        resp[i] = (uint8_t)version[i];
+      }
       resp_len = sizeof(version) - 1U;
       break;
 
@@ -68,12 +64,11 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
       break;
 
     // **** 0xdd: get healthpacket and CANPacket version hashes
-    case 0xdd: {
-      uint32_t versions[2] = {HEALTH_PACKET_VERSION, CAN_PACKET_VERSION_HASH};
-      (void)memcpy(resp, (uint8_t *)versions, sizeof(versions));
-      resp_len = sizeof(versions);
+    case 0xdd:
+      write_u32(&resp[0], HEALTH_PACKET_VERSION);
+      write_u32(&resp[4], CAN_PACKET_VERSION_HASH);
+      resp_len = 8U;
       break;
-    }
 
     // **** 0xb3: set motor speeds
     case 0xb3:

@@ -2,12 +2,16 @@
 #define BOARD_DRIVERS_HARNESS_H
 
 #include "board/drivers/drivers.h"
+#include "board/drivers/harness_declarations.h"
 
 static struct harness_t harness = {0};
 
 static bool harness_flipped(void) {
   return harness.status == HARNESS_STATUS_FLIPPED;
 }
+
+// the bootstub only needs the orientation for its boards, it drives no relay
+#ifndef BOOTSTUB
 
 #ifdef ALLOW_DEBUG
 // set by the 0xf5 control request, for testing
@@ -156,5 +160,7 @@ static inline void harness_init(void) {
   // keep buses connected by default
   set_intercept_relay(false, false);
 }
+
+#endif  // BOOTSTUB
 
 #endif  // BOARD_DRIVERS_HARNESS_H

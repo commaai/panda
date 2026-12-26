@@ -1,12 +1,21 @@
 #ifndef BOARD_DRIVERS_SPI_H
 #define BOARD_DRIVERS_SPI_H
 
+#include "board/bytes.h"
+#include "board/crc.h"
 #include "board/drivers/drivers.h"
 
-// H7 DMA2 located in D2 domain, so we need to use SRAM1/SRAM2
-SECTION(".sram12") static uint8_t spi_buf_rx[SPI_BUF_SIZE] = {0};
-SECTION(".sram12") static uint8_t spi_buf_tx[SPI_BUF_SIZE] = {0};
-SECTION(".sram12") static uint8_t spi_buf_ready[1] = {0};
+// got max rate from hitting a non-existent endpoint
+// in a tight loop, plus some buffer
+#define SPI_IRQ_RATE  16000U
+
+#define SPI_BUF_SIZE 4096U
+
+// H7 DMA2 located in D2 domain, so we need to use SRAM1/SRAM2: the linker script places them there. Like all of its
+// NOLOAD sections the startup code doesn't clear it, so they're written before they're read
+static uint8_t spi_buf_rx[SPI_BUF_SIZE] = {0};
+static uint8_t spi_buf_tx[SPI_BUF_SIZE] = {0};
+static uint8_t spi_buf_ready[1] = {0};
 
 // SPI protocol, see python/spi.py for the host side.
 //
@@ -29,34 +38,38 @@ SECTION(".sram12") static uint8_t spi_buf_ready[1] = {0};
 #define SPI_NACK 0x5AU
 #define SPI_IDLE 0x00U  // sent on underrun
 
-// cppcheck-suppress-begin misra-c2025-dir-1.2 ; packed, these are the bytes on the wire
 typedef struct {
   uint8_t endpoint;
   uint32_t id;
   uint16_t tx_len;
   uint16_t rx_len;
-} __attribute__((packed)) spi_req_header_t;
+} spi_req_header_t;
 
-typedef struct {
-  uint8_t status;
-  uint32_t id;
-  uint16_t len;
-} __attribute__((packed)) spi_resp_header_t;
-// cppcheck-suppress-end misra-c2025-dir-1.2
-
+// on the wire
+#define SPI_REQ_HEADER_SIZE 9U
+#define SPI_RESP_HEADER_SIZE 7U
 #define SPI_CRC_SIZE 4U
-#define SPI_RESP_OVERHEAD (sizeof(spi_resp_header_t) + SPI_CRC_SIZE)
+#define SPI_RESP_OVERHEAD (SPI_RESP_HEADER_SIZE + SPI_CRC_SIZE)
+
+// what fits in the buffers
+#define SPI_REQ_DATA_MAX (SPI_BUF_SIZE - SPI_REQ_HEADER_SIZE - SPI_CRC_SIZE)
+#define SPI_RESP_DATA_MAX (SPI_BUF_SIZE - SPI_RESP_OVERHEAD)
 
 #define SPI_ENDPOINT_INFO 0xF0U
 
+#ifndef BOOTSTUB
+// for the health packet
 static uint16_t spi_error_count = 0;
+#endif
 
 // low level SPI prototypes
 static void llspi_init(void);
 static void llspi_queue(const uint8_t *tx, uint16_t tx_len);
 static uint16_t llspi_rx_count(void);
 
+#ifndef BOOTSTUB
 static bool spi_can_tx_ready = false;
+#endif
 
 // Handle one endpoint. Returns whether to ACK, and writes the response data length
 static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t data_len, uint16_t max_resp_len,
@@ -65,18 +78,29 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
   *resp_len = 0U;
 
   if (endpoint == 0U) {
-    if (data_len >= sizeof(ControlPacket_t)) {
-      ControlPacket_t ctrl = {0};
-      (void)memcpy((uint8_t*)&ctrl, data, sizeof(ControlPacket_t));
+    if (data_len >= CONTROL_PACKET_SIZE) {
+      const ControlPacket_t ctrl = {
+        .request = data[0],
+        .param1 = read_u16(&data[1]),
+        .param2 = read_u16(&data[3]),
+        .length = read_u16(&data[5]),
+      };
       *resp_len = (uint16_t)comms_control_handler(&ctrl, resp);
       ack = true;
     }
+#ifdef BOOTSTUB
+  } else if ((endpoint == 1U) || (endpoint == 0x81U)) {
+    // no CAN in the bootstub
+    ack = true;
+  } else if (endpoint == 2U) {
+    comms_endpoint2_write(data, data_len);
+    ack = true;
+#else
   } else if ((endpoint == 1U) || (endpoint == 0x81U)) {
     *resp_len = (uint16_t)comms_can_read(resp, max_resp_len);
     ack = true;
   } else if (endpoint == 2U) {
-    // cppcheck-suppress misra-c2025-2.2 ; does nothing in the app
-    comms_endpoint2_write(data, data_len);
+    // only used by the bootstub for flashing
     ack = true;
   } else if (endpoint == 3U) {
     // NACK while the CAN TX buffers are full, the host retries
@@ -85,9 +109,10 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
       comms_can_write(data, data_len);
       ack = true;
     }
+#endif
   } else if (endpoint == SPI_ENDPOINT_INFO) {
     // serial, HW type, bootstub
-    (void)memcpy(resp, ((uint8_t *)UID_BASE), 12);
+    (void)memcpy(resp, mcu_uid, MCU_UID_SIZE);
     resp[12] = hw_type;
     resp[13] = USB_PID & 0xFFU;
     *resp_len = 14U;
@@ -111,41 +136,43 @@ static uint16_t spi_process_request(uint16_t n) {
   static uint32_t handled_crc = 0U;
 
   // n can include filler from the host's reads if we were slow, it's ignored
-  spi_req_header_t req;
-  (void)memcpy((uint8_t *)&req, spi_buf_rx, sizeof(req));
-  uint32_t req_len = sizeof(req) + (uint32_t)req.tx_len + SPI_CRC_SIZE;
+  const spi_req_header_t req = {
+    .endpoint = spi_buf_rx[0],
+    .id = read_u32(&spi_buf_rx[1]),
+    .tx_len = read_u16(&spi_buf_rx[5]),
+    .rx_len = read_u16(&spi_buf_rx[7]),
+  };
+  uint32_t req_len = SPI_REQ_HEADER_SIZE + (uint32_t)req.tx_len + SPI_CRC_SIZE;
+  bool complete = (req.tx_len <= SPI_REQ_DATA_MAX) && (req_len <= n);
   uint32_t crc = 0U;
-  if (req_len <= n) {
-    // cppcheck-suppress misra-c2025-18.1 ; req_len is at most n, and that at most SPI_BUF_SIZE
-    (void)memcpy((uint8_t *)&crc, &spi_buf_rx[req_len - SPI_CRC_SIZE], SPI_CRC_SIZE);
+  bool valid = false;
+  if (complete) {
+    crc = read_u32(&spi_buf_rx[req_len - SPI_CRC_SIZE]);
+    valid = (crc32(spi_buf_rx, req_len - SPI_CRC_SIZE) == crc) &&
+            (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
   }
-  bool valid = (req_len <= n) && (crc32(spi_buf_rx, req_len - SPI_CRC_SIZE) == crc) &&
-               (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
 
   if (valid && !(handled && (req.id == handled_id) && (crc == handled_crc))) {
     // a new request. a repeat of the last one (same id) gets the same response again
-    uint16_t max_data_len = req.rx_len - SPI_RESP_OVERHEAD;
+    uint16_t max_data_len = (uint16_t)min_u32((uint32_t)req.rx_len - SPI_RESP_OVERHEAD, SPI_RESP_DATA_MAX);
     uint16_t data_len = 0U;
-    bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[sizeof(req)], req.tx_len, max_data_len,
-                                   &spi_buf_tx[sizeof(spi_resp_header_t)], &data_len);
+    bool ack = spi_handle_endpoint(req.endpoint, &spi_buf_rx[SPI_REQ_HEADER_SIZE], req.tx_len, max_data_len,
+                                   &spi_buf_tx[SPI_RESP_HEADER_SIZE], &data_len);
     // like USB, a response is cut off at what the host reads
     data_len = ack ? (uint16_t)min_u32(data_len, max_data_len) : 0U;
-    spi_resp_header_t resp = {
-      .status = ack ? SPI_ACK : SPI_NACK,
-      .id = req.id,
-      .len = data_len,
-    };
-    (void)memcpy(spi_buf_tx, (uint8_t *)&resp, sizeof(resp));
-    uint32_t len = sizeof(resp) + (uint32_t)resp.len;
-    uint32_t resp_crc = crc32(spi_buf_tx, len);
-    // cppcheck-suppress misra-c2025-18.1 ; resp.len leaves space for the header and the CRC in rx_len
-    (void)memcpy(&spi_buf_tx[len], (uint8_t *)&resp_crc, SPI_CRC_SIZE);
+    spi_buf_tx[0] = ack ? SPI_ACK : SPI_NACK;
+    write_u32(&spi_buf_tx[1], req.id);
+    write_u16(&spi_buf_tx[5], data_len);
+    uint32_t len = SPI_RESP_HEADER_SIZE + (uint32_t)data_len;
+    write_u32(&spi_buf_tx[len], crc32(spi_buf_tx, len));
     handled = true;
     handled_id = req.id;
     handled_crc = crc;
-  } else if (!valid && (req_len <= n)) {
+  } else if (!valid && complete) {
     // looked like a request, but the CRC is wrong. the host's filler doesn't count, its length doesn't fit
+    #ifndef BOOTSTUB
     spi_error_count += 1U;
+    #endif
   } else {
     // a repeat, host's filler, or a partial request
   }
@@ -184,7 +211,7 @@ static void spi_cs_rising(void) {
   }
 }
 
-static inline void spi_init(void) {
+static void spi_init(void) {
   crc32_init();
   llspi_init();
 
@@ -193,8 +220,10 @@ static inline void spi_init(void) {
   llspi_queue(spi_buf_ready, 1U);
 }
 
-static inline void can_tx_comms_resume_spi(void) {
+#ifndef BOOTSTUB
+static void can_tx_comms_resume_spi(void) {
   spi_can_tx_ready = true;
 }
+#endif
 
 #endif  // BOARD_DRIVERS_SPI_H

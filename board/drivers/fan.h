@@ -3,6 +3,17 @@
 
 #include "board/drivers/drivers.h"
 
+struct fan_state_t {
+  uint16_t tach_counter;
+  uint16_t rpm;
+  uint8_t power;
+  uint8_t cooldown_counter;
+};
+
+static uint8_t clamp_u8(uint8_t x, uint8_t low, uint8_t high) {
+  return (x > high) ? high : ((x < low) ? low : x);
+}
+
 // defined in llfan.h, which is included after this
 static void llfan_init(void);
 
