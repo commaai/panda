@@ -69,6 +69,13 @@ typedef struct {
 #define TOUSBORDER(num)\
   ((num) & 0xFFU), (((uint16_t)(num) >> 8) & 0xFFU)
 
+// take in string length and return the first 2 bytes of a string descriptor
+#define STRING_DESCRIPTOR_HEADER(size)\
+  (((size) * 2U) + 2U), USB_DESC_TYPE_STRING
+
+// a character of a string, in UTF-16
+#define USB_CHAR(c) (uint8_t)(c), 0U
+
 #define ENDPOINT_RCV 0x80U
 #define ENDPOINT_SND 0x00U
 
@@ -199,89 +206,89 @@ static char to_hex_char(uint8_t a) {
 static void usb_setup(void) {
   static uint8_t device_desc[] = {
     DSCR_DEVICE_LEN, USB_DESC_TYPE_DEVICE, //Length, Type
-    0x10U, 0x02U, // bcdUSB max version of USB supported (2.1)
-    0xFFU, 0xFFU, 0xFFU, 0x40U, // Class, Subclass, Protocol, Max Packet Size
+    0x10, 0x02, // bcdUSB max version of USB supported (2.1)
+    0xFF, 0xFF, 0xFF, 0x40, // Class, Subclass, Protocol, Max Packet Size
     TOUSBORDER(USB_VID), // idVendor
     TOUSBORDER(USB_PID), // idProduct
-    0x00U, 0x00U, // bcdDevice
-    0x01U, 0x02U, // Manufacturer, Product
-    0x03U, 0x01U // Serial Number, Num Configurations
+    0x00, 0x00, // bcdDevice
+    0x01, 0x02, // Manufacturer, Product
+    0x03, 0x01 // Serial Number, Num Configurations
   };
 
   static const uint8_t device_qualifier[] = {
-    0x0aU, USB_DESC_TYPE_DEVICE_QUALIFIER, //Length, Type
-    0x10U, 0x02U, // bcdUSB max version of USB supported (2.1)
-    0xFFU, 0xFFU, 0xFFU, 0x40U, // bDeviceClass, bDeviceSubClass, bDeviceProtocol, bMaxPacketSize0
-    0x01U, 0x00U // bNumConfigurations, bReserved
+    0x0a, USB_DESC_TYPE_DEVICE_QUALIFIER, //Length, Type
+    0x10, 0x02, // bcdUSB max version of USB supported (2.1)
+    0xFF, 0xFF, 0xFF, 0x40, // bDeviceClass, bDeviceSubClass, bDeviceProtocol, bMaxPacketSize0
+    0x01, 0x00 // bNumConfigurations, bReserved
   };
 
   static const uint8_t configuration_desc[] = {
     DSCR_CONFIG_LEN, USB_DESC_TYPE_CONFIGURATION, // Length, Type,
     TOUSBORDER(0x0045U), // Total Len (uint16)
-    0x01U, 0x01U, STRING_OFFSET_ICONFIGURATION, // Num Interface, Config Value, Configuration
-    0xc0U, 0x32U, // Attributes, Max Power
+    0x01, 0x01, STRING_OFFSET_ICONFIGURATION, // Num Interface, Config Value, Configuration
+    0xc0, 0x32, // Attributes, Max Power
     // interface 0 ALT 0
     DSCR_INTERFACE_LEN, USB_DESC_TYPE_INTERFACE, // Length, Type
-    0x00U, 0x00U, 0x03U, // Index, Alt Index idx, Endpoint count
-    0XFFU, 0xFFU, 0xFFU, // Class, Subclass, Protocol
-    0x00U, // Interface
+    0x00, 0x00, 0x03, // Index, Alt Index idx, Endpoint count
+    0XFF, 0xFF, 0xFF, // Class, Subclass, Protocol
+    0x00, // Interface
       // endpoint 1, read CAN
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
       ENDPOINT_RCV | 1U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
-      0x00U, // Polling Interval (NA)
+      0x00, // Polling Interval (NA)
       // endpoint 2, bootstub flashing
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
       ENDPOINT_SND | 2U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
-      0x00U, // Polling Interval
+      0x00, // Polling Interval
       // endpoint 3, send CAN
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
       ENDPOINT_SND | 3U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
-      0x00U, // Polling Interval
+      0x00, // Polling Interval
     // interface 0 ALT 1
     DSCR_INTERFACE_LEN, USB_DESC_TYPE_INTERFACE, // Length, Type
-    0x00U, 0x01U, 0x03U, // Index, Alt Index idx, Endpoint count
-    0XFFU, 0xFFU, 0xFFU, // Class, Subclass, Protocol
-    0x00U, // Interface
+    0x00, 0x01, 0x03, // Index, Alt Index idx, Endpoint count
+    0XFF, 0xFF, 0xFF, // Class, Subclass, Protocol
+    0x00, // Interface
       // endpoint 1, read CAN
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
       ENDPOINT_RCV | 1U, ENDPOINT_TYPE_INT, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
-      0x05U, // Polling Interval (5 frames)
+      0x05, // Polling Interval (5 frames)
       // endpoint 2, bootstub flashing
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
       ENDPOINT_SND | 2U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
-      0x00U, // Polling Interval
+      0x00, // Polling Interval
       // endpoint 3, send CAN
       DSCR_ENDPOINT_LEN, USB_DESC_TYPE_ENDPOINT, // Length, Type
       ENDPOINT_SND | 3U, ENDPOINT_TYPE_BULK, // Endpoint Num/Direction, Type
       TOUSBORDER(0x0040U), // Max Packet (0x0040)
-      0x00U, // Polling Interval
+      0x00, // Polling Interval
   };
 
   // strings are UTF-16
   static const uint8_t string_language_desc[] = {
-    0x04U, USB_DESC_TYPE_STRING, // Length, Type
-    0x09U, 0x04U // american english
+    STRING_DESCRIPTOR_HEADER(1U),
+    TOUSBORDER(0x0409U) // american english
   };
 
   static const uint8_t string_manufacturer_desc[] = {
-    0x12U, USB_DESC_TYPE_STRING, // Length, Type
-    0x63U, 0x00U, 0x6FU, 0x00U, 0x6DU, 0x00U, 0x6DU, 0x00U, 0x61U, 0x00U, 0x2EU, 0x00U, 0x61U, 0x00U, 0x69U, 0x00U // "comma.ai"
+    STRING_DESCRIPTOR_HEADER(8U),
+    USB_CHAR('c'), USB_CHAR('o'), USB_CHAR('m'), USB_CHAR('m'), USB_CHAR('a'), USB_CHAR('.'), USB_CHAR('a'), USB_CHAR('i')
   };
 
   static const uint8_t string_product_desc[] = {
-    0x0CU, USB_DESC_TYPE_STRING, // Length, Type
-    0x70U, 0x00U, 0x61U, 0x00U, 0x6EU, 0x00U, 0x64U, 0x00U, 0x61U, 0x00U // "panda"
+    STRING_DESCRIPTOR_HEADER(5U),
+    USB_CHAR('p'), USB_CHAR('a'), USB_CHAR('n'), USB_CHAR('d'), USB_CHAR('a')
   };
 
   // a string containing the default configuration index
   static const uint8_t string_configuration_desc[] = {
-    0x06U, USB_DESC_TYPE_STRING, // Length, Type
-    0x30U, 0x00U, 0x31U, 0x00U // "01"
+    STRING_DESCRIPTOR_HEADER(2U),
+    USB_CHAR('0'), USB_CHAR('1') // "01"
   };
 
   // WCID (auto install WinUSB driver)
@@ -289,94 +296,96 @@ static void usb_setup(void) {
   // https://docs.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation#automatic-installation-of--winusb-without-an-inf-file
   // WinUSB 1.0 descriptors, this is mostly used by Windows XP
   static const uint8_t string_238_desc[] = {
-    0x12U, USB_DESC_TYPE_STRING, // bLength, bDescriptorType
-    0x4DU,0U, 0x53U,0U, 0x46U,0U, 0x54U,0U, 0x31U,0U, 0x30U,0U, 0x30U,0U, // qwSignature (MSFT100)
-    MS_VENDOR_CODE, 0x00U // bMS_VendorCode, bPad
+    0x12, USB_DESC_TYPE_STRING, // bLength, bDescriptorType
+    USB_CHAR('M'), USB_CHAR('S'), USB_CHAR('F'), USB_CHAR('T'), USB_CHAR('1'), USB_CHAR('0'), USB_CHAR('0'), // qwSignature (MSFT100)
+    MS_VENDOR_CODE, 0x00 // bMS_VendorCode, bPad
   };
 
   static const uint8_t winusb_ext_compatid_os_desc[] = {
-    0x28U, 0x00U, 0x00U, 0x00U, // dwLength
-    0x00U, 0x01U, // bcdVersion
-    0x04U, 0x00U, // wIndex
-    0x01U, // bCount
-    0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, // Reserved
-    0x00U, // bFirstInterfaceNumber
-    0x00U, // Reserved
-    0x57U, 0x49U, 0x4EU, 0x55U, 0x53U, 0x42U, 0x00U, 0x00U, // compatible ID (WINUSB)
-    0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, // subcompatible ID (none)
-    0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U // Reserved
+    0x28, 0x00, 0x00, 0x00, // dwLength
+    0x00, 0x01, // bcdVersion
+    0x04, 0x00, // wIndex
+    0x01, // bCount
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Reserved
+    0x00, // bFirstInterfaceNumber
+    0x00, // Reserved
+    (uint8_t)'W', (uint8_t)'I', (uint8_t)'N', (uint8_t)'U', (uint8_t)'S', (uint8_t)'B', 0x00, 0x00, // compatible ID (WINUSB)
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // subcompatible ID (none)
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00 // Reserved
   };
 
   static const uint8_t winusb_ext_prop_os_desc[] = {
-    0x8eU, 0x00U, 0x00U, 0x00U, // dwLength
-    0x00U, 0x01U, // bcdVersion
-    0x05U, 0x00U, // wIndex
-    0x01U, 0x00U, // wCount
+    0x8e, 0x00, 0x00, 0x00, // dwLength
+    0x00, 0x01, // bcdVersion
+    0x05, 0x00, // wIndex
+    0x01, 0x00, // wCount
     // first property
-    0x84U, 0x00U, 0x00U, 0x00U, // dwSize
-    0x01U, 0x00U, 0x00U, 0x00U, // dwPropertyDataType
-    0x28U, 0x00U, // wPropertyNameLength
-    0x44U,0U, 0x65U,0U, 0x76U,0U, 0x69U,0U, 0x63U,0U, 0x65U,0U, 0x49U,0U, 0x6EU,0U, 0x74U,0U, 0x65U,0U, 0x72U,0U, 0x66U,0U, 0x61U,0U, 0x63U,0U, 0x65U,0U, 0x47U,0U, 0x55U,0U, 0x49U,0U, 0x44U,0U, 0U, 0U, // bPropertyName (DeviceInterfaceGUID)
-    0x4eU, 0x00U, 0x00U, 0x00U, // dwPropertyDataLength
-    0x7BU,0U, 0x63U,0U, 0x63U,0U, 0x65U,0U, 0x35U,0U, 0x32U,0U, 0x39U,0U, 0x31U,0U, 0x63U,0U, 0x2DU,0U, 0x61U,0U, 0x36U,0U, 0x39U,0U, 0x66U,0U, 0x2DU,0U, 0x34U,0U ,0x39U,0U ,0x39U,0U ,0x35U,0U ,0x2DU,0U, 0x61U,0U, 0x34U,0U, 0x63U,0U, 0x32U,0U, 0x2DU,0U, 0x32U,0U, 0x61U,0U, 0x65U,0U, 0x35U,0U, 0x37U,0U, 0x61U,0U, 0x35U,0U, 0x31U,0U, 0x61U,0U, 0x64U,0U, 0x65U,0U, 0x39U,0U, 0x7DU,0U, 0U, 0U, // bPropertyData ({CCE5291C-A69F-4995-A4C2-2AE57A51ADE9}) "{cce5291c-a69f-4995-a4c2-2ae57a51ade9}"
+    0x84, 0x00, 0x00, 0x00, // dwSize
+    0x01, 0x00, 0x00, 0x00, // dwPropertyDataType
+    0x28, 0x00, // wPropertyNameLength
+    USB_CHAR('D'), USB_CHAR('e'), USB_CHAR('v'), USB_CHAR('i'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('I'), USB_CHAR('n'), USB_CHAR('t'), USB_CHAR('e'), USB_CHAR('r'), USB_CHAR('f'), USB_CHAR('a'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('G'), USB_CHAR('U'), USB_CHAR('I'), USB_CHAR('D'), 0, 0, // bPropertyName (DeviceInterfaceGUID)
+    0x4e, 0x00, 0x00, 0x00, // dwPropertyDataLength
+    USB_CHAR('{'), USB_CHAR('c'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('5'), USB_CHAR('2'), USB_CHAR('9'), USB_CHAR('1'), USB_CHAR('c'), USB_CHAR('-'), USB_CHAR('a'), USB_CHAR('6'), USB_CHAR('9'), USB_CHAR('f'), USB_CHAR('-'), USB_CHAR('4'),USB_CHAR('9'),USB_CHAR('9'),USB_CHAR('5'),USB_CHAR('-'), USB_CHAR('a'), USB_CHAR('4'), USB_CHAR('c'), USB_CHAR('2'), USB_CHAR('-'), USB_CHAR('2'), USB_CHAR('a'), USB_CHAR('e'), USB_CHAR('5'), USB_CHAR('7'), USB_CHAR('a'), USB_CHAR('5'), USB_CHAR('1'), USB_CHAR('a'), USB_CHAR('d'), USB_CHAR('e'), USB_CHAR('9'), USB_CHAR('}'), 0, 0, // bPropertyData ({CCE5291C-A69F-4995-A4C2-2AE57A51ADE9})
   };
 
-  // Binary Object Store descriptor used to expose WebUSB (and more WinUSB) metadata
-  // comments are from the wicg spec
-  // References used:
-  //   https://wicg.github.io/webusb/#webusb-platform-capability-descriptor
-  //   https://github.com/sowbug/weblight/blob/192ad7a0e903542e2aa28c607d98254a12a6399d/firmware/webusb.c
-  //   https://os.mbed.com/users/larsgk/code/USBDevice_WebUSB/file/1d8a6665d607/WebUSBDevice/
+  /*
+  Binary Object Store descriptor used to expose WebUSB (and more WinUSB) metadata
+  comments are from the wicg spec
+  References used:
+    https://wicg.github.io/webusb/#webusb-platform-capability-descriptor
+    https://github.com/sowbug/weblight/blob/192ad7a0e903542e2aa28c607d98254a12a6399d/firmware/webusb.c
+    https://os.mbed.com/users/larsgk/code/USBDevice_WebUSB/file/1d8a6665d607/WebUSBDevice/
+  */
   static const uint8_t binary_object_store_desc[] = {
     // BOS header
     BINARY_OBJECT_STORE_DESCRIPTOR_LENGTH, // bLength, this is only the length of the header
     BINARY_OBJECT_STORE_DESCRIPTOR, // bDescriptorType
-    0x39U, 0x00U, // wTotalLength (LSB, MSB)
-    0x02U, // bNumDeviceCaps (WebUSB + WinUSB)
+    0x39, 0x00, // wTotalLength (LSB, MSB)
+    0x02, // bNumDeviceCaps (WebUSB + WinUSB)
 
     // -------------------------------------------------
     // WebUSB descriptor
     // header
-      0x18U, // bLength, Size of this descriptor. Must be set to 24.
-      0x10U, // bDescriptorType, DEVICE CAPABILITY descriptor
-      0x05U, // bDevCapabilityType, PLATFORM capability
-      0x00U, // bReserved, This field is reserved and shall be set to zero.
+      0x18, // bLength, Size of this descriptor. Must be set to 24.
+      0x10, // bDescriptorType, DEVICE CAPABILITY descriptor
+      0x05, // bDevCapabilityType, PLATFORM capability
+      0x00, // bReserved, This field is reserved and shall be set to zero.
 
     // PlatformCapabilityUUID, Must be set to {3408b638-09a9-47a0-8bfd-a0768815b665}.
-      0x38U, 0xB6U, 0x08U, 0x34U,
-      0xA9U, 0x09U, 0xA0U, 0x47U,
-      0x8BU, 0xFDU, 0xA0U, 0x76U,
-      0x88U, 0x15U, 0xB6U, 0x65U,
+      0x38, 0xB6, 0x08, 0x34,
+      0xA9, 0x09, 0xA0, 0x47,
+      0x8B, 0xFD, 0xA0, 0x76,
+      0x88, 0x15, 0xB6, 0x65,
     // </PlatformCapabilityUUID>
 
-    0x00U, 0x01U, // bcdVersion, Protocol version supported. Must be set to 0x0100.
+    0x00, 0x01, // bcdVersion, Protocol version supported. Must be set to 0x0100.
     WEBUSB_VENDOR_CODE, // bVendorCode, bRequest value used for issuing WebUSB requests.
     // there used to be a concept of "allowed origins", but it was removed from the spec
     // it was intended to be a security feature, but then the entire security model relies on domain ownership
     // https://github.com/WICG/webusb/issues/49
     // other implementations use various other indexed to leverate this no-longer-valid feature. we wont.
     // the spec says we *must* reply to index 0x03 with the url, so we'll hint that that's the right index
-    0x03U, // iLandingPage, URL descriptor index of the device’s landing page.
+    0x03, // iLandingPage, URL descriptor index of the device’s landing page.
 
     // -------------------------------------------------
     // WinUSB descriptor
     // header
-      0x1CU, // Descriptor size (28 bytes)
-      0x10U, // Descriptor type (Device Capability)
-      0x05U, // Capability type (Platform)
-      0x00U, // Reserved
+      0x1C, // Descriptor size (28 bytes)
+      0x10, // Descriptor type (Device Capability)
+      0x05, // Capability type (Platform)
+      0x00, // Reserved
 
     // MS OS 2.0 Platform Capability ID (D8DD60DF-4589-4CC7-9CD2-659D9E648A9F)
     // Indicates the device supports the Microsoft OS 2.0 descriptor
-      0xDFU, 0x60U, 0xDDU, 0xD8U,
-      0x89U, 0x45U, 0xC7U, 0x4CU,
-      0x9CU, 0xD2U, 0x65U, 0x9DU,
-      0x9EU, 0x64U, 0x8AU, 0x9FU,
+      0xDF, 0x60, 0xDD, 0xD8,
+      0x89, 0x45, 0xC7, 0x4C,
+      0x9C, 0xD2, 0x65, 0x9D,
+      0x9E, 0x64, 0x8A, 0x9F,
 
-    0x00U, 0x00U, 0x03U, 0x06U, // Windows version, currently set to 8.1 (0x06030000)
+    0x00, 0x00, 0x03, 0x06, // Windows version, currently set to 8.1 (0x06030000)
 
-    WINUSB_PLATFORM_DESCRIPTOR_LENGTH, 0x00U, // MS OS 2.0 descriptor size (word)
-    MS_VENDOR_CODE, 0x00U // vendor code, no alternate enumeration
+    WINUSB_PLATFORM_DESCRIPTOR_LENGTH, 0x00, // MS OS 2.0 descriptor size (word)
+    MS_VENDOR_CODE, 0x00 // vendor code, no alternate enumeration
   };
 
   // WinUSB 2.0 descriptor. This is what modern systems use
@@ -385,39 +394,38 @@ static void usb_setup(void) {
   // https://books.google.com/books?id=pkefBgAAQBAJ&pg=PA353&lpg=PA353
   static const uint8_t winusb_20_desc[WINUSB_PLATFORM_DESCRIPTOR_LENGTH] = {
     // Microsoft OS 2.0 descriptor set header (table 10)
-    0x0AU, 0x00U, // Descriptor size (10 bytes)
-    0x00U, 0x00U, // MS OS 2.0 descriptor set header
+    0x0A, 0x00, // Descriptor size (10 bytes)
+    0x00, 0x00, // MS OS 2.0 descriptor set header
 
-    0x00U, 0x00U, 0x03U, 0x06U, // Windows version (8.1) (0x06030000)
-    WINUSB_PLATFORM_DESCRIPTOR_LENGTH, 0x00U, // Total size of MS OS 2.0 descriptor set
+    0x00, 0x00, 0x03, 0x06, // Windows version (8.1) (0x06030000)
+    WINUSB_PLATFORM_DESCRIPTOR_LENGTH, 0x00, // Total size of MS OS 2.0 descriptor set
 
     // Microsoft OS 2.0 compatible ID descriptor
-      0x14U, 0x00U, // Descriptor size (20 bytes)
-      0x03U, 0x00U, // MS OS 2.0 compatible ID descriptor
-      0x57U, 0x49U, 0x4EU, 0x55U, 0x53U, 0x42U, 0x00U, 0x00U, // compatible ID (WINUSB)
-      0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,     // Sub-compatible ID
+      0x14, 0x00, // Descriptor size (20 bytes)
+      0x03, 0x00, // MS OS 2.0 compatible ID descriptor
+      (uint8_t)'W', (uint8_t)'I', (uint8_t)'N', (uint8_t)'U', (uint8_t)'S', (uint8_t)'B', 0x00, 0x00, // compatible ID (WINUSB)
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,     // Sub-compatible ID
 
     // Registry property descriptor
-    0x80U, 0x00U, // Descriptor size (130 bytes)
-    0x04U, 0x00U, // Registry Property descriptor
-    0x01U, 0x00U, // Strings are null-terminated Unicode
-    0x28U, 0x00U, // Size of Property Name (40 bytes) "DeviceInterfaceGUID"
+    0x80, 0x00, // Descriptor size (130 bytes)
+    0x04, 0x00, // Registry Property descriptor
+    0x01, 0x00, // Strings are null-terminated Unicode
+    0x28, 0x00, // Size of Property Name (40 bytes) "DeviceInterfaceGUID"
 
     // bPropertyName (DeviceInterfaceGUID)
-      0x44U, 0x00U, 0x65U, 0x00U, 0x76U, 0x00U, 0x69U, 0x00U, 0x63U, 0x00U, 0x65U, 0x00U, 0x49U, 0x00U, 0x6EU, 0x00U, // "DeviceIn"
-      0x74U, 0x00U, 0x65U, 0x00U, 0x72U, 0x00U, 0x66U, 0x00U, 0x61U, 0x00U, 0x63U, 0x00U, 0x65U, 0x00U, 0x47U, 0x00U, // "terfaceG"
-      0x55U, 0x00U, 0x49U, 0x00U, 0x44U, 0x00U, 0x00U, 0x00U, // "UID"
+      USB_CHAR('D'), USB_CHAR('e'), USB_CHAR('v'), USB_CHAR('i'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('I'), USB_CHAR('n'),
+      USB_CHAR('t'), USB_CHAR('e'), USB_CHAR('r'), USB_CHAR('f'), USB_CHAR('a'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('G'),
+      USB_CHAR('U'), USB_CHAR('I'), USB_CHAR('D'), 0x00, 0x00,
 
-    0x4EU, 0x00U, // Size of Property Data (78 bytes)
+    0x4E, 0x00, // Size of Property Data (78 bytes)
 
     // Vendor-defined property data: {CCE5291C-A69F-4995-A4C2-2AE57A51ADE9}
-      0x7BU, 0x00U, 0x63U, 0x00U, 0x63U, 0x00U, 0x65U, 0x00U, 0x35U, 0x00U, 0x32U, 0x00U, 0x39U, 0x00U, 0x31U, 0x00U, // 16 "{cce5291"
-      0x63U, 0x00U, 0x2DU, 0x00U, 0x61U, 0x00U, 0x36U, 0x00U, 0x39U, 0x00U, 0x66U, 0x00U, 0x2DU, 0x00U, 0x34U, 0x00U, // 32 "c-a69f-4"
-      0x39U, 0x00U, 0x39U, 0x00U, 0x35U, 0x00U, 0x2DU, 0x00U, 0x61U, 0x00U, 0x34U, 0x00U, 0x63U, 0x00U, 0x32U, 0x00U, // 48 "995-a4c2"
-      0x2DU, 0x00U, 0x32U, 0x00U, 0x61U, 0x00U, 0x65U, 0x00U, 0x35U, 0x00U, 0x37U, 0x00U, 0x61U, 0x00U, 0x35U, 0x00U, // 64 "-2ae57a5"
-      0x31U, 0x00U, 0x61U, 0x00U, 0x64U, 0x00U, 0x65U, 0x00U, 0x39U, 0x00U, 0x7DU, 0x00U, 0x00U, 0x00U // 78 bytes "1ade9}"
+      USB_CHAR('{'), USB_CHAR('c'), USB_CHAR('c'), USB_CHAR('e'), USB_CHAR('5'), USB_CHAR('2'), USB_CHAR('9'), USB_CHAR('1'), // 16
+      USB_CHAR('c'), USB_CHAR('-'), USB_CHAR('a'), USB_CHAR('6'), USB_CHAR('9'), USB_CHAR('f'), USB_CHAR('-'), USB_CHAR('4'), // 32
+      USB_CHAR('9'), USB_CHAR('9'), USB_CHAR('5'), USB_CHAR('-'), USB_CHAR('a'), USB_CHAR('4'), USB_CHAR('c'), USB_CHAR('2'), // 48
+      USB_CHAR('-'), USB_CHAR('2'), USB_CHAR('a'), USB_CHAR('e'), USB_CHAR('5'), USB_CHAR('7'), USB_CHAR('a'), USB_CHAR('5'), // 64
+      USB_CHAR('1'), USB_CHAR('a'), USB_CHAR('d'), USB_CHAR('e'), USB_CHAR('9'), USB_CHAR('}'), 0x00, 0x00 // 78 bytes
   };
-
 
   const usb_setup_t setup = {
     .bRequest = setup_packet[1],
