@@ -222,7 +222,7 @@ mcu_uid
 vrefint_cal
 device_serial_number
 provision_chunk
-bootloader_reset_vector
+system_bootloader
 vector_table_address
 safety_start_address
 stack_guard_address

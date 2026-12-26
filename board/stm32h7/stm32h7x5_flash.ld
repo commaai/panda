@@ -110,6 +110,10 @@ SECTIONS
   .text :
   {
     . = ALIGN(4);
+    . = ALIGN(32) + 20; /* runs for every byte of every SPI transfer: its loop starts 12 bytes in, on a flash line */
+    *(.text.crc32_update)
+    . = ALIGN(32);      /* a busy loop */
+    *(.text.delay)
     *(.text)           /* .text sections (code) */
     *(.text*)          /* .text* sections (code) */
     *(.glue_7)         /* glue arm to thumb code */
@@ -200,26 +204,25 @@ SECTIONS
   .itcmram (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.itcmram*)
+    *(.bss.elems_tx1_q .bss.elems_tx2_q)
   } >ITCMRAM
 
   .axisram (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.axisram*)
+    *(.bss.elems_rx_q)
   } >AXISRAM
 
   .sram12 (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.sram12*)
+    *(.bss.spi_buf_rx .bss.spi_buf_tx .bss.spi_buf_ready)
     *(.bss.ram_test_backup* .bss.dma_test_buf)
   } >SRAM12
 
   .sram4 (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.sram4*)
     *(.bss.sound_rx_buf .bss.sound_tx_buf .bss.mic_rx_buf .bss.mic_tx_buf)
   } >SRAM4
 

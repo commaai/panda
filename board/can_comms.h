@@ -37,6 +37,11 @@
     which is sent by the host on each start of a connection.
 */
 
+#define MAX_CAN_MSGS_PER_USB_BULK_TRANSFER 51U
+#ifndef PANDA_BODY
+#define MAX_CAN_MSGS_PER_SPI_BULK_TRANSFER 170U
+#endif
+
 typedef struct {
   uint32_t ptr;
   uint32_t tail_size;
@@ -45,7 +50,7 @@ typedef struct {
 
 static asm_buffer can_read_buffer = {.ptr = 0U, .tail_size = 0U};
 
-int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
+static int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   uint32_t pos = 0U;
 
   // Send tail of previous message if it is in buffer
@@ -88,7 +93,7 @@ int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
 static asm_buffer can_write_buffer = {.ptr = 0U, .tail_size = 0U};
 
 // send on CAN
-void comms_can_write(const uint8_t *data, uint32_t len) {
+static void comms_can_write(const uint8_t *data, uint32_t len) {
   uint32_t pos = 0U;
 
   // Assembling can message with data from buffer
@@ -141,21 +146,16 @@ void comms_can_write(const uint8_t *data, uint32_t len) {
   refresh_can_tx_slots_available();
 }
 
-void comms_can_reset(void) {
-  can_write_buffer.ptr = 0U;
-  can_write_buffer.tail_size = 0U;
-  can_read_buffer.ptr = 0U;
-  can_read_buffer.tail_size = 0U;
-}
-
 // TODO: make this more general!
 static void refresh_can_tx_slots_available(void) {
   if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_USB_BULK_TRANSFER)) {
     can_tx_comms_resume_usb();
   }
+  #ifndef PANDA_BODY
   if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_SPI_BULK_TRANSFER)) {
     can_tx_comms_resume_spi();
   }
+  #endif
 }
 
 #endif  // BOARD_CAN_COMMS_H

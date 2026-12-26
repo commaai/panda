@@ -58,12 +58,11 @@ static void puth(uint32_t i) {
   puthx(i, 8U);
 }
 
-static void hexdump(const uint8_t *a, int32_t len) {
-  for (int32_t i=0; i < len; i++) {
-    if ((i != 0) && ((i % 16) == 0)) {
+static void hexdump(const uint8_t *a, uint32_t len) {
+  for (uint32_t i = 0U; i < len; i++) {
+    if ((i != 0U) && ((i % 16U) == 0U)) {
       print("\n");
     }
-    // cppcheck-suppress misra-c2025-18.1 ; the one caller passes the 12 bytes of the UID, in flash at UID_BASE
     puthx(a[i], 2U);
     print(" ");
   }

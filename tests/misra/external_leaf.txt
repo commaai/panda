@@ -1,0 +1,13 @@
+# Passed to misrable with --external-leaf: the functions in assembly that call nothing, so they can't be part of a
+# recursion. All builds see their prototypes in board/stm32h7/assembly.h, and test_external_leaf.py checks the assembly
+
+# board/stm32h7/cpu.s
+enable_fpu
+wait_for_interrupt
+
+# board/stm32h7/jump_to_image.s, the other image starts anew with its own stack
+jump_to_image
+
+# board/stm32h7/fault_inject.s
+inject_hardfault
+inject_stack_overflow

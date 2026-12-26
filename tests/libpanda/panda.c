@@ -11,7 +11,6 @@ static void can_tx_comms_resume_spi(void) { };
 static void mpu_safety_open(void) { }
 static void mpu_safety_close(void) { }
 
-#include "health.h"
 #include "sys/faults.h"
 #include "libc.h"
 #include "boards/board_declarations.h"
@@ -21,6 +20,9 @@ static void mpu_safety_close(void) { }
 // static in the firmware, so MISRA's 19.1 can be checked for all of their callers. The tests call them by these names
 #define can_pop firmware_can_pop
 #define can_push firmware_can_push
+#define comms_can_read firmware_comms_can_read
+#define comms_can_write firmware_comms_can_write
+#define comms_can_reset firmware_comms_can_reset
 #include "drivers/can_common.h"
 #undef can_pop
 #undef can_push
@@ -32,5 +34,15 @@ can_ring *tx1_q = &can_tx1_q;
 can_ring *tx2_q = &can_tx2_q;
 can_ring *tx3_q = &can_tx3_q;
 
-#include "comms_definitions.h"
 #include "can_comms.h"
+#include "can_comms_reset.h"
+#undef comms_can_read
+#undef comms_can_write
+#undef comms_can_reset
+int32_t comms_can_read(uint8_t *data, uint32_t max_len) { return firmware_comms_can_read(data, max_len); }
+void comms_can_write(const uint8_t *data, uint32_t len) { firmware_comms_can_write(data, len); }
+void comms_can_reset(void) { firmware_comms_can_reset(); }
+
+#include "health_packet.h"
+uint32_t health_packet(uint8_t *resp, const struct health_t *health) { return write_health_packet(resp, health); }
+uint32_t can_health_packet(uint8_t *resp, const can_health_t *health) { return write_can_health_packet(resp, health); }

@@ -2,6 +2,7 @@
 #define BOARD_DRIVERS_SELF_TEST_H
 
 #include "board/crc.h"
+#include "board/drivers/address_registers.h"
 
 // UM2331 CPU_SM_0, RAM_SM_0/7/8, FLASH_SM_0/7/9
 // at boot: all of RAM in board/stm32h7/self_test.s before the C runtime, then CPU, FPU and the whole flash image
@@ -237,9 +238,7 @@ static uint32_t flash_crc_len(void) {
 }
 
 static uint32_t flash_crc_stored(void) {
-  // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
-  const uint8_t *p = &((const uint8_t *)app_start)[flash_crc_len()];
-  return (uint32_t)p[0] | ((uint32_t)p[1] << 8U) | ((uint32_t)p[2] << 16U) | ((uint32_t)p[3] << 24U);
+  return read_u32((const uint8_t *)app_start, APP_FLASH_SIZE, flash_crc_len());
 }
 
 // crc is set to the computed CRC once a pass completes
@@ -251,8 +250,7 @@ static bool flash_test_next(uint32_t *crc_out) {
   // the length is in the flash under test, so it can change during a pass
   if (offset < len) {
     uint32_t n = min_u32(FLASH_CRC_CHUNK, len - offset);
-    // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
-    crc = crc32_update(crc, &((const uint8_t *)app_start)[offset], n);
+    crc = crc32_update(crc, (const uint8_t *)app_start, APP_FLASH_SIZE, offset, offset + n);
     offset += n;
   }
   if (offset >= len) {
@@ -379,8 +377,7 @@ static void self_test_init(void) {
   bool ram_ok = (self_test_cookie == SELF_TEST_PASS);
   self_test_cookie = 0U;
   uint32_t len = flash_crc_len();
-  // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
-  uint32_t crc = crc32((const uint8_t *)app_start, len);
+  uint32_t crc = crc32((const uint8_t *)app_start, APP_FLASH_SIZE, len);
   bool flash_ok = (len != 0U) && (crc == flash_crc_stored());
   self_test_check(cpu_fpu_ok(), ram_ok, 0U, flash_ok, crc);
   dma_test_init();

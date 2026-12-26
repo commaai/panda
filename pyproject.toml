@@ -38,7 +38,7 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
-"panda.board" = ["health.h"]
+"panda.board" = ["health.h", "can_health.h"]
 
 [tool.setuptools.package-dir]
 panda = "."

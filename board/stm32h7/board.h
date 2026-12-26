@@ -4,6 +4,7 @@
 // ///////////////////////////////////////////////////////////// //
 // Hardware abstraction layer for all different supported boards //
 // ///////////////////////////////////////////////////////////// //
+#include "board/drivers/harness_declarations.h"
 #include "board/boards/board_declarations.h"
 #include "board/boards/unused_funcs.h"
 
@@ -28,6 +29,16 @@ static uint8_t detect_id_pins(GPIO_TypeDef *GPIO, uint32_t first_pin) {
     }
   }
   return id;
+}
+
+static void assert_fatal(bool condition, const char *msg) {
+  if (!condition) {
+    print("ASSERT FAILED\n");
+    print(msg);
+    while (true) {
+      // hang
+    }
+  }
 }
 
 static void detect_board_type(void) {

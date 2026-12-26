@@ -6,10 +6,13 @@ from typing import NamedTuple
 BASEDIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../")
 FW_PATH = os.path.join(BASEDIR, "board/obj/")
 
-def compute_version_hash(filepath):
-  with open(filepath, "rb") as f:
-    # Normalize line endings on Windows
-    return int.from_bytes(hashlib.sha256(f.read().replace(b'\r', b'')).digest()[:4], 'little')
+def compute_version_hash(*filepaths):
+  h = hashlib.sha256()
+  for filepath in filepaths:
+    with open(filepath, "rb") as f:
+      # Normalize line endings on Windows
+      h.update(f.read().replace(b'\r', b''))
+  return int.from_bytes(h.digest()[:4], 'little')
 
 USBPACKET_MAX_SIZE = 0x40
 

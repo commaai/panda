@@ -10,12 +10,7 @@ fault_cookie
 fault_cfsr
 fault_addr
 fault_pc
-safety_start
-stack_guard
 
-# memset and memcpy are also called by code that the compiler generates
-memset
-memcpy
 
 # declared with external linkage by opendbc's safety code, which uses it
 microsecond_timer_get
@@ -23,10 +18,3 @@ microsecond_timer_get
 # called by the CAN tests through tests/libpanda
 can_set_checksum
 can_slots_empty
-comms_can_read
-comms_can_write
-comms_can_reset
-
-# prototypes in board/comms_definitions.h, which the host shares
-comms_control_handler
-comms_endpoint2_write

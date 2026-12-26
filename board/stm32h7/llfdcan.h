@@ -3,6 +3,8 @@
 
 #include "llfdcan_declarations.h"
 
+#define CAN_INIT_TIMEOUT_MS 500U
+
 static uint32_t can_quanta(uint32_t speed, uint32_t prescaler) {
   return CAN_PCLK / ((speed / 10U) * prescaler);
 }

@@ -17,8 +17,7 @@ static _Noreturn void jump_to_bootloader(void) {
 
   // jump to bootloader
   enable_interrupts();
-  // cppcheck-suppress misra-c2025-1.3 ; the reset vector of the ROM bootloader
-  bootloader_reset_vector();
+  jump_to_image(system_bootloader);
 
   // reset on exit
   enter_bootloader_mode = BOOT_NORMAL;

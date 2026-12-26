@@ -11,17 +11,5 @@ fault_cfsr
 fault_addr
 fault_pc
 
-# memset and memcpy are also called by code that the compiler generates
-memset
-memcpy
-
-# external in the apps, where opendbc's safety code and the CAN tests use them
+# declared with external linkage by opendbc's safety code
 microsecond_timer_get
-can_set_checksum
-can_slots_empty
-comms_can_read
-
-# prototypes in board/comms_definitions.h, which the host shares
-comms_control_handler
-comms_endpoint2_write
-comms_can_write

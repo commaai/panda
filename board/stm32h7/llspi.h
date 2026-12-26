@@ -1,6 +1,8 @@
 #ifndef BOARD_STM32H7_LLSPI_H
 #define BOARD_STM32H7_LLSPI_H
 
+#include "board/drivers/address_registers.h"
+
 // SPI4 NSS (chip select) is PE11
 #define SPI_CS_PIN 11U
 

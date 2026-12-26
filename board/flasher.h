@@ -1,19 +1,24 @@
 #ifndef BOARD_FLASHER_H
 #define BOARD_FLASHER_H
 
-// from the linker script
+#include "board/bytes.h"
+#include "board/flash_layout.h"
+#include "board/provision.h"
+
+// of app_start, for the host
 #define APP_START_ADDRESS 0x8020000U
-extern const uint32_t app_start[APP_FLASH_SIZE / 4U];
+#define APP_FLASH_WORDS (APP_FLASH_SIZE / 4U)
 
 _Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in one USB packet");
 
 // flasher state variables
-static uint32_t *prog_ptr = NULL;
-// cppcheck-suppress misra-c2025-8.9 ; next to prog_ptr, they're set together
-static bool unlocked = false;
+typedef struct {
+  bool unlocked;
+  uint32_t words;  // written since the unlock
+} flasher_state_t;
+static flasher_state_t flasher = {.unlocked = false, .words = 0U};
 
-// cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
-int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
+static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
   int32_t resp_len = 0xc;
 
@@ -26,9 +31,8 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
   resp[5] = 0xadU;
   resp[6] = 0xd0U;
   resp[7] = 0x0dU;
-  WORD_TO_BYTE_ARRAY(&resp[8], (uint32_t)prog_ptr);
+  write_u32(resp, CTRL_RESP_MAX, 8U, flasher.unlocked ? (APP_START_ADDRESS + (flasher.words * 4U)) : 0U);
 
-  // cppcheck-suppress-begin misra-c2025-2.1 ; a reset doesn't return, but rule 16.3 needs the break after it
   switch (req->request) {
     // **** 0xb0: flasher echo
     case 0xb0:
@@ -41,12 +45,12 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
         resp[1] = 0xffU;
       }
       led_set(LED_GREEN, true);
-      unlocked = true;
-      prog_ptr = (uint32_t *)APP_START_ADDRESS;
+      flasher.unlocked = true;
+      flasher.words = 0U;
       break;
     // **** 0xb2: erase sector
     case 0xb2:
-      if (flash_erase_sector((uint8_t)req->param1, unlocked)) {
+      if (flash_erase_sector((uint8_t)req->param1, flasher.unlocked)) {
         resp[1] = 0xffU;
       }
       break;
@@ -57,18 +61,18 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
       break;
     // **** 0xc3: fetch MCU UID
     case 0xc3:
-      (void)memcpy(resp, ((uint8_t *)UID_BASE), 12);
-      resp_len = 12;
+      (void)memcpy(resp, mcu_uid, sizeof(mcu_uid));
+      resp_len = (int32_t)sizeof(mcu_uid);
       break;
     // **** 0xd0: fetch serial number
     case 0xd0:
       // addresses are OTP
       if (req->param1 == 1U) {
-        (void)memcpy(resp, (uint8_t *)DEVICE_SERIAL_NUMBER_ADDRESS, 0x10);
-        resp_len = 0x10;
+        (void)memcpy(resp, device_serial_number, sizeof(device_serial_number));
+        resp_len = (int32_t)sizeof(device_serial_number);
       } else {
         get_provision_chunk(resp);
-        resp_len = PROVISION_CHUNK_LEN;
+        resp_len = (int32_t)sizeof(provision_chunk);
       }
       break;
     // **** 0xd1: enter bootloader mode
@@ -92,7 +96,9 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
       break;
     // **** 0xd6: get version
     case 0xd6:
-      (void)memcpy(resp, version, sizeof(version));
+      for (uint32_t i = 0U; i < sizeof(version); i++) {
+        resp[i] = (uint8_t)version[i];
+      }
       resp_len = (int32_t)sizeof(version) - 1;
       break;
     // **** 0xd8: reset ST
@@ -104,44 +110,24 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
       // unknown request, only the echo above
       break;
   }
-  // cppcheck-suppress-end misra-c2025-2.1
   return resp_len;
 }
 
-void comms_can_write(const uint8_t *data, uint32_t len) {
-  UNUSED(data);
-  UNUSED(len);
-}
-
-// cppcheck-suppress misra-c2025-8.13 ; the app's writes to data, and they share the prototype
-int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
-  UNUSED(data);
-  UNUSED(max_len);
-  return 0;
-}
-
-static void refresh_can_tx_slots_available(void) {}
-
-void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
+static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
   led_set(LED_RED, false);
-  for (uint32_t i = 0U; i < (len / 4U); i++) {
+  for (uint32_t i = 0U; (i + 4U) <= len; i += 4U) {
     // nothing to write to before the unlock or past the end of the flash
-    if ((prog_ptr != NULL) && ((uint32_t)prog_ptr < (APP_START_ADDRESS + APP_FLASH_SIZE))) {
-      uint32_t word;
-      // cppcheck-suppress misra-c2025-18.1 ; i is less than len / 4, data has len bytes
-      BYTE_ARRAY_TO_WORD(word, &data[i * 4U]);
-      flash_write_word(prog_ptr, word);
-      // cppcheck-suppress misra-c2025-18.1 ; checked above, it stays in the app flash or is one past its end
-      prog_ptr++;
+    if (flasher.unlocked && (flasher.words < APP_FLASH_WORDS)) {
+      flash_write_word(&app_start[flasher.words], read_u32(data, len, i));
+      flasher.words += 1U;
     }
   }
   led_set(LED_RED, true);
 }
 
-
 static _Noreturn void soft_flasher_start(void) {
   print("\n\n\n************************ FLASHER START ************************\n");
-  print("MCU UID: "); hexdump((const uint8_t *)UID_BASE, 12);
+
 
   enter_bootloader_mode = 0;
 

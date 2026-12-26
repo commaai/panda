@@ -1,6 +1,9 @@
 #ifndef BOARD_MAIN_COMMS_H
 #define BOARD_MAIN_COMMS_H
 
+#include "board/bytes.h"
+#include "board/health_packet.h"
+#include "board/provision.h"
 #include "board/signature.h"
 
 // Prototypes
@@ -27,9 +30,11 @@ static bool heartbeat_disabled = false;            // set over USB
 // siren state
 static bool siren_enabled = false;
 
-_Static_assert(sizeof(struct health_t) <= USBPACKET_MAX_SIZE, "health packet must fit in one USB packet");
-_Static_assert(sizeof(can_health_t) <= USBPACKET_MAX_SIZE, "CAN health packet must fit in one USB packet");
 _Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in one USB packet");
+
+static float clamp_f32(float x, float low, float high) {
+  return (x > high) ? high : ((x < low) ? low : x);
+}
 
 static uint32_t get_health_pkt(uint8_t resp[CTRL_RESP_MAX]) {
   struct health_t health = {0};
@@ -76,43 +81,21 @@ static uint32_t get_health_pkt(uint8_t resp[CTRL_RESP_MAX]) {
   float temperature_encoded = (clamp_f32(dts_get_temperature(), -40.0f, 214.5f) + 40.0f) + 0.5f;
   health.temperature_pkt = (uint8_t)temperature_encoded;
 
-  (void)memcpy(resp, &health, sizeof(health));
-  return sizeof(health);
+  return write_health_packet(resp, &health);
 }
 
-// Endpoint 2 is only used by the bootstub for flashing.
-void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
-  UNUSED(data);
-  UNUSED(len);
-}
-
-#ifdef ALLOW_DEBUG
-// cppcheck-suppress misra-c2025-dir-1.2 ; must not be inlined, the call has to push onto the stack that 0xf0 moves into the guard
-static void __attribute__((noinline)) stack_guard_hit(void) {
-  volatile uint32_t frame[4];
-  frame[0] = 0U;
-  frame[1] = 0U;
-  frame[2] = 0U;
-  frame[3] = 0U;
-  UNUSED(frame[0]);
-}
-#endif
-
-// cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
-int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
+static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
   // kbps multiplied by 10
   static const uint32_t speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U};
   static const uint32_t data_speeds[] = {100U, 200U, 500U, 1000U, 1250U, 2500U, 5000U, 10000U, 20000U, 50000U};
   uint32_t resp_len = 0;
-  uint32_t time;
 
   bool reset_requested = false;
   switch (req->request) {
     // **** 0xa8: get microsecond timer
     case 0xa8:
-      time = microsecond_timer_get();
-      WORD_TO_BYTE_ARRAY(resp, time);
+      write_u32(resp, CTRL_RESP_MAX, 0U, microsecond_timer_get());
       resp_len = 4U;
       break;
     // **** 0xb0: set IR power
@@ -166,21 +149,19 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
           can_health[can_number].canfd_enabled = bus_config[can_number].canfd_enabled ? 1U : 0U;
           can_health[can_number].brs_enabled = bus_config[can_number].brs_enabled ? 1U : 0U;
           can_health[can_number].canfd_non_iso = bus_config[can_number].canfd_non_iso ? 1U : 0U;
-          resp_len = sizeof(can_health[can_number]);
-          (void)memcpy(resp, (const uint8_t *)(&can_health[can_number]), resp_len);
+          resp_len = write_can_health_packet(resp, &can_health[can_number]);
         }
       }
       break;
     // **** 0xc3: fetch MCU UID
     case 0xc3:
-      (void)memcpy(resp, ((uint8_t *)UID_BASE), 12);
-      resp_len = 12;
+      (void)memcpy(resp, mcu_uid, sizeof(mcu_uid));
+      resp_len = (int32_t)sizeof(mcu_uid);
       break;
     // **** 0xc4: get interrupt call rate
     case 0xc4:
       if (req->param1 < NUM_INTERRUPTS) {
-        uint32_t load = interrupts[req->param1].call_rate;
-        WORD_TO_BYTE_ARRAY(resp, load);
+        write_u32(resp, CTRL_RESP_MAX, 0U, interrupts[req->param1].call_rate);
         resp_len = 4U;
       }
       break;
@@ -197,11 +178,11 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
     case 0xd0:
       // addresses are OTP
       if (req->param1 == 1U) {
-        (void)memcpy(resp, (uint8_t *)DEVICE_SERIAL_NUMBER_ADDRESS, 0x10);
-        resp_len = 0x10;
+        (void)memcpy(resp, device_serial_number, sizeof(device_serial_number));
+        resp_len = (int32_t)sizeof(device_serial_number);
       } else {
         get_provision_chunk(resp);
-        resp_len = PROVISION_CHUNK_LEN;
+        resp_len = (int32_t)sizeof(provision_chunk);
       }
       break;
     // **** 0xd1: enter bootloader mode
@@ -236,8 +217,10 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
       break;
     // **** 0xd6: get version
     case 0xd6:
-      (void)memcpy(resp, version, sizeof(version));
-      resp_len = sizeof(version) - 1U;
+      for (uint32_t i = 0U; i < sizeof(version); i++) {
+        resp[i] = (uint8_t)version[i];
+      }
+      resp_len = (int32_t)sizeof(version) - 1;
       break;
     // **** 0xd8: reset ST
     case 0xd8:
@@ -252,12 +235,11 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
       set_safety_mode(req->param1, (uint16_t)req->param2);
       break;
     // **** 0xdd: get health and CAN packet versions
-    case 0xdd: {
-      uint32_t versions[2] = {HEALTH_PACKET_VERSION, CAN_PACKET_VERSION_HASH};
-      (void)memcpy(resp, (uint8_t *)versions, sizeof(versions));
-      resp_len = sizeof(versions);
+    case 0xdd:
+      write_u32(resp, CTRL_RESP_MAX, 0U, HEALTH_PACKET_VERSION);
+      write_u32(resp, CTRL_RESP_MAX, 4U, CAN_PACKET_VERSION_HASH);
+      resp_len = 8U;
       break;
-    }
     // **** 0xde: set can bitrate
     case 0xde:
       if ((req->param1 < PANDA_CAN_CNT) && (req->param2 >= CAN_SPEED_MIN) &&
@@ -307,9 +289,7 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
       break;
     // **** 0xeb: inject HardFault, for testing
     case 0xeb:
-      // cppcheck-suppress misra-c2025-dir-1.2 ; an undefined instruction, the one fault C can't cause on purpose
-      __builtin_trap();
-      // cppcheck-suppress misra-c2025-2.1 ; a trap doesn't return, but rule 16.3 needs the break after it
+      inject_hardfault();
       break;
     // **** 0xec: inject NMI, for testing
     case 0xec:
@@ -321,8 +301,7 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
       break;
     // **** 0xf0: run the stack into its MPU guard, for testing
     case 0xf0:
-      __set_MSP((uint32_t)&stack_guard + 32U);
-      stack_guard_hit();
+      inject_stack_overflow();
       break;
     // **** 0xed: inject self-test failure, for testing
     case 0xed:

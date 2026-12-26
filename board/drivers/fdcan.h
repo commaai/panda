@@ -1,7 +1,15 @@
 #ifndef BOARD_DRIVERS_FDCAN_H
 #define BOARD_DRIVERS_FDCAN_H
 
+#include "board/bytes.h"
 #include "board/drivers/drivers.h"
+
+typedef struct {
+  volatile uint32_t header[2];
+  volatile uint32_t data_word[CANPACKET_DATA_SIZE_MAX/4U];
+} canfd_fifo;
+
+#define CAN_ACK_ERROR 3U
 
 static FDCAN_GlobalTypeDef *const cans[PANDA_CAN_CNT] = {FDCAN1, FDCAN2, FDCAN3};
 
@@ -123,7 +131,7 @@ static void process_can(uint8_t can_number) {
           data_len_w += ((dlc_to_len[to_send.data_len_code] % 4U) > 0U) ? 1U : 0U;
           for (uint32_t i = 0U; i < data_len_w; i++) {
             // cppcheck-suppress misra-c2025-18.1 ; at most 64 bytes, from dlc_to_len
-            BYTE_ARRAY_TO_WORD(fifo->data_word[i], &to_send.data[i*4U]);
+            fifo->data_word[i] = read_u32(to_send.data, sizeof(to_send.data), i * 4U);
           }
 
           FDCANx->TXBAR = (1UL << tx_index);
@@ -196,7 +204,7 @@ static void can_rx(uint8_t can_number) {
     data_len_w += ((dlc_to_len[to_push.data_len_code] % 4U) > 0U) ? 1U : 0U;
     for (uint32_t i = 0U; i < data_len_w; i++) {
       // cppcheck-suppress misra-c2025-18.1 ; at most 64 bytes, from dlc_to_len
-      WORD_TO_BYTE_ARRAY(&to_push.data[i*4U], fifo->data_word[i]);
+      write_u32(to_push.data, sizeof(to_push.data), i * 4U, fifo->data_word[i]);
     }
     can_set_checksum(&to_push);
 

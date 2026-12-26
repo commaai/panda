@@ -3,6 +3,12 @@
 
 #include "board/drivers/drivers.h"
 
+typedef struct {
+  uint32_t fault;
+  uint32_t last_ts;
+  uint32_t threshold;
+} simple_watchdog_state_t;
+
 static simple_watchdog_state_t wd_state = {0};
 
 static void simple_watchdog_kick(void) {
