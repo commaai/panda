@@ -21,12 +21,6 @@ void initialize_hardware_early(void) {
   early_initialization();
 }
 
-#if PERMANENT_FAULTS != 0U
-// no CAN or safety mode in the bootstub
-static void fault_safe_state(void) {
-}
-#endif
-
 // the version is in the last bytes of the signed area and the signature follows it
 static bool verify_app(void) {
   static RSAPublicKey release_rsa_key = RELEASE_RSA_KEY;

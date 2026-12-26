@@ -111,6 +111,17 @@ void initialize_hardware_early(void) {
 #define HEARTBEAT_IGNITION_CNT_ON 5U
 #define HEARTBEAT_IGNITION_CNT_OFF 2U
 
+static void fault_recovered(uint32_t fault) {
+#if PERMANENT_FAULTS != 0U
+  if ((PERMANENT_FAULTS & fault) != 0U) {
+    print("Cannot recover from a permanent fault!\n");
+  } else
+#endif
+  {
+    faults &= ~fault;
+  }
+}
+
 // called at 8Hz
 static void tick_handler(void) {
   if ((TICK_TIMER->SR & TIM_SR_UIF) != 0U) {

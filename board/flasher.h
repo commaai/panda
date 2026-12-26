@@ -21,6 +21,7 @@ static flasher_state_t flasher = {.unlocked = false, .words = 0U};
 static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
   int32_t resp_len = 0xc;
+  bool reset = false;
 
   // flasher machine
   resp[0] = 0xffU;
@@ -82,12 +83,12 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
         case 0U:
           print("-> entering bootloader\n");
           enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
-          NVIC_SystemReset();
+          reset = true;
           break;
         case 1U:
           print("-> entering softloader\n");
           enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
-          NVIC_SystemReset();
+          reset = true;
           break;
         default:
           // no such mode
@@ -104,11 +105,15 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
     // **** 0xd8: reset ST
     case 0xd8:
       flush_write_buffer();
-      NVIC_SystemReset();
+      reset = true;
       break;
     default:
       // unknown request, only the echo above
       break;
+  }
+
+  if (reset) {
+    NVIC_SystemReset();
   }
   return resp_len;
 }

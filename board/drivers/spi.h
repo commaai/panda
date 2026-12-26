@@ -169,14 +169,15 @@ static uint16_t spi_process_request(uint16_t n) {
     handled = true;
     handled_id = req.id;
     handled_crc = crc;
-  } else if (!valid && complete) {
-    // looked like a request, but the CRC is wrong. the host's filler doesn't count, its length doesn't fit
-    #ifndef BOOTSTUB
-    spi_error_count += 1U;
-    #endif
-  } else {
-    // a repeat, host's filler, or a partial request
   }
+
+  #ifndef BOOTSTUB
+  if (complete && !valid) {
+    // looked like a request, but the CRC is wrong. the host's filler doesn't count, its length doesn't fit
+    spi_error_count += 1U;
+  }
+  #endif
+
   return valid ? req.rx_len : 0U;
 }
 

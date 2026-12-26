@@ -17,12 +17,6 @@
 
 #include "board/body/main_comms.h"
 
-#if PERMANENT_FAULTS != 0U
-// body has no safety modes
-static void fault_safe_state(void) {
-}
-#endif
-
 static volatile bool ignition = false;
 static volatile bool plug_charging = false;
 
