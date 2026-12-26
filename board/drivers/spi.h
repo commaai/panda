@@ -112,7 +112,7 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
 #endif
   } else if (endpoint == SPI_ENDPOINT_INFO) {
     // serial, HW type, bootstub
-    (void)memcpy(resp, mcu_uid, MCU_UID_SIZE);
+    (void)memcpy(resp, mcu_uid, sizeof(mcu_uid));
     resp[12] = hw_type;
     resp[13] = USB_PID & 0xFFU;
     *resp_len = 14U;

@@ -155,8 +155,8 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
       break;
     // **** 0xc3: fetch MCU UID
     case 0xc3:
-      (void)memcpy(resp, mcu_uid, MCU_UID_SIZE);
-      resp_len = MCU_UID_SIZE;
+      (void)memcpy(resp, mcu_uid, sizeof(mcu_uid));
+      resp_len = (int32_t)sizeof(mcu_uid);
       break;
     // **** 0xc4: get interrupt call rate
     case 0xc4:
@@ -178,11 +178,11 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
     case 0xd0:
       // addresses are OTP
       if (req->param1 == 1U) {
-        (void)memcpy(resp, device_serial_number, DEVICE_SERIAL_NUMBER_SIZE);
-        resp_len = DEVICE_SERIAL_NUMBER_SIZE;
+        (void)memcpy(resp, device_serial_number, sizeof(device_serial_number));
+        resp_len = (int32_t)sizeof(device_serial_number);
       } else {
         get_provision_chunk(resp);
-        resp_len = PROVISION_CHUNK_LEN;
+        resp_len = (int32_t)sizeof(provision_chunk);
       }
       break;
     // **** 0xd1: enter bootloader mode
@@ -220,7 +220,7 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
       for (uint32_t i = 0U; i < sizeof(version); i++) {
         resp[i] = (uint8_t)version[i];
       }
-      resp_len = sizeof(version) - 1U;
+      resp_len = (int32_t)sizeof(version) - 1;
       break;
     // **** 0xd8: reset ST
     case 0xd8:

@@ -51,9 +51,11 @@ def leaves(code):
 
 class TestExternalLeaf(unittest.TestCase):
   def test_calls_nothing(self):
-    # misrable trusts external_leaf.txt, so what it says has to be true
-    with open(os.path.join(HERE, "external_leaf.txt")) as f:
-      names = [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    # misrable trusts these lists, so what they say has to be true
+    names = []
+    for fn in ("external_leaf.txt", "external_leaf_panda.txt"):
+      with open(os.path.join(HERE, fn)) as f:
+        names += [l.strip() for l in f if l.strip() and not l.startswith("#")]
     funcs = assembly_functions()
     for name in names:
       with self.subTest(name):

@@ -8,9 +8,6 @@ initialize_hardware_early
 
 # linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
 app_start
-mcu_uid
-device_serial_number
-provision_chunk
 safety_start
 stack_guard
 stack_guard_end
@@ -31,9 +28,7 @@ fault_cfsr
 fault_addr
 fault_pc
 
-# assembly symbols: the vector table in board/stm32h7/startup_stm32h7x5xx.s, and the CPU
-# and FPU self tests in board/stm32h7/self_test.s
-g_pfnVectors
+# assembly symbols: the CPU and FPU self tests in board/stm32h7/self_test.s
 cpu_test
 fpu_test
 

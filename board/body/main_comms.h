@@ -55,7 +55,7 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
       for (uint32_t i = 0U; i < sizeof(version); i++) {
         resp[i] = (uint8_t)version[i];
       }
-      resp_len = sizeof(version) - 1U;
+      resp_len = (int32_t)sizeof(version) - 1;
       break;
 
     // **** 0xd8: reset ST

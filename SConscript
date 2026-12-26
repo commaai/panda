@@ -121,6 +121,7 @@ def build_project(project_name, project, main, extra_flags):
 
   # Build + sign main (aka app)
   main_elf = env.Program(f"{project_dir}/main.elf", startup + [env.Object(f) for f in APP_ASM_FILES] + [main], LINKFLAGS=[f"-Wl,--section-start,.isr_vector={project['APP_START_ADDRESS']}"] + flags)
+  env.Depends([bs_elf, main_elf], [project["LINKER_SCRIPT"], "./board/stm32h7/peripheral_map.ld"])
   main_bin = env.Objcopy(f"{project_dir}/main.bin", main_elf)
   sign_py = File(f"./board/crypto/sign.py").srcnode().relpath
   env.Command(f"./board/obj/{project_name}.bin.signed", main_bin, f"SETLEN=1 {sign_py} $SOURCE $TARGET {cert_fn}")

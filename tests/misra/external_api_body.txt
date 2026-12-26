@@ -5,9 +5,6 @@ initialize_hardware_early
 
 # linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
 app_start
-mcu_uid
-device_serial_number
-provision_chunk
 enter_bootloader_mode
 fault_cookie
 fault_cfsr
@@ -16,8 +13,6 @@ fault_pc
 safety_start
 stack_guard
 
-# the vector table in board/stm32h7/startup_stm32h7x5xx.s
-g_pfnVectors
 
 # declared with external linkage by opendbc's safety code, which uses it
 microsecond_timer_get

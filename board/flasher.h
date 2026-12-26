@@ -61,18 +61,18 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
       break;
     // **** 0xc3: fetch MCU UID
     case 0xc3:
-      (void)memcpy(resp, mcu_uid, MCU_UID_SIZE);
-      resp_len = (int32_t)MCU_UID_SIZE;
+      (void)memcpy(resp, mcu_uid, sizeof(mcu_uid));
+      resp_len = (int32_t)sizeof(mcu_uid);
       break;
     // **** 0xd0: fetch serial number
     case 0xd0:
       // addresses are OTP
       if (req->param1 == 1U) {
-        (void)memcpy(resp, device_serial_number, DEVICE_SERIAL_NUMBER_SIZE);
-        resp_len = (int32_t)DEVICE_SERIAL_NUMBER_SIZE;
+        (void)memcpy(resp, device_serial_number, sizeof(device_serial_number));
+        resp_len = (int32_t)sizeof(device_serial_number);
       } else {
         get_provision_chunk(resp);
-        resp_len = (int32_t)PROVISION_CHUNK_LEN;
+        resp_len = (int32_t)sizeof(provision_chunk);
       }
       break;
     // **** 0xd1: enter bootloader mode

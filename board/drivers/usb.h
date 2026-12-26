@@ -92,7 +92,7 @@ static uint16_t current_int0_alt_setting = 0U;
 // the FIFO is read a word at a time. dest has size bytes, a multiple of 4
 static void USB_ReadPacket(uint8_t *dest, uint32_t size, uint32_t len) {
   for (uint32_t i = 0U; (i < len) && (i < size); i += 4U) {
-    write_u32(dest, size, i, USBx_DFIFO(0U));
+    write_u32(dest, size, i, USBx_DFIFO[0U][0]);
   }
 }
 
@@ -109,7 +109,7 @@ static void USB_WritePacket(const uint8_t *src, uint32_t size, uint32_t requeste
   // load the FIFO
   uint32_t pos = 0U;
   while ((pos + 4U) <= len) {
-    USBx_DFIFO(ep) = read_u32(src, size, pos);
+    USBx_DFIFO[ep][0] = read_u32(src, size, pos);
     pos += 4U;
   }
 
@@ -119,7 +119,7 @@ static void USB_WritePacket(const uint8_t *src, uint32_t size, uint32_t requeste
     for (uint32_t i = len; i > pos; i--) {
       tail = (tail << 8) | src[i - 1U];
     }
-    USBx_DFIFO(ep) = tail;
+    USBx_DFIFO[ep][0] = tail;
   }
 }
 
@@ -490,11 +490,11 @@ static void usb_setup(void) {
               USB_WritePacket(string_product_desc, sizeof(string_product_desc), setup.wLength, 0U);
               break;
             case STRING_OFFSET_ISERIAL:
-              response[0] = 2U + (MCU_UID_SIZE * 4U);
+              response[0] = 2U + (sizeof(mcu_uid) * 4U);
               response[1] = USB_DESC_TYPE_STRING;
 
               // 96 bits = 12 bytes
-              for (uint32_t i = 0U; i < MCU_UID_SIZE; i++){
+              for (uint32_t i = 0U; i < sizeof(mcu_uid); i++){
                 uint8_t cc = mcu_uid[i];
                 response[2U + (i * 4U)] = (uint8_t)to_hex_char((cc >> 4) & 0xFU);
                 response[2U + (i * 4U) + 1U] = 0U;
@@ -502,7 +502,7 @@ static void usb_setup(void) {
                 response[2U + (i * 4U) + 3U] = 0U;
               }
 
-              USB_WritePacket(response, 2U + (MCU_UID_SIZE * 4U), setup.wLength, 0U);
+              USB_WritePacket(response, 2U + (sizeof(mcu_uid) * 4U), setup.wLength, 0U);
               break;
             case STRING_OFFSET_ICONFIGURATION:
               USB_WritePacket(string_configuration_desc, sizeof(string_configuration_desc), setup.wLength, 0U);

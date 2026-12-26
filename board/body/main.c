@@ -85,7 +85,7 @@ int main(void) {
 
   detect_board_type();
 
-  print("MCU UID: "); hexdump(mcu_uid, MCU_UID_SIZE);
+  print("MCU UID: "); hexdump(mcu_uid, sizeof(mcu_uid));
 
   current_board->init();
 

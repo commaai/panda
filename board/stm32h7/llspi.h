@@ -30,9 +30,9 @@ static void llspi_queue(const uint8_t *tx, uint16_t tx_len) {
   DMA2->LIFCR = (0x3DUL << 16U) | (0x3DUL << 22U);  // streams 2 + 3
 
   // setup buffers
-  register_set(&(DMA2_Stream2->M0AR), (uint32_t)spi_buf_rx, 0xFFFFFFFFU);
+  register_set_address(&(DMA2_Stream2->M0AR), spi_buf_rx);
   DMA2_Stream2->NDTR = SPI_BUF_SIZE;
-  register_set(&(DMA2_Stream3->M0AR), (uint32_t)tx, 0xFFFFFFFFU);
+  register_set_address(&(DMA2_Stream3->M0AR), tx);
   DMA2_Stream3->NDTR = tx_len;
 
   // enable, in the order from the reference manual
@@ -78,12 +78,12 @@ static void llspi_init(void) {
   // MOSI DMA, peripheral -> memory
   register_set(&(DMAMUX1_Channel10->CCR), 83U, 0xFFFFFFFFU);
   register_set(&(DMA2_Stream2->CR), DMA_SxCR_MINC, 0x1E077EFEU);
-  register_set(&(DMA2_Stream2->PAR), (uint32_t)&(SPI4->RXDR), 0xFFFFFFFFU);
+  register_set_address(&(DMA2_Stream2->PAR), &(SPI4->RXDR));
 
   // MISO DMA, memory -> peripheral
   register_set(&(DMAMUX1_Channel11->CCR), 84U, 0xFFFFFFFFU);
   register_set(&(DMA2_Stream3->CR), (DMA_SxCR_MINC | DMA_SxCR_DIR_0), 0x1E077EFEU);
-  register_set(&(DMA2_Stream3->PAR), (uint32_t)&(SPI4->TXDR), 0xFFFFFFFFU);
+  register_set_address(&(DMA2_Stream3->PAR), &(SPI4->TXDR));
 
   // SPI: 8-bit slave, underrun sends UDRDR
   register_set(&(SPI4->IER), 0, 0x3FFU);

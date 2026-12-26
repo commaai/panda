@@ -52,6 +52,8 @@
 /* Entry Point */
 ENTRY(Reset_Handler)
 
+INCLUDE board/stm32h7/peripheral_map.ld
+
 /* Highest address of the user mode stack */
 enter_bootloader_mode = 0x38001FFC;
 fault_cookie = 0x38003FFC;
@@ -72,11 +74,6 @@ axisram_end = ORIGIN(AXISRAM) + LENGTH(AXISRAM);
 itcmram_start = ORIGIN(ITCMRAM);
 itcmram_end = ORIGIN(ITCMRAM) + LENGTH(ITCMRAM);
 app_start = 0x08020000; /* Reserve Sector 0(128K) for bootloader */
-
-/* see board/flash_layout.h */
-mcu_uid = 0x1FF1E800;
-device_serial_number = 0x080FFFC0;
-provision_chunk = 0x080FFFE0;
 
 /* Generate a link error if heap and stack don't fit into RAM */
 _Min_Heap_Size = 0x200;      /* required amount of heap  */
@@ -137,6 +134,9 @@ SECTIONS
     *(.rodata)         /* .rodata sections (constants, strings, etc.) */
     *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
     . = ALIGN(4);
+    /* addresses as numbers, C can't convert a pointer without a cast, see peripheral_map.h */
+    vector_table_address = .;
+    LONG(g_pfnVectors)
   } >FLASH
 
   .ARM.extab   : { *(.ARM.extab* .gnu.linkonce.armextab.*) } >FLASH

@@ -16,6 +16,14 @@
 // cppcheck-suppress-macro misra-c2025-dir-1.2 ; ISO C has no way to align a function
 #define FLASH_LINE_ALIGNED __attribute__((aligned(32)))
 
+// An address as a number, read from the bytes of the pointer (little endian). Only where the number is the purpose: the hash
+// of a register's address and addresses in the log. GCC makes no code for it
+static inline uint32_t address_of(const volatile void *object) {
+  const volatile void *p = object;
+  const uint8_t *b = (const uint8_t *)&p;
+  return (uint32_t)b[0] | ((uint32_t)b[1] << 8U) | ((uint32_t)b[2] << 16U) | ((uint32_t)b[3] << 24U);
+}
+
 static inline uint32_t min_u32(uint32_t a, uint32_t b) {
   return (a < b) ? a : b;
 }

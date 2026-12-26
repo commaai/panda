@@ -276,7 +276,7 @@ int main(void) {
   init_interrupts(true);
 
   // register_map is zeroed with .bss after early_initialization
-  register_set(&(SCB->VTOR), (uint32_t)&g_pfnVectors, SCB_VTOR_TBLOFF_Msk);
+  register_set(&(SCB->VTOR), vector_table_address, SCB_VTOR_TBLOFF_Msk);
 
   // shouldn't have interrupts here, but just in case
   disable_interrupts();
@@ -298,7 +298,7 @@ int main(void) {
 
   print("Config:\n");
   print("  Board type: 0x"); puth(hw_type); print("\n");
-  print("  MCU UID: "); hexdump(mcu_uid, MCU_UID_SIZE);
+  print("  MCU UID: "); hexdump(mcu_uid, sizeof(mcu_uid));
 
   // init board
   current_board->init();
