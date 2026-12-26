@@ -72,11 +72,7 @@ separate IRQs for RX and TX.
 #endif
 
 #include "board/stm32h7/clock.h"
-#ifdef PANDA_BODY
-#include "board/body/stm32h7/board.h"
-#else
 #include "board/stm32h7/board.h"
-#endif
 
 #ifdef BOOTSTUB
   #include "board/stm32h7/llflash.h"
