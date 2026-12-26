@@ -261,7 +261,7 @@ static bool flash_test_next(uint32_t *crc_out) {
   // the length is in the flash under test, so it can change during a pass
   if (offset < len) {
     uint32_t n = min_u32(FLASH_CRC_CHUNK, len - offset);
-    crc = crc32_update(crc, (const uint8_t *)app_start, FLASH_CRC_MAX_LEN, offset, offset + n);
+    crc = crc32_update(crc, &((const uint8_t *)app_start)[offset], n);
     offset += n;
   }
   if (offset >= len) {
@@ -388,7 +388,7 @@ static void self_test_init(void) {
   bool ram_ok = (self_test_cookie == SELF_TEST_PASS);
   self_test_cookie = 0U;
   uint32_t len = flash_crc_len();
-  uint32_t crc = crc32((const uint8_t *)app_start, FLASH_CRC_MAX_LEN, len);
+  uint32_t crc = crc32((const uint8_t *)app_start, len);
   bool flash_ok = (len != 0U) && (crc == flash_crc_stored());
   self_test_check(cpu_fpu_ok(), ram_ok, 0U, flash_ok, crc);
   dma_test_init();

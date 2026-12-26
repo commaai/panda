@@ -22,52 +22,48 @@ static float clamp_f32(float x, float low, float high) {
   return (x > high) ? high : ((x < low) ? low : x);
 }
 
-static uint32_t get_health_pkt(uint8_t resp[CTRL_RESP_MAX]) {
-  struct health_t health = {0};
+static void get_health_pkt(struct health_t *health) {
+  health->uptime_pkt = uptime_cnt;
+  health->voltage_pkt = (uint16_t)min_u32(current_board->read_voltage_mV(), 0xFFFFU);
+  health->current_pkt = (uint16_t)min_u32(current_board->read_current_mA(), 0xFFFFU);
 
-  health.uptime_pkt = uptime_cnt;
-  health.voltage_pkt = (uint16_t)min_u32(current_board->read_voltage_mV(), 0xFFFFU);
-  health.current_pkt = (uint16_t)min_u32(current_board->read_current_mA(), 0xFFFFU);
+  health->flags_pkt = 0U;
+  health->flags_pkt |= harness_check_ignition() ? HEALTH_FLAG_IGNITION_LINE : 0U;
+  health->flags_pkt |= ignition_can ? HEALTH_FLAG_IGNITION_CAN : 0U;
+  health->flags_pkt |= safety.controls_allowed ? HEALTH_FLAG_CONTROLS_ALLOWED : 0U;
+  health->flags_pkt |= power_save_enabled ? HEALTH_FLAG_POWER_SAVE_ENABLED : 0U;
+  health->flags_pkt |= heartbeat_lost ? HEALTH_FLAG_HEARTBEAT_LOST : 0U;
+  health->flags_pkt |= safety.safety_rx_checks_invalid ? HEALTH_FLAG_SAFETY_RX_CHECKS_INVALID : 0U;
+  health->flags_pkt |= bootkick_reset_triggered ? HEALTH_FLAG_SOM_RESET_TRIGGERED : 0U;
+  health->flags_pkt |= heartbeat_disabled ? HEALTH_FLAG_HEARTBEAT_DISABLED : 0U;
+  health->flags_pkt |= reset_flags;
 
-  health.flags_pkt = 0U;
-  health.flags_pkt |= harness_check_ignition() ? HEALTH_FLAG_IGNITION_LINE : 0U;
-  health.flags_pkt |= ignition_can ? HEALTH_FLAG_IGNITION_CAN : 0U;
-  health.flags_pkt |= safety.controls_allowed ? HEALTH_FLAG_CONTROLS_ALLOWED : 0U;
-  health.flags_pkt |= power_save_enabled ? HEALTH_FLAG_POWER_SAVE_ENABLED : 0U;
-  health.flags_pkt |= heartbeat_lost ? HEALTH_FLAG_HEARTBEAT_LOST : 0U;
-  health.flags_pkt |= safety.safety_rx_checks_invalid ? HEALTH_FLAG_SAFETY_RX_CHECKS_INVALID : 0U;
-  health.flags_pkt |= bootkick_reset_triggered ? HEALTH_FLAG_SOM_RESET_TRIGGERED : 0U;
-  health.flags_pkt |= heartbeat_disabled ? HEALTH_FLAG_HEARTBEAT_DISABLED : 0U;
-  health.flags_pkt |= reset_flags;
+  health->safety_tx_blocked_pkt = safety_tx_blocked;
+  health->safety_rx_invalid_pkt = safety_rx_invalid;
+  health->tx_buffer_overflow_pkt = tx_buffer_overflow;
+  health->rx_buffer_overflow_pkt = rx_buffer_overflow;
+  health->car_harness_status_pkt = harness.status;
+  health->safety_mode_pkt = (uint8_t)(safety_setup.current_safety_mode);
+  health->safety_param_pkt = safety_setup.current_safety_param;
+  health->alternative_experience_pkt = (uint16_t)safety_setup.alternative_experience;
 
-  health.safety_tx_blocked_pkt = safety_tx_blocked;
-  health.safety_rx_invalid_pkt = safety_rx_invalid;
-  health.tx_buffer_overflow_pkt = tx_buffer_overflow;
-  health.rx_buffer_overflow_pkt = rx_buffer_overflow;
-  health.car_harness_status_pkt = harness.status;
-  health.safety_mode_pkt = (uint8_t)(safety_setup.current_safety_mode);
-  health.safety_param_pkt = safety_setup.current_safety_param;
-  health.alternative_experience_pkt = (uint16_t)safety_setup.alternative_experience;
+  health->spi_error_count_pkt = spi_error_count;
 
-  health.spi_error_count_pkt = spi_error_count;
-
-  health.fault_status_pkt = fault_status;
-  health.faults_pkt = faults;
+  health->fault_status_pkt = fault_status;
+  health->faults_pkt = faults;
 
   float interrupt_load_scaled = (clamp_f32(interrupt_load, 0.0f, 1.0f) * 255.0f) + 0.5f;
-  health.interrupt_load_pkt = (uint8_t)interrupt_load_scaled;
+  health->interrupt_load_pkt = (uint8_t)interrupt_load_scaled;
 
-  health.fan_power = fan_state.power;
+  health->fan_power = fan_state.power;
 
-  health.sbu1_voltage_mV = harness.sbu1_voltage_mV;
-  health.sbu2_voltage_mV = harness.sbu2_voltage_mV;
+  health->sbu1_voltage_mV = harness.sbu1_voltage_mV;
+  health->sbu2_voltage_mV = harness.sbu2_voltage_mV;
 
-  health.sound_output_level_pkt = sound_output_level;
+  health->sound_output_level_pkt = sound_output_level;
 
   float temperature_encoded = (clamp_f32(dts_get_temperature(), -40.0f, 214.5f) + 40.0f) + 0.5f;
-  health.temperature_pkt = (uint8_t)temperature_encoded;
-
-  return write_health_packet(resp, &health);
+  health->temperature_pkt = (uint8_t)temperature_encoded;
 }
 
 static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
@@ -195,7 +191,11 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
       break;
     // **** 0xd2: get health packet
     case 0xd2:
-      resp_len = get_health_pkt(resp);
+      {
+        struct health_t health = {0};
+        get_health_pkt(&health);
+        resp_len = write_health_packet(resp, &health);
+      }
       break;
     // **** 0xd3: get first 64 bytes of signature
     case 0xd3:

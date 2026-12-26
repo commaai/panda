@@ -53,7 +53,7 @@ mutations = [mutations[0]] + rng.sample(mutations[1:], min(2, len(mutations) - 1
 
 def apply_mutation(content, transform):
   # keep the added code inside the include guard, so it is only added once
-  m = re.search(r"^#endif(  // \w+_H_?)?\n\Z", content, re.MULTILINE)
+  m = re.search(r"^#endif(\s+// \w+_H_?)?\n\Z", content, re.MULTILINE)
   if m is None:
     return transform(content)
   return transform(content[:m.start()]) + "\n" + content[m.start():]

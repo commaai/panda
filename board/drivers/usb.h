@@ -601,8 +601,7 @@ static void usb_endpoint1_read(void) {
       // *** IN token received when TxFIFO is empty
       if ((USBx_INEP(1U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
         // TODO: always assuming max len, can we get the length?
-        uint32_t len = (uint32_t)comms_can_read(response, sizeof(response));
-        USB_WritePacket(response, min_u32(len, sizeof(response)), 1U);
+        USB_WritePacket(response, (uint32_t)comms_can_read(response, 0x40U), 1U);
       }
       break;
 
@@ -610,14 +609,13 @@ static void usb_endpoint1_read(void) {
       // *** IN token received when TxFIFO is empty
       if ((USBx_INEP(1U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
         // TODO: always assuming max len, can we get the length?
-        uint32_t len = (uint32_t)comms_can_read(response, sizeof(response));
+        uint32_t len = (uint32_t)comms_can_read(response, 0x40U);
         if (len > 0U) {
-          USB_WritePacket(response, min_u32(len, sizeof(response)), 1U);
+          USB_WritePacket(response, len, 1U);
         }
       }
       break;
     default:
-      // no such setting
       print("current_int0_alt_setting value invalid\n");
       break;
   }
@@ -634,7 +632,6 @@ static void can_tx_comms_resume_usb(void) {
   EXIT_CRITICAL();
 }
 #endif
-
 
 static void usb_irqhandler(void) {
   static uint8_t usbdata[0x100];
@@ -676,7 +673,7 @@ static void usb_irqhandler(void) {
     USBx_DEVICE->DCTL |= USB_OTG_DCTL_CGONAK | USB_OTG_DCTL_CGINAK;
   }
 
-  // a session request (SRQINT) is only cleared below, the A-device host negotiation protocol isn't implemented
+  // on USB_OTG_GINTSTS_SRQINT we want to do "A-device host negotiation protocol" since we are the A-device
 
   // out endpoint hit
   if ((gintsts & USB_OTG_GINTSTS_OEPINT) != 0U) {

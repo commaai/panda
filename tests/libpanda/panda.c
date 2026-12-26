@@ -1,4 +1,5 @@
 #include "config.h"
+#include "can.h"
 
 static bool can_init(uint8_t can_number) { return true; }
 static void process_can(uint8_t can_number) { }
@@ -10,9 +11,9 @@ static void can_tx_comms_resume_spi(void) { };
 static void mpu_safety_open(void) { }
 static void mpu_safety_close(void) { }
 
+#include "health.h"
 #include "sys/faults.h"
 #include "libc.h"
-#include "can.h"
 #include "boards/board_declarations.h"
 #include "opendbc/safety/safety.h"
 #include "main_definitions.h"
@@ -40,6 +41,7 @@ can_ring *tx1_q = &can_tx1_q;
 can_ring *tx2_q = &can_tx2_q;
 can_ring *tx3_q = &can_tx3_q;
 
+#include "comms_definitions.h"
 #include "can_comms.h"
 #undef comms_can_read
 #undef comms_can_write
