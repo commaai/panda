@@ -32,6 +32,11 @@ typedef void (*app_reset_handler)(void);
 
 // cppcheck-suppress-begin misra-c2025-15.1 ; every failed check goes to the soft flasher, and none can fall through to the jump
 int main(void) {
+  static RSAPublicKey release_rsa_key = RELEASE_RSA_KEY;
+#ifdef ALLOW_DEBUG
+  static RSAPublicKey debug_rsa_key = DEBUG_RSA_KEY;
+#endif
+
   // Init interrupt table
   init_interrupts(true);
 
@@ -49,13 +54,18 @@ int main(void) {
   // cppcheck-suppress misra-c2025-11.3 ; the bytes of the app
   const uint8_t *app = (const uint8_t *)app_start;
   uint32_t len = app_start[0];
-  if ((len < 12U) || (len > (APP_FLASH_SIZE - (uint32_t)RSANUMBYTES))) {
+  if ((len < 12U) || (len > (APP_FLASH_SIZE - RSANUMBYTES))) {
     goto fail;
   }
 
   // compute SHA hash
   uint8_t digest[SHA_DIGEST_SIZE] = {0};
-  (void)SHA_hash(&app[4], (int32_t)len - 4, digest);
+  SHA_CTX ctx = {0};
+  SHA_init(&ctx);
+  for (uint32_t i = 4U; i < len; i++) {
+    SHA_update(&ctx, app[i]);
+  }
+  SHA_final(&ctx, digest);
 
   // verify version, last bytes in the signed area
   uint32_t vers[2] = {0};
@@ -65,13 +75,13 @@ int main(void) {
   }
 
   // verify RSA signature
-  if (RSA_verify(&release_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0) {
+  if (RSA_verify(&release_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE)) {
     goto good;
   }
 
   // allow debug if built from source
 #ifdef ALLOW_DEBUG
-  if (RSA_verify(&debug_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE) != 0) {
+  if (RSA_verify(&debug_rsa_key, &app[len], RSANUMBYTES, digest, SHA_DIGEST_SIZE)) {
     goto good;
   }
 #endif
