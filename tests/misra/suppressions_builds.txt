@@ -7,7 +7,6 @@
 # Required: functions in a shared header that this build doesn't call. They are static, so the compiler drops them.
 # In usb.h also the reply to an endpoint 1 read, which is always empty in the bootstubs
 misra-c2025-2.1:*/board/crc.h
-misra-c2025-2.1:*/board/drivers/can_common.h
 misra-c2025-2.1:*/board/drivers/clock_source.h
 misra-c2025-2.1:*/board/drivers/gpio.h
 misra-c2025-2.1:*/board/drivers/harness.h
@@ -19,7 +18,6 @@ misra-c2025-2.1:*/board/drivers/usb.h
 misra-c2025-2.1:*/board/libc.h
 misra-c2025-2.1:*/board/stm32h7/clock.h
 misra-c2025-2.1:*/board/stm32h7/lladc.h
-misra-c2025-2.1:*/board/stm32h7/llfdcan.h
 misra-c2025-2.1:*/board/stm32h7/llmpu.h
 misra-c2025-2.1:*/board/stm32h7/llspi.h
 misra-c2025-2.1:*/board/stm32h7/peripherals.h
@@ -28,7 +26,6 @@ misra-c2025-2.1:*/board/sys/faults.h
 misra-c2025-2.1:*/board/utils.h
 #
 # Required: the body has no request to change canfd_auto, and the bootstubs have no CAN data to send over USB
-misra-c2025-14.3:*/board/drivers/fdcan.h
 misra-c2025-14.3:*/board/drivers/usb.h
 #
 # Required: they don't set a minimum call rate, and don't report the interrupt load
@@ -45,7 +42,6 @@ misra-c2025-2.2:*/board/drivers/usb.h
 misra-c2025-8.6:*/board/comms_definitions.h
 #
 # Required: counters for the health packet, which only the panda app reports
-misra-c2025-2.2:*/board/drivers/can_common.h
 misra-c2025-2.2:*/board/drivers/fdcan.h
 misra-c2025-2.2:*/board/drivers/spi.h
 #
@@ -54,7 +50,6 @@ misra-c2025-2.3:*/board/drivers/drivers.h
 misra-c2025-2.3:*/board/health.h
 misra-c2025-2.4:*/board/drivers/drivers.h
 misra-c2025-2.4:*/board/health.h
-misra-c2025-2.5:*/board/can.h
 misra-c2025-2.5:*/board/config.h
 misra-c2025-2.5:*/board/drivers/drivers.h
 misra-c2025-2.5:*/board/drivers/gpio.h
@@ -63,8 +58,6 @@ misra-c2025-2.5:*/board/health.h
 misra-c2025-2.5:*/board/stm32h7/lladc_declarations.h
 misra-c2025-2.5:*/board/stm32h7/stm32h7_config.h
 misra-c2025-2.5:*/board/sys/sys.h
-misra-c2025-8.9:*/board/drivers/can_common.h
-misra-c2025-8.9:*/board/drivers/fdcan.h
 misra-c2025-8.9:*/board/drivers/harness.h
 misra-c2025-8.9:*/board/drivers/spi.h
 misra-c2025-8.9:*/board/stm32h7/lladc.h
