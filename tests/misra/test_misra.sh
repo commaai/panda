@@ -16,6 +16,7 @@ fi
 
 FAILED=0
 misra() {
+  # misrable comes from PATH: no release checks C:2025 yet, so it has to be built from source
   # exits with 1 on findings and 2 on analysis or usage errors
   # opendbc's safety code is checked by opendbc's own MISRA test
   # CMSIS picks its compiler support by __GNUC__, and scons generates the version defines

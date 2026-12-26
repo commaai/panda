@@ -23,7 +23,6 @@ dev = [
   "ruff",
   "setuptools",
   "comma-deps-gcc-arm-none-eabi",
-  "misrable==0.2.0",
 ]
 
 [build-system]
