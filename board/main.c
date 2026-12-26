@@ -1,8 +1,8 @@
 // ********************* Includes *********************
 #include "board/config.h"
 
-#include "board/drivers/pwm.h"
 #include "board/drivers/led.h"
+#include "board/drivers/pwm.h"
 #include "board/drivers/usb.h"
 #include "board/drivers/simple_watchdog.h"
 #include "board/drivers/bootkick.h"
@@ -11,8 +11,11 @@
 #include "board/stm32h7/lldts.h"
 
 #include "board/early_init.h"
+#include "board/provision.h"
 
 #include "opendbc/safety/safety.h"
+
+#include "board/health.h"
 
 #include "board/drivers/can_common.h"
 
@@ -30,8 +33,7 @@
 static void set_safety_mode(uint16_t mode, uint16_t param) {
   uint16_t mode_copy = mode;
 #if PERMANENT_FAULTS != 0U
-  // a permanent fault keeps panda silent until reset
-  if (fault_status == FAULT_STATUS_PERMANENT) {
+  if ((faults & PERMANENT_FAULTS) != 0U) {
     mode_copy = SAFETY_SILENT;
   }
 #endif

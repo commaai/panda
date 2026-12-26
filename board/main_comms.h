@@ -16,20 +16,6 @@ static bool is_car_safety_mode(uint16_t mode);
 // kbps multiplied by 10, the bit timing is computed with a division by the speed
 #define CAN_SPEED_MIN 100U
 
-// ********************* Globals **********************
-// main.c's state that the health packet reports or the control requests set
-static uint32_t uptime_cnt = 0;
-static uint16_t reset_flags = 0U;
-
-// heartbeat state
-static uint32_t heartbeat_counter = 0;
-static uint32_t heartbeat_tick_counter = 0;        // 8Hz
-static bool heartbeat_lost = false;
-static bool heartbeat_disabled = false;            // set over USB
-
-// siren state
-static bool siren_enabled = false;
-
 _Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in one USB packet");
 
 static float clamp_f32(float x, float low, float high) {
@@ -188,19 +174,23 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
     // **** 0xd1: enter bootloader mode
     case 0xd1:
       // this allows reflashing of the bootstub
-      if (req->param1 == 0U) {
-        // only allow bootloader entry on debug builds
-        #ifdef ALLOW_DEBUG
-        print("-> entering bootloader\n");
-        enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
-        NVIC_SystemReset();
-        #endif
-      } else if (req->param1 == 1U) {
-        print("-> entering softloader\n");
-        enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
-        NVIC_SystemReset();
-      } else {
-        print("Bootloader mode invalid\n");
+      switch (req->param1) {
+        case 0:
+          // only allow bootloader entry on debug builds
+          #ifdef ALLOW_DEBUG
+            print("-> entering bootloader\n");
+            enter_bootloader_mode = ENTER_BOOTLOADER_MAGIC;
+            reset_requested = true;
+          #endif
+          break;
+        case 1:
+          print("-> entering softloader\n");
+          enter_bootloader_mode = ENTER_SOFTLOADER_MAGIC;
+          reset_requested = true;
+          break;
+        default:
+          print("Bootloader mode invalid\n");
+          break;
       }
       break;
     // **** 0xd2: get health packet

@@ -29,6 +29,9 @@
 #define FAULT_TIMER                         (1UL << 29)
 
 #ifndef BOOTSTUB
+#define FAULT_STATUS_NONE 0U
+#define FAULT_STATUS_TEMPORARY 1U
+
 #define FAULT_RELAY_MALFUNCTION             (1UL << 0)
 #define FAULT_INTERRUPT_RATE_CAN_1          (1UL << 2)
 #define FAULT_INTERRUPT_RATE_CAN_2          (1UL << 3)

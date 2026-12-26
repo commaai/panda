@@ -48,6 +48,7 @@ separate IRQs for RX and TX.
 
 #ifndef BOOTSTUB
   #include "board/main_definitions.h"
+  #include "board/sys/faults.h"
 #else
   #include "board/bootstub_declarations.h"
 #endif
@@ -55,7 +56,6 @@ separate IRQs for RX and TX.
 #include "board/libc.h"
 #include "board/stm32h7/assembly.h"
 #include "board/sys/critical.h"
-#include "board/sys/faults.h"
 #include "board/utils.h"
 
 #include "board/drivers/registers.h"
