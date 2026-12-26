@@ -193,7 +193,8 @@ SECTIONS
 
   /* The buffers that must live in a RAM other than the DTCM, by their names. Before .bss, which takes the rest.
      The startup code doesn't clear them, an initializer has to be zero, which is what ram_test_startup leaves in all of
-     the RAM. The bootstubs have no RAM test: there they start with what was in RAM and must be written before they're read */
+     the RAM. The bootstub has no RAM test: there they start with what was in RAM, and an SPI reply that is shorter than its
+     transfer ends with whatever spi_buf_tx held */
   .itcmram (NOLOAD) :
   {
     . = ALIGN(4);
