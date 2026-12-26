@@ -128,6 +128,26 @@ static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
   led_set(LED_RED, true);
 }
 
+static void usb_endpoint_write(uint32_t endpoint, const uint8_t *data, uint32_t len) {
+  if (endpoint == 2U) {
+    comms_endpoint2_write(data, len);
+  }
+}
+
+// no CAN in the bootstub, so there's nothing to read
+static void usb_endpoint1_read(void) {
+  if (current_int0_alt_setting == 0U) {
+    if ((USBx_INEP(1U)->DIEPINT & USB_OTG_DIEPMSK_ITTXFEMSK) != 0U) {
+      USB_WritePacket(response, 0U, 1U);
+    }
+  }
+}
+
+static bool spi_endpoint_write(uint8_t endpoint, const uint8_t *data, uint32_t len) {
+  usb_endpoint_write(endpoint, data, len);
+  return endpoint == 2U;
+}
+
 static _Noreturn void soft_flasher_start(void) {
   enter_bootloader_mode = 0;
 

@@ -14,9 +14,11 @@ typedef struct {
 
 // each firmware implements these
 static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]);
-#ifdef BOOTSTUB
-static void comms_endpoint2_write(const uint8_t *data, uint32_t len);
-#else
+static void usb_endpoint_write(uint32_t endpoint, const uint8_t *data, uint32_t len);
+static void usb_endpoint1_read(void);
+static bool spi_endpoint_write(uint8_t endpoint, const uint8_t *data, uint32_t len);
+
+#ifndef BOOTSTUB
 static void comms_can_write(const uint8_t *data, uint32_t len);
 static int32_t comms_can_read(uint8_t *data, uint32_t max_len);
 static void refresh_can_tx_slots_available(void);

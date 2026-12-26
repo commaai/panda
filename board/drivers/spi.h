@@ -60,18 +60,33 @@ typedef struct {
 // request, param1 (u16), param2 (u16), length (u16)
 #define CONTROL_PACKET_SIZE 7U
 
-#ifndef BOOTSTUB
-// for the health packet
-static uint16_t spi_error_count = 0;
-#endif
-
 // low level SPI prototypes
 static void llspi_init(void);
 static void llspi_queue(const uint8_t *tx, uint16_t tx_len);
 static uint16_t llspi_rx_count(void);
 
 #ifndef BOOTSTUB
+static uint16_t spi_error_count = 0;
 static bool spi_can_tx_ready = false;
+
+static bool spi_endpoint_write(uint8_t endpoint, const uint8_t *data, uint32_t len) {
+  bool ack = false;
+  if (endpoint == 2U) {
+    // only used by the bootstub for flashing
+    ack = true;
+  } else if (spi_can_tx_ready) {
+    spi_can_tx_ready = false;
+    comms_can_write(data, len);
+    ack = true;
+  } else {
+    // NACK while the CAN TX buffers are full, the host retries
+  }
+  return ack;
+}
+
+static void can_tx_comms_resume_spi(void) {
+  spi_can_tx_ready = true;
+}
 #endif
 
 // Handle one endpoint. Returns whether to ACK, and writes the response data length
@@ -79,6 +94,12 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
                                 uint8_t *resp, uint16_t *resp_len) {
   bool ack = false;
   *resp_len = 0U;
+
+#ifndef BOOTSTUB
+  if ((endpoint == 1U) || (endpoint == 0x81U)) {
+    *resp_len = (uint16_t)comms_can_read(resp, max_resp_len);
+  }
+#endif
 
   if (endpoint == 0U) {
     if (data_len >= CONTROL_PACKET_SIZE) {
@@ -91,28 +112,10 @@ static bool spi_handle_endpoint(uint8_t endpoint, const uint8_t *data, uint16_t 
       *resp_len = (uint16_t)comms_control_handler(&ctrl, resp);
       ack = true;
     }
-#ifdef BOOTSTUB
   } else if ((endpoint == 1U) || (endpoint == 0x81U)) {
-    // no CAN in the bootstub
     ack = true;
-  } else if (endpoint == 2U) {
-    comms_endpoint2_write(data, data_len);
-    ack = true;
-#else
-  } else if ((endpoint == 1U) || (endpoint == 0x81U)) {
-    *resp_len = (uint16_t)comms_can_read(resp, max_resp_len);
-    ack = true;
-  } else if (endpoint == 2U) {
-    // only used by the bootstub for flashing
-    ack = true;
-  } else if (endpoint == 3U) {
-    // NACK while the CAN TX buffers are full, the host retries
-    if (spi_can_tx_ready) {
-      spi_can_tx_ready = false;
-      comms_can_write(data, data_len);
-      ack = true;
-    }
-#endif
+  } else if ((endpoint == 2U) || (endpoint == 3U)) {
+    ack = spi_endpoint_write(endpoint, data, data_len);
   } else if (endpoint == SPI_ENDPOINT_INFO) {
     // serial, HW type, bootstub
     (void)memcpy(resp, mcu_uid, sizeof(mcu_uid));
@@ -224,11 +227,5 @@ static void spi_init(void) {
   spi_buf_ready[0] = SPI_SLAVE_READY;
   llspi_queue(spi_buf_ready, 1U);
 }
-
-#ifndef BOOTSTUB
-static void can_tx_comms_resume_spi(void) {
-  spi_can_tx_ready = true;
-}
-#endif
 
 #endif  // BOARD_DRIVERS_SPI_H
