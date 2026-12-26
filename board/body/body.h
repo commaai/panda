@@ -3,10 +3,11 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include "board/can.h"
 #include "board/body/bldc/bldc_defs.h"
 
 #ifndef BOOTSTUB
+#include "board/can.h"
+
 // Motor control
 static volatile uint16_t batt_voltage_raw = 0U;
 static volatile uint16_t batt_percentage = 0U;

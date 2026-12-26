@@ -158,7 +158,7 @@ def version_hash(path):
   with open(path, "rb") as f:
     # Normalize line endings on Windows
     return int.from_bytes(hashlib.sha256(f.read().replace(b'\r', b'')).digest()[:4], 'little')
-hh, ch = version_hash("board/health.h"), version_hash(os.path.join(opendbc.INCLUDE_PATH, "opendbc/safety/can.h"))
+hh, ch = version_hash("board/health.h"), version_hash("board/can.h")
 common_flags += [f"-DHEALTH_PACKET_VERSION=0x{hh:08X}U", f"-DCAN_PACKET_VERSION_HASH=0x{ch:08X}U"]
 
 # panda fw

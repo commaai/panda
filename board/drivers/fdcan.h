@@ -3,9 +3,8 @@
 
 #include "board/drivers/drivers.h"
 
-static FDCAN_GlobalTypeDef *const cans[PANDA_CAN_CNT] = {FDCAN1, FDCAN2, FDCAN3};
-
 static FDCAN_GlobalTypeDef *canif_from_can_num(uint32_t can_number) {
+  static FDCAN_GlobalTypeDef *const cans[PANDA_CAN_CNT] = {FDCAN1, FDCAN2, FDCAN3};
   return cans[can_number];
 }
 
@@ -18,8 +17,8 @@ static bool can_set_speed(uint8_t can_number) {
     bus_config[bus_number].can_speed,
     bus_config[bus_number].can_data_speed,
     bus_config[bus_number].canfd_non_iso,
-    can_loopback,
-    can_silent
+    can_mode.loopback,
+    can_mode.silent
   );
 }
 
@@ -29,57 +28,70 @@ static void can_clear_send(FDCAN_GlobalTypeDef *FDCANx, uint8_t can_number) {
 
   // Resetting CAN core is a slow blocking operation, limit frequency
   if (get_ts_elapsed(time, last_reset) > 100000U) {  // 10 Hz
+    uint32_t tx_free = FDCANx->TXFQS & FDCAN_TXFQS_TFFL;
+#ifndef PANDA_BODY
     can_health[can_number].can_core_reset_cnt += 1U;
-    can_health[can_number].total_tx_lost_cnt += (FDCAN_TX_FIFO_EL_CNT - (FDCANx->TXFQS & FDCAN_TXFQS_TFFL)); // TX FIFO msgs will be lost after reset
+    can_health[can_number].total_tx_lost_cnt += (FDCAN_TX_FIFO_EL_CNT - tx_free); // TX FIFO msgs will be lost after reset
+#else
+    UNUSED(can_number);
+    UNUSED(tx_free);
+#endif
     llcan_clear_send(FDCANx);
     last_reset = time;
   }
 }
 
 static void update_can_health_pkt(uint8_t can_number, uint32_t ir_reg) {
+  FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
+  uint32_t psr_reg = FDCANx->PSR;
+  uint32_t ecr_reg = FDCANx->ECR;
+
+  uint8_t last_error = (uint8_t)((psr_reg & FDCAN_PSR_LEC) >> FDCAN_PSR_LEC_Pos);
+  uint8_t last_data_error = (uint8_t)((psr_reg & FDCAN_PSR_DLEC) >> FDCAN_PSR_DLEC_Pos);
+  can_health[can_number].transmit_error_cnt = (uint8_t)((ecr_reg & FDCAN_ECR_TEC) >> FDCAN_ECR_TEC_Pos);
+
+#ifndef PANDA_BODY
   static const IRQn_Type can_irq_number[PANDA_CAN_CNT][2] = {
     { FDCAN1_IT0_IRQn, FDCAN1_IT1_IRQn },
     { FDCAN2_IT0_IRQn, FDCAN2_IT1_IRQn },
     { FDCAN3_IT0_IRQn, FDCAN3_IT1_IRQn },
   };
 
-  FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
-  uint32_t psr_reg = FDCANx->PSR;
-  uint32_t ecr_reg = FDCANx->ECR;
-
   can_health[can_number].bus_off = (uint8_t)((psr_reg & FDCAN_PSR_BO) >> FDCAN_PSR_BO_Pos);
   can_health[can_number].bus_off_cnt += can_health[can_number].bus_off;
   can_health[can_number].error_warning = (uint8_t)((psr_reg & FDCAN_PSR_EW) >> FDCAN_PSR_EW_Pos);
   can_health[can_number].error_passive = (uint8_t)((psr_reg & FDCAN_PSR_EP) >> FDCAN_PSR_EP_Pos);
 
-  can_health[can_number].last_error = (uint8_t)((psr_reg & FDCAN_PSR_LEC) >> FDCAN_PSR_LEC_Pos);
+  can_health[can_number].last_error = last_error;
   if ((can_health[can_number].last_error != 0U) && (can_health[can_number].last_error != 7U)) {
     can_health[can_number].last_stored_error = can_health[can_number].last_error;
   }
 
-  can_health[can_number].last_data_error = (uint8_t)((psr_reg & FDCAN_PSR_DLEC) >> FDCAN_PSR_DLEC_Pos);
+  can_health[can_number].last_data_error = last_data_error;
   if ((can_health[can_number].last_data_error != 0U) && (can_health[can_number].last_data_error != 7U)) {
     can_health[can_number].last_data_stored_error = can_health[can_number].last_data_error;
   }
 
   can_health[can_number].receive_error_cnt = (uint8_t)((ecr_reg & FDCAN_ECR_REC) >> FDCAN_ECR_REC_Pos);
-  can_health[can_number].transmit_error_cnt = (uint8_t)((ecr_reg & FDCAN_ECR_TEC) >> FDCAN_ECR_TEC_Pos);
 
   can_health[can_number].irq0_call_rate = interrupts[can_irq_number[can_number][0]].call_rate;
   can_health[can_number].irq1_call_rate = interrupts[can_irq_number[can_number][1]].call_rate;
+#endif
 
   if (ir_reg != 0U) {
     // Clear error interrupts
     FDCANx->IR |= (FDCAN_IR_PED | FDCAN_IR_PEA | FDCAN_IR_EP | FDCAN_IR_BO | FDCAN_IR_RF0L);
+#ifndef PANDA_BODY
     can_health[can_number].total_error_cnt += 1U;
     // Check for RX FIFO overflow
     if ((ir_reg & (FDCAN_IR_RF0L)) != 0U) {
       can_health[can_number].total_rx_lost_cnt += 1U;
     }
+#endif
     // Cases:
     // 1. while multiplexing between buses 1 and 3 we are getting ACK errors that overwhelm CAN core, by resetting it recovers faster
     // 2. H7 gets stuck in bus off recovery state indefinitely
-    if ((((can_health[can_number].last_error == CAN_ACK_ERROR) || (can_health[can_number].last_data_error == CAN_ACK_ERROR)) && (can_health[can_number].transmit_error_cnt > 127U)) ||
+    if ((((last_error == CAN_ACK_ERROR) || (last_data_error == CAN_ACK_ERROR)) && (can_health[can_number].transmit_error_cnt > 127U)) ||
      ((ir_reg & FDCAN_IR_BO) != 0U)) {
       can_clear_send(FDCANx, can_number);
     }
@@ -101,28 +113,32 @@ static void process_can(uint8_t can_number) {
       CANPacket_t to_send = {0};
       if (can_pop(can_queues[bus_number], &to_send)) {
         if (can_check_checksum(&to_send)) {
+#ifndef PANDA_BODY
           can_health[can_number].total_tx_cnt += 1U;
+#endif
 
-          uint32_t TxFIFOSA = FDCAN_START_ADDRESS + (can_number * FDCAN_OFFSET) + (FDCAN_RX_FIFO_0_EL_CNT * FDCAN_RX_FIFO_0_EL_SIZE);
           // get the index of the next TX FIFO element (0 to FDCAN_TX_FIFO_EL_CNT - 1)
-          uint32_t tx_index = (FDCANx->TXFQS >> FDCAN_TXFQS_TFQPI_Pos) & 0x1FU;
+          uint32_t tx_index = min_u32((FDCANx->TXFQS >> FDCAN_TXFQS_TFQPI_Pos) & 0x1FU, FDCAN_TX_FIFO_EL_CNT - 1U);
           // only send if we have received a packet
-          canfd_fifo *fifo;
-          fifo = (canfd_fifo *)(TxFIFOSA + (tx_index * FDCAN_TX_FIFO_EL_SIZE));
+          canfd_fifo *fifo = &fdcan_ram[can_number].tx_fifo[tx_index];
 
           fifo->header[0] = ((uint32_t)to_send.extended << 30) | ((to_send.extended != 0U) ? (uint32_t)to_send.addr : ((uint32_t)to_send.addr << 18));
 
           // If canfd_auto is set, outgoing packets will be automatically sent as CAN-FD if an incoming CAN-FD packet was seen
-          bool fd = bus_config[can_number].canfd_auto ? bus_config[can_number].canfd_enabled : (bool)(to_send.fd > 0U);
+          // The host sets it, the body has no request for that
+          bool fd = to_send.fd > 0U;
+#ifndef PANDA_BODY
+          if (bus_config[can_number].canfd_auto) {
+            fd = bus_config[can_number].canfd_enabled;
+          }
+#endif
           uint32_t canfd_enabled_header = fd ? (1UL << 21) : 0UL;
 
           uint32_t brs_enabled_header = bus_config[can_number].brs_enabled ? (1UL << 20) : 0UL;
           fifo->header[1] = ((uint32_t)to_send.data_len_code << 16) | canfd_enabled_header | brs_enabled_header;
 
-          uint8_t data_len_w = (dlc_to_len[to_send.data_len_code] / 4U);
-          data_len_w += ((dlc_to_len[to_send.data_len_code] % 4U) > 0U) ? 1U : 0U;
+          uint32_t data_len_w = (GET_LEN(&to_send) + 3U) / 4U;
           for (uint32_t i = 0U; i < data_len_w; i++) {
-            // cppcheck-suppress misra-c2025-18.1 ; at most 64 bytes, from dlc_to_len
             BYTE_ARRAY_TO_WORD(fifo->data_word[i], &to_send.data[i*4U]);
           }
 
@@ -141,9 +157,11 @@ static void process_can(uint8_t can_number) {
           (void)memcpy(to_push.data, to_send.data, dlc_to_len[to_push.data_len_code]);
           can_set_checksum(&to_push);
 
-          rx_buffer_overflow += can_push(&can_rx_q, &to_push) ? 0U : 1U;
+          can_push_rx(&to_push);
         } else {
+#ifndef PANDA_BODY
           can_health[can_number].total_tx_checksum_error_cnt += 1U;
+#endif
         }
 
         refresh_can_tx_slots_available();
@@ -164,22 +182,22 @@ static void can_rx(uint8_t can_number) {
   // Clear all new messages from Rx FIFO 0
   FDCANx->IR |= FDCAN_IR_RF0N;
   while ((FDCANx->RXF0S & FDCAN_RXF0S_F0FL) != 0U) {
+#ifndef PANDA_BODY
     can_health[can_number].total_rx_cnt += 1U;
+#endif
     // get the index of the next RX FIFO element (0 to FDCAN_RX_FIFO_0_EL_CNT - 1)
-    uint32_t rx_fifo_idx = (uint8_t)((FDCANx->RXF0S >> FDCAN_RXF0S_F0GI_Pos) & 0x3FU);
+    uint32_t rx_fifo_idx = min_u32((FDCANx->RXF0S >> FDCAN_RXF0S_F0GI_Pos) & 0x3FU, FDCAN_RX_FIFO_0_EL_CNT - 1U);
 
     // Recommended to offset get index by at least +1 if RX FIFO is in overwrite mode and full (datasheet)
     if ((FDCANx->RXF0S & FDCAN_RXF0S_F0F) == FDCAN_RXF0S_F0F) {
       rx_fifo_idx = ((rx_fifo_idx + 1U) >= FDCAN_RX_FIFO_0_EL_CNT) ? 0U : (rx_fifo_idx + 1U);
+#ifndef PANDA_BODY
       can_health[can_number].total_rx_lost_cnt += 1U; // At least one message was lost
+#endif
     }
 
-    uint32_t RxFIFO0SA = FDCAN_START_ADDRESS + (can_number * FDCAN_OFFSET);
     CANPacket_t to_push = {0};
-    const canfd_fifo *fifo;
-
-    // getting address
-    fifo = (const canfd_fifo *)(RxFIFO0SA + (rx_fifo_idx * FDCAN_RX_FIFO_0_EL_SIZE));
+    const canfd_fifo *fifo = &fdcan_ram[can_number].rx_fifo_0[rx_fifo_idx];
 
     bool canfd_frame = ((fifo->header[1] >> 21) & 0x1U) != 0U;
     bool brs_frame = ((fifo->header[1] >> 20) & 0x1U) != 0U;
@@ -192,10 +210,8 @@ static void can_rx(uint8_t can_number) {
     to_push.bus = bus_number;
     to_push.data_len_code = (uint8_t)((fifo->header[1] >> 16) & 0xFU);
 
-    uint8_t data_len_w = (dlc_to_len[to_push.data_len_code] / 4U);
-    data_len_w += ((dlc_to_len[to_push.data_len_code] % 4U) > 0U) ? 1U : 0U;
+    uint32_t data_len_w = (GET_LEN(&to_push) + 3U) / 4U;
     for (uint32_t i = 0U; i < data_len_w; i++) {
-      // cppcheck-suppress misra-c2025-18.1 ; at most 64 bytes, from dlc_to_len
       WORD_TO_BYTE_ARRAY(&to_push.data[i*4U], fifo->data_word[i]);
     }
     can_set_checksum(&to_push);
@@ -204,7 +220,11 @@ static void can_rx(uint8_t can_number) {
     mpu_safety_open();
     int32_t bus_fwd_num = safety_fwd_hook((int32_t)bus_number, (int32_t)to_push.addr);
     bool rx_valid = safety_rx_hook(&to_push);
+#ifndef PANDA_BODY
     safety_rx_invalid += rx_valid ? 0U : 1U;
+#else
+    UNUSED(rx_valid);
+#endif
     mpu_safety_close();
     if (bus_fwd_num >= 0) {
       CANPacket_t to_send = {0};
@@ -220,7 +240,9 @@ static void can_rx(uint8_t can_number) {
       can_set_checksum(&to_send);
 
       can_send(&to_send, (uint8_t)bus_fwd_num, true);
+#ifndef PANDA_BODY
       can_health[can_number].total_fwd_cnt += 1U;
+#endif
     }
 
     #ifdef PANDA_BODY
@@ -230,7 +252,7 @@ static void can_rx(uint8_t can_number) {
     ignition_can_hook(&to_push);
 
     led_set(LED_BLUE, true);
-    rx_buffer_overflow += can_push(&can_rx_q, &to_push) ? 0U : 1U;
+    can_push_rx(&to_push);
 
     // Enable CAN FD and BRS if CAN FD message was received
     if (!(bus_config[can_number].canfd_enabled) && (canfd_frame)) {

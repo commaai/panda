@@ -3,6 +3,22 @@
 
 #include "llfdcan_declarations.h"
 
+static const char *can_name_from_canif(const FDCAN_GlobalTypeDef *FDCANx) {
+  return (FDCANx == FDCAN1) ? "FDCAN1" : ((FDCANx == FDCAN2) ? "FDCAN2" : "FDCAN3");
+}
+
+static uint32_t can_num_from_canif(const FDCAN_GlobalTypeDef *FDCANx) {
+  return (FDCANx == FDCAN1) ? 0U : ((FDCANx == FDCAN2) ? 1U : 2U);
+}
+
+static void fdcan_clear_fifo_element(canfd_fifo *fifo) {
+  fifo->header[0] = 0U;
+  fifo->header[1] = 0U;
+  for (uint32_t i = 0U; i < (CANPACKET_DATA_SIZE_MAX / 4U); i++) {
+    fifo->data_word[i] = 0U;
+  }
+}
+
 static uint32_t can_quanta(uint32_t speed, uint32_t prescaler) {
   return CAN_PCLK / ((speed / 10U) * prescaler);
 }
@@ -127,27 +143,12 @@ static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_
     fdcan_track_config(FDCANx);
     ret = fdcan_exit_init(FDCANx);
     if (!ret) {
-      print(CAN_NAME_FROM_CANIF(FDCANx)); print(" set_speed timed out! (2)\n");
+      print(can_name_from_canif(FDCANx)); print(" set_speed timed out! (2)\n");
     }
   } else {
-    print(CAN_NAME_FROM_CANIF(FDCANx)); print(" set_speed timed out! (1)\n");
+    print(can_name_from_canif(FDCANx)); print(" set_speed timed out! (1)\n");
   }
   return ret;
-}
-
-static inline void llcan_irq_disable(const FDCAN_GlobalTypeDef *FDCANx) {
-  if (FDCANx == FDCAN1) {
-    nvic_disable(FDCAN1_IT0_IRQn);
-    nvic_disable(FDCAN1_IT1_IRQn);
-  } else if (FDCANx == FDCAN2) {
-    nvic_disable(FDCAN2_IT0_IRQn);
-    nvic_disable(FDCAN2_IT1_IRQn);
-  } else if (FDCANx == FDCAN3) {
-    nvic_disable(FDCAN3_IT0_IRQn);
-    nvic_disable(FDCAN3_IT1_IRQn);
-  } else {
-    // not an FDCAN instance
-  }
 }
 
 static void llcan_irq_enable(const FDCAN_GlobalTypeDef *FDCANx) {
@@ -166,7 +167,7 @@ static void llcan_irq_enable(const FDCAN_GlobalTypeDef *FDCANx) {
 }
 
 static bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
-  uint32_t can_number = CAN_NUM_FROM_CANIF(FDCANx);
+  uint32_t can_number = can_num_from_canif(FDCANx);
   bool ret = fdcan_request_init(FDCANx);
 
   if (ret) {
@@ -195,8 +196,6 @@ static bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
     FDCANx->GFC &= ~(FDCAN_GFC_ANFE); // Accept extended frames to FIFO 0
     FDCANx->GFC &= ~(FDCAN_GFC_ANFS); // Accept standard frames to FIFO 0
 
-    uint32_t RxFIFO0SA = FDCAN_START_ADDRESS + (can_number * FDCAN_OFFSET);
-
     // RX FIFO 0
     FDCANx->RXF0C |= (can_number * FDCAN_OFFSET_W) << FDCAN_RXF0C_F0SA_Pos;
     FDCANx->RXF0C |= FDCAN_RX_FIFO_0_EL_CNT << FDCAN_RXF0C_F0S_Pos;
@@ -208,9 +207,11 @@ static bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
     FDCANx->TXBC |= FDCAN_TX_FIFO_EL_CNT << FDCAN_TXBC_TFQS_Pos;
 
     // Flush allocated RAM
-    uint32_t EndAddress = RxFIFO0SA + FDCAN_OFFSET;
-    for (uint32_t RAMcounter = RxFIFO0SA; RAMcounter < EndAddress; RAMcounter += 4U) {
-        *(uint32_t *)(RAMcounter) = 0x00000000;
+    for (uint32_t i = 0U; i < FDCAN_RX_FIFO_0_EL_CNT; i++) {
+      fdcan_clear_fifo_element(&fdcan_ram[can_number].rx_fifo_0[i]);
+    }
+    for (uint32_t i = 0U; i < FDCAN_TX_FIFO_EL_CNT; i++) {
+      fdcan_clear_fifo_element(&fdcan_ram[can_number].tx_fifo[i]);
     }
 
     // Enable both interrupts for each module
@@ -228,13 +229,13 @@ static bool llcan_init(FDCAN_GlobalTypeDef *FDCANx) {
     fdcan_track_config(FDCANx);
     ret = fdcan_exit_init(FDCANx);
     if(!ret) {
-      print(CAN_NAME_FROM_CANIF(FDCANx)); print(" llcan_init timed out (2)!\n");
+      print(can_name_from_canif(FDCANx)); print(" llcan_init timed out (2)!\n");
     }
 
     llcan_irq_enable(FDCANx);
 
   } else {
-    print(CAN_NAME_FROM_CANIF(FDCANx)); print(" llcan_init timed out (1)!\n");
+    print(can_name_from_canif(FDCANx)); print(" llcan_init timed out (1)!\n");
   }
   return ret;
 }

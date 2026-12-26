@@ -8,6 +8,7 @@ initialize_hardware_early
 
 # linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
 app_start
+fdcan_ram
 safety_start
 stack_guard
 stack_guard_end
@@ -40,13 +41,6 @@ memcpy
 
 # declared with external linkage by opendbc's safety code, which uses it
 microsecond_timer_get
-
-# called by the CAN tests through tests/libpanda
-can_set_checksum
-can_slots_empty
-comms_can_read
-comms_can_write
-comms_can_reset
 
 # shared driver macros that only the body firmware uses
 FAULT_INTERRUPT_RATE_EXTI

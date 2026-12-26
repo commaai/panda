@@ -108,13 +108,13 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
   return resp_len;
 }
 
-void comms_can_write(const uint8_t *data, uint32_t len) {
+static void comms_can_write(const uint8_t *data, uint32_t len) {
   UNUSED(data);
   UNUSED(len);
 }
 
 // cppcheck-suppress misra-c2025-8.13 ; the app's writes to data, and they share the prototype
-int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
+static int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   UNUSED(data);
   UNUSED(max_len);
   return 0;

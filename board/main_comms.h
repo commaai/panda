@@ -98,6 +98,16 @@ static void __attribute__((noinline)) stack_guard_hit(void) {
 }
 #endif
 
+static bool is_speed_valid(uint32_t speed, const uint32_t *all_speeds, uint8_t len) {
+  bool ret = false;
+  for (uint8_t i = 0U; i < len; i++) {
+    if (all_speeds[i] == speed) {
+      ret = true;
+    }
+  }
+  return ret;
+}
+
 // cppcheck-suppress misra-c2025-8.13 ; the prototype is shared with the host
 int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
@@ -279,7 +289,7 @@ int32_t comms_control_handler(ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX])
     // **** 0xe5: set CAN loopback (for testing)
     #ifdef ALLOW_DEBUG
     case 0xe5:
-      can_loopback = req->param1 > 0U;
+      can_mode.loopback = req->param1 > 0U;
       can_init_all();
       break;
     #endif

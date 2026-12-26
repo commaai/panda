@@ -20,11 +20,7 @@ memcpy
 
 # external in the apps, where opendbc's safety code and the CAN tests use them
 microsecond_timer_get
-can_set_checksum
-can_slots_empty
-comms_can_read
 
 # prototypes in board/comms_definitions.h, which the host shares
 comms_control_handler
 comms_endpoint2_write
-comms_can_write

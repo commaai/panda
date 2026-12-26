@@ -71,6 +71,7 @@ axisram_start = ORIGIN(AXISRAM);
 axisram_end = ORIGIN(AXISRAM) + LENGTH(AXISRAM);
 itcmram_start = ORIGIN(ITCMRAM);
 itcmram_end = ORIGIN(ITCMRAM) + LENGTH(ITCMRAM);
+fdcan_ram = 0x4000AC00; /* message RAM of the three FDCAN modules, see board/stm32h7/llfdcan_declarations.h */
 app_start = 0x08020000; /* Reserve Sector 0(128K) for bootloader */
 
 /* Generate a link error if heap and stack don't fit into RAM */
@@ -185,6 +186,22 @@ SECTIONS
   } >DTCMRAM AT> FLASH
 
 
+  /* CAN queues, before .bss takes the rest of the .bss.* sections. The startup code doesn't clear these RAMs */
+  .itcmram (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.bss.elems_tx1_q)
+    *(.bss.elems_tx2_q)
+    *(.itcmram*)
+  } >ITCMRAM
+
+  .axisram (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.bss.elems_rx_q)
+    *(.axisram*)
+  } >AXISRAM
+
   /* Uninitialized data section */
   . = ALIGN(4);
   .bss :
@@ -220,18 +237,6 @@ SECTIONS
   ASSERT(DEFINED(safety_b) ? (safety_b >= safety_start && safety_b < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "safety_b not in the MPU region")
   ASSERT(DEFINED(current_copy) ? (current_copy >= safety_start && current_copy < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "current_copy not in the MPU region")
   ASSERT(DEFINED(safety_redundancy_fault) ? (safety_redundancy_fault >= safety_start && safety_redundancy_fault < (safety_start + 2048)) : !DEFINED(safety_tx_hook), "safety_redundancy_fault not in the MPU region")
-
-  .itcmram (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.itcmram*)
-  } >ITCMRAM
-
-  .axisram (NOLOAD) :
-  {
-    . = ALIGN(4);
-    *(.axisram*)
-  } >AXISRAM
 
   .sram12 (NOLOAD) :
   {

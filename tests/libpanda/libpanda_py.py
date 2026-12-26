@@ -7,40 +7,38 @@ libpanda_dir = os.path.dirname(os.path.abspath(__file__))
 libpanda_fn = os.path.join(libpanda_dir, "libpanda.so")
 
 
-class CANPacketHeader(ctypes.LittleEndianStructure):
-  _pack_ = 1
-  _fields_ = [
-    ("fd", ctypes.c_uint8, 1),
-    ("bus", ctypes.c_uint8, 3),
-    ("data_len_code", ctypes.c_uint8, 4),
-  ]
-
-
 class CANPacketAddress(ctypes.LittleEndianStructure):
   _pack_ = 1
   _fields_ = [
-    ("rejected", ctypes.c_uint32, 1),
-    ("returned", ctypes.c_uint32, 1),
-    ("extended", ctypes.c_uint32, 1),
     ("addr", ctypes.c_uint32, 29),
+    ("bus", ctypes.c_uint32, 3),
   ]
 
 
-class CANPacketFields(ctypes.LittleEndianStructure):
+class CANPacketFlags(ctypes.LittleEndianStructure):
   _pack_ = 1
-  _anonymous_ = ("header", "address")
   _fields_ = [
-    ("header", CANPacketHeader),
+    ("fd", ctypes.c_uint8, 1),
+    ("data_len_code", ctypes.c_uint8, 4),
+    ("rejected", ctypes.c_uint8, 1),
+    ("returned", ctypes.c_uint8, 1),
+    ("extended", ctypes.c_uint8, 1),
+  ]
+
+
+class CANPacket(ctypes.LittleEndianStructure):
+  # CANPacket_t in memory, can_pack and can_unpack convert it from and to the bytes that the host uses
+  _anonymous_ = ("address", "flags")
+  _fields_ = [
     ("address", CANPacketAddress),
+    ("flags", CANPacketFlags),
     ("checksum", ctypes.c_uint8),
     ("data", ctypes.c_uint8 * 64),
+    ("_padding", ctypes.c_uint8 * 2),
   ]
 
 
-class CANPacket(ctypes.Union):
-  # Match CANPacket_t's packed fields and aligned(4) attribute.
-  _anonymous_ = ("packet",)
-  _fields_ = [("packet", CANPacketFields), ("_alignment", ctypes.c_uint32)]
+assert ctypes.sizeof(CANPacket) == 72
 
 
 class CANRing(ctypes.Structure):

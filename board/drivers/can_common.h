@@ -1,38 +1,61 @@
 #ifndef BOARD_DRIVERS_CAN_COMMON_H
 #define BOARD_DRIVERS_CAN_COMMON_H
 
+#include "board/can.h"
 #include "board/drivers/drivers.h"
 #include "opendbc/safety/ignition.h"
+
+typedef struct {
+  // only accessed in critical sections
+  uint32_t w_ptr;
+  uint32_t r_ptr;
+  uint32_t fifo_size;
+  CANPacket_t *elems;
+} can_ring;
+
+typedef struct {
+  uint8_t bus_lookup;
+  uint8_t can_num_lookup;
+  uint32_t can_speed;
+  uint32_t can_data_speed;
+  bool canfd_auto;
+  bool canfd_enabled;
+  bool brs_enabled;
+  bool canfd_non_iso;
+} bus_config_t;
+
+typedef struct {
+  bool silent;
+  bool loopback;  // set by the 0xe5 control request, in ALLOW_DEBUG builds
+} can_mode_t;
 
 // defined in fdcan.h, which is included after this
 static bool can_init(uint8_t can_number);
 static void process_can(uint8_t can_number);
 
+// statistics for the host, the body doesn't report them
+#ifndef PANDA_BODY
 static uint32_t safety_tx_blocked = 0;
 static uint32_t safety_rx_invalid = 0;
 static uint32_t tx_buffer_overflow = 0;
 static uint32_t rx_buffer_overflow = 0;
+#endif
 
 static can_health_t can_health[PANDA_CAN_CNT] = {{0}, {0}, {0}};
 
-static bool can_silent = true;
-// cppcheck-suppress misra-c2025-8.9 ; also set by the 0xe5 control request in ALLOW_DEBUG builds
-static bool can_loopback = false;
+static can_mode_t can_mode = {.silent = true, .loopback = false};
 
 // ********************* instantiate queues *********************
 #define CAN_RX_BUFFER_SIZE 4096U
 #define CAN_TX_BUFFER_SIZE 416U
 
-#ifdef STM32H7
-// ITCM RAM and DTCM RAM are the fastest for Cortex-M7 core access
-SECTION(".axisram") static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE] = {0};
-SECTION(".itcmram") static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE] = {0};
-SECTION(".itcmram") static CANPacket_t elems_tx2_q[CAN_TX_BUFFER_SIZE] = {0};
-#else  // kept for PC
+_Static_assert(sizeof(CANPacket_t) == 72U, "the queues must fit in their RAM");
+
+// ITCM RAM and DTCM RAM are the fastest for Cortex-M7 core access. The linker script puts tx1 and tx2 in the ITCM RAM
+// and rx, too big for these, in the AXI SRAM. The startup code doesn't clear those two, ram_test_startup does
 static CANPacket_t elems_rx_q[CAN_RX_BUFFER_SIZE] = {0};
 static CANPacket_t elems_tx1_q[CAN_TX_BUFFER_SIZE] = {0};
 static CANPacket_t elems_tx2_q[CAN_TX_BUFFER_SIZE] = {0};
-#endif
 static CANPacket_t elems_tx3_q[CAN_TX_BUFFER_SIZE] = {0};
 
 static can_ring can_rx_q = { .w_ptr = 0U, .r_ptr = 0U, .fifo_size = CAN_RX_BUFFER_SIZE, .elems = elems_rx_q };
@@ -47,14 +70,10 @@ static bool can_pop(can_ring *q, CANPacket_t *elem) {
   bool ret = false;
 
   ENTER_CRITICAL();
-  if (q->w_ptr != q->r_ptr) {
-    // cppcheck-suppress misra-c2025-18.1 ; r_ptr wraps at fifo_size below, the size of elems, and nothing else sets it but can_clear to 0
-    *elem = q->elems[q->r_ptr];
-    if ((q->r_ptr + 1U) == q->fifo_size) {
-      q->r_ptr = 0;
-    } else {
-      q->r_ptr += 1U;
-    }
+  uint32_t r_ptr = q->r_ptr;
+  if ((q->w_ptr != r_ptr) && (r_ptr < q->fifo_size)) {
+    *elem = q->elems[r_ptr];
+    q->r_ptr = ((r_ptr + 1U) == q->fifo_size) ? 0U : (r_ptr + 1U);
     ret = true;
   }
   EXIT_CRITICAL();
@@ -64,17 +83,12 @@ static bool can_pop(can_ring *q, CANPacket_t *elem) {
 
 static bool can_push(can_ring *q, const CANPacket_t *elem) {
   bool ret = false;
-  uint32_t next_w_ptr;
 
   ENTER_CRITICAL();
-  if ((q->w_ptr + 1U) == q->fifo_size) {
-    next_w_ptr = 0;
-  } else {
-    next_w_ptr = q->w_ptr + 1U;
-  }
-  if (next_w_ptr != q->r_ptr) {
-    // cppcheck-suppress misra-c2025-18.1 ; w_ptr wraps at fifo_size above, the size of elems, and nothing else sets it but can_clear to 0
-    q->elems[q->w_ptr] = *elem;
+  uint32_t w_ptr = q->w_ptr;
+  uint32_t next_w_ptr = ((w_ptr + 1U) == q->fifo_size) ? 0U : (w_ptr + 1U);
+  if ((next_w_ptr != q->r_ptr) && (w_ptr < q->fifo_size)) {
+    q->elems[w_ptr] = *elem;
     q->w_ptr = next_w_ptr;
     ret = true;
   }
@@ -85,7 +99,7 @@ static bool can_push(can_ring *q, const CANPacket_t *elem) {
   return ret;
 }
 
-uint32_t can_slots_empty(const can_ring *q) {
+static uint32_t can_slots_empty(const can_ring *q) {
   uint32_t ret;
 
   ENTER_CRITICAL();
@@ -141,13 +155,6 @@ static void can_init_all(void) {
   }
 }
 
-static inline void can_set_orientation(bool flipped) {
-  bus_config[0].bus_lookup = flipped ? 2U : 0U;
-  bus_config[0].can_num_lookup = flipped ? 2U : 0U;
-  bus_config[2].bus_lookup = flipped ? 0U : 2U;
-  bus_config[2].can_num_lookup = flipped ? 0U : 2U;
-}
-
 static bool can_tx_check_min_slots_free(uint32_t min) {
   bool ret = true;
   for (uint8_t i = 0U; i < PANDA_CAN_CNT; i++) {
@@ -158,21 +165,34 @@ static bool can_tx_check_min_slots_free(uint32_t min) {
   return ret;
 }
 
-static uint8_t calculate_checksum(const uint8_t *dat, uint32_t len) {
-  uint8_t checksum = 0U;
+static uint8_t can_checksum(const CANPacket_t *packet) {
+  uint8_t header[CANPACKET_HEAD_SIZE] = {0};
+  can_pack_header(packet, header);
+  uint8_t checksum = header[0] ^ header[1] ^ header[2] ^ header[3] ^ header[4];
+  uint32_t len = GET_LEN(packet);
   for (uint32_t i = 0U; i < len; i++) {
-    checksum ^= dat[i];
+    checksum ^= packet->data[i];
   }
   return checksum;
 }
 
-void can_set_checksum(CANPacket_t *packet) {
-  packet->checksum = 0U;
-  packet->checksum = calculate_checksum((uint8_t *) packet, CANPACKET_HEAD_SIZE + (uint32_t)GET_LEN(packet));
+static void can_set_checksum(CANPacket_t *packet) {
+  packet->checksum = can_checksum(packet);
 }
 
-static bool can_check_checksum(CANPacket_t *packet) {
-  return (calculate_checksum((uint8_t *) packet, CANPACKET_HEAD_SIZE + (uint32_t)GET_LEN(packet)) == 0U);
+static bool can_check_checksum(const CANPacket_t *packet) {
+  uint8_t checksum = can_checksum(packet);
+  return packet->checksum == checksum;
+}
+
+// queues a packet for the host
+static void can_push_rx(const CANPacket_t *packet) {
+  bool pushed = can_push(&can_rx_q, packet);
+#ifndef PANDA_BODY
+  rx_buffer_overflow += pushed ? 0U : 1U;
+#else
+  UNUSED(pushed);
+#endif
 }
 
 static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook) {
@@ -185,28 +205,25 @@ static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook
   if (tx_allowed) {
     if (bus_number < PANDA_CAN_CNT) {
       // add CAN packet to send queue
-      tx_buffer_overflow += can_push(can_queues[bus_number], to_push) ? 0U : 1U;
+      bool pushed = can_push(can_queues[bus_number], to_push);
+#ifndef PANDA_BODY
+      tx_buffer_overflow += pushed ? 0U : 1U;
+#else
+      UNUSED(pushed);
+#endif
       process_can(can_num_from_bus_num(bus_number));
     }
   } else {
+#ifndef PANDA_BODY
     safety_tx_blocked += 1U;
+#endif
     to_push->returned = 0U;
     to_push->rejected = 1U;
 
     // data changed
     can_set_checksum(to_push);
-    rx_buffer_overflow += can_push(&can_rx_q, to_push) ? 0U : 1U;
+    can_push_rx(to_push);
   }
-}
-
-static inline bool is_speed_valid(uint32_t speed, const uint32_t *all_speeds, uint8_t len) {
-  bool ret = false;
-  for (uint8_t i = 0U; i < len; i++) {
-    if (all_speeds[i] == speed) {
-      ret = true;
-    }
-  }
-  return ret;
 }
 
 #endif  // BOARD_DRIVERS_CAN_COMMON_H

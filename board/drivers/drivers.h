@@ -6,42 +6,15 @@
 // that not all three of them call are static inline, so GCC doesn't warn that
 // they're unused.
 
-#include "board/can.h"
 #include "board/health.h"
 #include "board/crc.h"
 #ifdef STM32H7
 #include "board/stm32h7/lladc_declarations.h"
 #endif
 
-// ******************** can_common ********************
-
-typedef struct {
-  // only accessed in critical sections
-  uint32_t w_ptr;
-  uint32_t r_ptr;
-  uint32_t fifo_size;
-  CANPacket_t *elems;
-} can_ring;
-
-typedef struct {
-  uint8_t bus_lookup;
-  uint8_t can_num_lookup;
-  uint32_t can_speed;
-  uint32_t can_data_speed;
-  bool canfd_auto;
-  bool canfd_enabled;
-  bool brs_enabled;
-  bool canfd_non_iso;
-} bus_config_t;
-
 // helpers
 #define WORD_TO_BYTE_ARRAY(dst8, src32) (dst8)[0] = (uint8_t)((src32) & 0xFFU); (dst8)[1] = (uint8_t)(((src32) >> 8U) & 0xFFU); (dst8)[2] = (uint8_t)(((src32) >> 16U) & 0xFFU); (dst8)[3] = (uint8_t)(((src32) >> 24U) & 0xFFU)
 #define BYTE_ARRAY_TO_WORD(dst32, src8) ((dst32) = (uint32_t)(src8)[0] | ((uint32_t)(src8)[1] << 8U) | ((uint32_t)(src8)[2] << 16U) | ((uint32_t)(src8)[3] << 24U))
-
-// ********************* interrupt safe queue *********************
-// not static, tests/libpanda calls these
-uint32_t can_slots_empty(const can_ring *q);
-void can_set_checksum(CANPacket_t *packet);
 
 // ******************** fan ********************
 
@@ -52,15 +25,7 @@ struct fan_state_t {
   uint8_t cooldown_counter;
 };
 
-// ******************** fdcan ********************
 #ifdef STM32H7
-
-typedef struct {
-  volatile uint32_t header[2];
-  volatile uint32_t data_word[CANPACKET_DATA_SIZE_MAX/4U];
-} canfd_fifo;
-
-#define CAN_ACK_ERROR 3U
 
 // ******************** harness ********************
 
