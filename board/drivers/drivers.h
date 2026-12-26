@@ -22,6 +22,9 @@ typedef struct {
   uint32_t prev_ts;
   uint32_t mismatches;
 } timer_check_t;
+static void handle_interrupt(IRQn_Type irq_type);
+static void interrupt_rates_tick(void);
+static void nvic_enable(IRQn_Type irq);
 static bool timer_check(timer_check_t *check, uint32_t *dt_out);
 static void interrupt_timer_init(void);
 
@@ -61,6 +64,10 @@ typedef struct {
   const adc_signal_t adc_signal_SBU2;
 } harness_configuration;
 #endif
+
+// ******************** registers ********************
+
+static void register_set(volatile uint32_t *addr, uint32_t val, uint32_t mask);
 
 #endif // STM32H7
 

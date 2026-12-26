@@ -19,7 +19,7 @@ static void timer_irq_enable(TIM_TypeDef *TIM, IRQn_Type irq) {
 // returns true on a fault, raised by the caller so each timer logs as its own site
 static bool timer_check(timer_check_t *check, uint32_t *dt_out) {
   bool fault = false;
-  uint32_t now = microsecond_timer_get();
+  uint32_t now = MICROSECOND_TIMER->CNT;
   if (check->prev_ts != 0U) {
     uint32_t dt = get_ts_elapsed(now, check->prev_ts);
     bool ok = (dt > 1900000U) && (dt < 2100000U);
