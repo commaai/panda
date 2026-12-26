@@ -8,6 +8,7 @@ initialize_hardware_early
 
 # linker symbols, defined in board/stm32h7/stm32h7x5_flash.ld
 app_start
+fdcan_ram
 dtcmram
 axisram
 itcmram

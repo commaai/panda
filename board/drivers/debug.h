@@ -49,8 +49,8 @@ static void print(const char *a) {
 
 static void puthx(uint32_t i, uint8_t len) {
   const char c[] = "0123456789abcdef";
-  for (int32_t pos = ((int32_t)len * 4) - 4; pos > -4; pos -= 4) {
-    putch(c[(i >> (uint32_t)(pos)) & 0xFU]);
+  for (uint32_t digits = min_u32(len, 8U); digits > 0U; digits--) {
+    putch(c[(i >> ((digits - 1U) * 4U)) & 0xFU]);
   }
 }
 
@@ -58,16 +58,13 @@ static void puth(uint32_t i) {
   puthx(i, 8U);
 }
 
-// decimal
+// decimal, without leading zeros
 static void putd(uint32_t i) {
   const char c[] = "0123456789";
-  uint32_t place = 1U;
-  while ((i / place) >= 10U) {
-    place *= 10U;
-  }
-  while (place != 0U) {
-    putch(c[(i / place) % 10U]);
-    place /= 10U;
+  for (uint32_t place = 1000000000U; place > 0U; place /= 10U) {
+    if ((i >= place) || (place == 1U)) {
+      putch(c[(i / place) % 10U]);
+    }
   }
 }
 

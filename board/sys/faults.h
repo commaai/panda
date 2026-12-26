@@ -16,16 +16,6 @@ static void fault_occurred_value(uint32_t fault, uint32_t value) {
 }
 #else
 
-#ifdef PANDA_BODY
-// the body has no health packet and no safety mode, its faults are only in the log
-static void fault_occurred(uint32_t fault) {
-  static uint32_t faults = 0U;
-  if ((faults & fault) == 0U) {
-    print("Temporary fault occurred: 0x"); puth(fault); print("\n");
-  }
-  faults |= fault;
-}
-#else
 #define FAULT_STATUS_NONE 0U
 #define FAULT_STATUS_TEMPORARY 1U
 #define FAULT_STATUS_PERMANENT 2U
@@ -53,7 +43,6 @@ static void fault_occurred(uint32_t fault) {
   }
   faults |= fault;
 }
-#endif
 
 #define FAULT_SITES 32U
 
@@ -81,6 +70,18 @@ static void fault_occurred_at(uint32_t fault, uint32_t value, const char *file, 
 
 // a bit can be raised from several places, so each logs where it was raised
 #define fault_occurred_value(fault, value) fault_occurred_at((fault), (value), __FILE__, __LINE__)
+
+
+static void fault_recovered(uint32_t fault) {
+#if PERMANENT_FAULTS != 0U
+  if ((PERMANENT_FAULTS & fault) != 0U) {
+    print("Cannot recover from a permanent fault!\n");
+  } else
+#endif
+  {
+    faults &= ~fault;
+  }
+}
 
 #endif
 

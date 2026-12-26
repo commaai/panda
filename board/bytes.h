@@ -18,13 +18,10 @@ static uint32_t read_u32(const uint8_t *src, uint32_t size, uint32_t pos) {
   return ret;
 }
 
-// the body has neither health packets nor SPI
-#ifndef PANDA_BODY
 static void write_u16(uint8_t dst[2], uint16_t val) {
   dst[0] = (uint8_t)(val & 0xFFU);
   dst[1] = (uint8_t)(val >> 8U);
 }
-#endif
 
 static void write_u32(uint8_t *dst, uint32_t size, uint32_t pos, uint32_t val) {
   if ((size >= 4U) && (pos <= (size - 4U))) {

@@ -34,11 +34,10 @@ packages = [
   "panda",
   "panda.python",
   "panda.board",
-  "panda.board.body",
 ]
 
 [tool.setuptools.package-data]
-"panda.board" = ["can.h", "can_health.h", "health.h"]
+"panda.board" = ["can.h", "health.h"]
 
 [tool.setuptools.package-dir]
 panda = "."

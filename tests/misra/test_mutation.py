@@ -17,10 +17,6 @@ IGNORED_PATHS = (
   'board/obj',
   'board/stm32h7/inc',
   'board/fake_stm.h',
-
-  # generated code, see suppressions_generated.txt
-  'board/body/bldc/BLDC_controller',
-  'board/body/bldc/rtwtypes.h',
 )
 
 mutations = [

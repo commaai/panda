@@ -1,4 +1,0 @@
-# Deviations for all builds.
-#
-# Advisory: the state of the motor controller is in one place, next to the model's inputs and outputs
-misra-c2025-8.9:*/board/body/bldc/bldc.h

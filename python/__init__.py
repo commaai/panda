@@ -43,13 +43,13 @@ def calculate_checksum(data):
     res ^= b
   return res
 
-def _parse_c_struct(path, start, end):
+def _parse_c_struct(path, name):
   type_to_format = {"uint8_t": "B", "uint16_t": "H", "uint32_t": "I", "float": "f"}
   with open(path) as f:
-    lines = [l.strip() for l in f.read().split(start, 1)[1].split(end, 1)[0].splitlines() if l.strip()]
-  fields = [re.fullmatch(rf"({'|'.join(type_to_format)})\s+\w+;(\s*//.*)?", l) for l in lines]
+    lines = [l.strip() for l in f.read().split(f"struct {name} {{", 1)[1].split("};", 1)[0].splitlines() if l.strip()]
+  fields = [re.fullmatch(rf"({'|'.join(type_to_format)})\s+\w+;", l) for l in lines]
   if not all(fields):
-    raise ValueError(f"unsupported layout in {path}")
+    raise ValueError(f"unsupported {name} layout in {path}")
   return struct.Struct("<" + "".join(type_to_format[m[1]] for m in fields))
 
 def pack_can_buffer(arr, chunk=False, fd=False):
@@ -133,12 +133,11 @@ class Panda:
   HW_TYPE_RED_PANDA = b'\x07'
   HW_TYPE_TRES = b'\x09'
   HW_TYPE_CUATRO = b'\x0a'
-  HW_TYPE_BODY = b'\xb1'
 
   CAN_PACKET_VERSION = compute_version_hash(os.path.join(BASEDIR, "board/can.h"))
-  HEALTH_PACKET_VERSION = compute_version_hash(os.path.join(BASEDIR, "board/health.h"), os.path.join(BASEDIR, "board/can_health.h"))
-  HEALTH_STRUCT = _parse_c_struct(os.path.join(BASEDIR, "board/health.h"), "struct health_t {", "};")
-  CAN_HEALTH_STRUCT = _parse_c_struct(os.path.join(BASEDIR, "board/can_health.h"), "typedef struct {", "} can_health_t;")
+  HEALTH_PACKET_VERSION = compute_version_hash(os.path.join(BASEDIR, "board/health.h"))
+  HEALTH_STRUCT = _parse_c_struct(os.path.join(BASEDIR, "board/health.h"), "health_t")
+  CAN_HEALTH_STRUCT = struct.Struct("<BIBBBBBBBBIIIIIIIHHBBBIIII")
 
   HEALTH_FLAG_IGNITION_LINE = 1 << 0
   HEALTH_FLAG_IGNITION_CAN = 1 << 1
@@ -151,7 +150,7 @@ class Panda:
   HEALTH_FLAG_HARDFAULT_RESET = 1 << 8
   HEALTH_FLAG_HEARTBEAT_DISABLED = 1 << 9
 
-  H7_DEVICES = [HW_TYPE_RED_PANDA, HW_TYPE_TRES, HW_TYPE_CUATRO, HW_TYPE_BODY]
+  H7_DEVICES = [HW_TYPE_RED_PANDA, HW_TYPE_TRES, HW_TYPE_CUATRO]
   SUPPORTED_DEVICES = H7_DEVICES
 
   INTERNAL_DEVICES = (HW_TYPE_TRES, HW_TYPE_CUATRO)

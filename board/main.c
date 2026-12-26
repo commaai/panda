@@ -21,7 +21,6 @@
 #include "board/sys/power_saving.h"
 
 #include "board/can_comms.h"
-#include "board/can_comms_reset.h"
 #include "board/main_comms.h"
 #include "board/drivers/self_test.h"
 
@@ -117,17 +116,6 @@ void initialize_hardware_early(void) {
 // go into SILENT when heartbeat isn't received for this amount of seconds.
 #define HEARTBEAT_IGNITION_CNT_ON 5U
 #define HEARTBEAT_IGNITION_CNT_OFF 2U
-
-static void fault_recovered(uint32_t fault) {
-#if PERMANENT_FAULTS != 0U
-  if ((PERMANENT_FAULTS & fault) != 0U) {
-    print("Cannot recover from a permanent fault!\n");
-  } else
-#endif
-  {
-    faults &= ~fault;
-  }
-}
 
 // called at 8Hz
 static void tick_handler(void) {

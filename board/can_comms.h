@@ -26,9 +26,7 @@
 */
 
 #define MAX_CAN_MSGS_PER_USB_BULK_TRANSFER 51U
-#ifndef PANDA_BODY
 #define MAX_CAN_MSGS_PER_SPI_BULK_TRANSFER 170U
-#endif
 
 typedef struct {
   uint32_t ptr;   // bytes of the packet that were transferred
@@ -100,15 +98,20 @@ static void comms_can_write(const uint8_t *data, uint32_t len) {
 }
 
 // TODO: make this more general!
+static void comms_can_reset(void) {
+  can_partial.write.ptr = 0U;
+  can_partial.write.size = 0U;
+  can_partial.read.ptr = 0U;
+  can_partial.read.size = 0U;
+}
+
 static void refresh_can_tx_slots_available(void) {
   if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_USB_BULK_TRANSFER)) {
     can_tx_comms_resume_usb();
   }
-  #ifndef PANDA_BODY
   if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_SPI_BULK_TRANSFER)) {
     can_tx_comms_resume_spi();
   }
-  #endif
 }
 
 #endif  // BOARD_CAN_COMMS_H

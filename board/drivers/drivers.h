@@ -1,10 +1,9 @@
 #ifndef BOARD_DRIVERS_DRIVERS_H
 #define BOARD_DRIVERS_DRIVERS_H
 
-// The firmware, the bootstub and the body are each one translation unit built
-// from these header-only drivers, so the driver functions are static. The ones
-// that not all three of them call are static inline, so GCC doesn't warn that
-// they're unused.
+// The firmware and the bootstub are each one translation unit built from these
+// header-only drivers, so the driver functions are static. The ones that not both
+// of them call are static inline, so GCC doesn't warn that they're unused.
 
 #ifdef STM32H7
 // ******************** interrupts ********************

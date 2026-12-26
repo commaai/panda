@@ -18,17 +18,6 @@ static inline uint32_t min_u32(uint32_t a, uint32_t b) {
   return (a < b) ? a : b;
 }
 
-// for the body's motors
-#if defined(PANDA_BODY) && !defined(BOOTSTUB)
-static int32_t abs_i32(int32_t a) {
-  int32_t ret = a;
-  if (a < 0) {
-    ret = (a > -INT32_MAX) ? -a : INT32_MAX;
-  }
-  return ret;
-}
-#endif
-
 // STM32 HAL defines this
 #ifndef UNUSED
 #define UNUSED(x) ((void)(x))

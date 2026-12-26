@@ -138,12 +138,10 @@ static _Noreturn void soft_flasher_start(void) {
 
   // enable comms
   usb_init();
-#ifndef PANDA_BODY
   if (current_board->has_spi) {
     gpio_spi_init();
     spi_init();
   }
-#endif
 
   // green LED on for flashing
   led_set(LED_GREEN, true);

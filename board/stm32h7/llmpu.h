@@ -52,11 +52,9 @@ static void mpu_safety_open(void) {
   ENTER_CRITICAL();
   if (mpu_safety_depth == 0U) {
 #ifdef PANDA_APP
-    if ((MPU->CTRL & MPU_CTRL_ENABLE_Msk) != 0U) {
-      if (!mpu_safety_changed && (safety.controls_allowed != mpu_safety_controls_allowed_copy)) {
-        mpu_safety_changed = true;
-        mpu_safety_changed_addr = address_of(&safety.controls_allowed);
-      }
+    if (!mpu_safety_changed && (safety.controls_allowed != mpu_safety_controls_allowed_copy)) {
+      mpu_safety_changed = true;
+      mpu_safety_changed_addr = address_of(&safety.controls_allowed);
     }
 #endif
     mpu_set_safety_access(ARM_MPU_AP_PRIV);

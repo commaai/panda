@@ -2,7 +2,7 @@
 #define BOARD_DRIVERS_CAN_COMMON_H
 
 #include "board/can.h"
-#include "board/can_health.h"
+#include "board/health.h"
 #include "board/comms_definitions.h"
 #include "board/drivers/drivers.h"
 #include "opendbc/safety/ignition.h"
@@ -35,13 +35,10 @@ typedef struct {
 static bool can_init(uint8_t can_number);
 static void process_can(uint8_t can_number);
 
-// statistics for the host, the body doesn't report them
-#ifndef PANDA_BODY
 static uint32_t safety_tx_blocked = 0;
 static uint32_t safety_rx_invalid = 0;
 static uint32_t tx_buffer_overflow = 0;
 static uint32_t rx_buffer_overflow = 0;
-#endif
 
 static can_health_t can_health[PANDA_CAN_CNT] = {{0}, {0}, {0}};
 
@@ -190,11 +187,7 @@ static bool can_check_checksum(const CANPacket_t *packet) {
 // queues a packet for the host
 static void can_push_rx(const CANPacket_t *packet) {
   bool pushed = can_push(&can_rx_q, packet);
-#ifndef PANDA_BODY
   rx_buffer_overflow += pushed ? 0U : 1U;
-#else
-  UNUSED(pushed);
-#endif
 }
 
 static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook) {
@@ -208,17 +201,11 @@ static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook
     if (bus_number < PANDA_CAN_CNT) {
       // add CAN packet to send queue
       bool pushed = can_push(can_queues[bus_number], to_push);
-#ifndef PANDA_BODY
       tx_buffer_overflow += pushed ? 0U : 1U;
-#else
-      UNUSED(pushed);
-#endif
       process_can(can_num_from_bus_num(bus_number));
     }
   } else {
-#ifndef PANDA_BODY
     safety_tx_blocked += 1U;
-#endif
     to_push->returned = 0U;
     to_push->rejected = 1U;
 

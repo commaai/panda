@@ -155,21 +155,15 @@ with open("board/obj/cert.h", "w") as f:
   f.write("#endif  // CERT_H\n")
 
 # Packet version defines: SHA hash of the struct header files
-def version_hash(*paths):
-  h = hashlib.sha256()
-  for path in paths:
-    with open(path, "rb") as f:
-      # Normalize line endings on Windows
-      h.update(f.read().replace(b'\r', b''))
-  return int.from_bytes(h.digest()[:4], 'little')
-hh, ch = version_hash("board/health.h", "board/can_health.h"), version_hash("board/can.h")
+def version_hash(path):
+  with open(path, "rb") as f:
+    # Normalize line endings on Windows
+    return int.from_bytes(hashlib.sha256(f.read().replace(b'\r', b'')).digest()[:4], 'little')
+hh, ch = version_hash("board/health.h"), version_hash("board/can.h")
 common_flags += [f"-DHEALTH_PACKET_VERSION=0x{hh:08X}U", f"-DCAN_PACKET_VERSION_HASH=0x{ch:08X}U"]
 
 # panda fw
 build_project("panda_h7", base_project_h7, "./board/main.c", [])
-
-# body fw
-build_project("body_h7", base_project_h7, "./board/body/main.c", ["-DPANDA_BODY"])
 
 # test files
 SConscript('tests/libpanda/SConscript')

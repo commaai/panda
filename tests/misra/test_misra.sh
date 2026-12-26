@@ -20,11 +20,8 @@ misra() {
   # exits with 1 on findings and 2 on analysis or usage errors
   # opendbc's safety code is checked by opendbc's own MISRA test
   # CMSIS picks its compiler support by __GNUC__, and scons generates the version defines
-  # --inline-suppr honors the cppcheck-suppress comments in the sources, misrable reads cppcheck's syntax
   if ! misrable -I $PANDA_DIR -isystem $OPENDBC_ROOT -isystem $PANDA_DIR/board/stm32h7/inc \
          -D__GNUC__=9 -DGITVERSION='"misra"' -DHEALTH_PACKET_VERSION=0x1U -DCAN_PACKET_VERSION_HASH=0x1U \
-         --inline-suppr \
-         --suppressions-list $DIR/suppressions.txt \
          --external-api $DIR/external_api_vectors.txt \
          --external-leaf $DIR/external_leaf.txt \
          "$@"; then
@@ -33,22 +30,13 @@ misra() {
   fi
 }
 
-printf "\n${GREEN}** PANDA H7 CODE **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx --external-api $DIR/external_api.txt --external-api $DIR/external_api_panda.txt --external-leaf $DIR/external_leaf_panda.txt $PANDA_DIR/board/main.c
-printf "\n${GREEN}** PANDA H7 CODE with ALLOW_DEBUG **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG --external-api $DIR/external_api.txt --external-api $DIR/external_api_panda.txt --external-leaf $DIR/external_leaf_panda.txt $PANDA_DIR/board/main.c
-
 BOOTSTUB="$PANDA_DIR/board/bootstub.c $PANDA_DIR/board/crypto/rsa.c $PANDA_DIR/board/crypto/sha.c"
-# scons builds all of them with ALLOW_DEBUG, except for a release
+# scons builds with ALLOW_DEBUG, except for a release
 for DEBUG in "" "-DALLOW_DEBUG"; do
-  printf "\n${GREEN}** BODY H7 CODE ${DEBUG:+with ALLOW_DEBUG }**${NC}\n"
-  misra -DSTM32H7 -DSTM32H725xx -DPANDA_BODY $DEBUG --suppressions-list $DIR/suppressions_generated.txt \
-        --external-api $DIR/external_api_body.txt $PANDA_DIR/board/body/main.c
+  printf "\n${GREEN}** PANDA H7 CODE ${DEBUG:+with ALLOW_DEBUG }**${NC}\n"
+  misra -DSTM32H7 -DSTM32H725xx $DEBUG --external-api $DIR/external_api.txt --external-leaf $DIR/external_leaf_panda.txt $PANDA_DIR/board/main.c
   printf "\n${GREEN}** PANDA H7 BOOTSTUB ${DEBUG:+with ALLOW_DEBUG }**${NC}\n"
-  misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB $DEBUG --external-api $DIR/external_api_bootstub.txt --external-api $DIR/external_api_panda.txt $BOOTSTUB
-  printf "\n${GREEN}** BODY H7 BOOTSTUB ${DEBUG:+with ALLOW_DEBUG }**${NC}\n"
-  misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB -DPANDA_BODY $DEBUG --suppressions-list $DIR/suppressions_body_bootstub.txt \
-        --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
+  misra -DSTM32H7 -DSTM32H725xx -DBOOTSTUB $DEBUG --external-api $DIR/external_api_bootstub.txt $BOOTSTUB
 done
 
 if [ "$FAILED" -ne 0 ]; then

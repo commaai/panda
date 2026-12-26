@@ -2,7 +2,6 @@
 #define BOARD_HEALTH_PACKET_H
 
 #include "board/bytes.h"
-#include "board/can_health.h"
 #include "board/comms_definitions.h"
 #include "board/health.h"
 
