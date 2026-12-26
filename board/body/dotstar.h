@@ -9,6 +9,7 @@
 #include "board/body/boards/board_declarations.h"
 
 #define DOTSTAR_LED_COUNT 10U
+_Static_assert(DOTSTAR_LED_COUNT >= 4U, "the end frame has at least 4 bytes");
 #define DOTSTAR_GLOBAL_BRIGHTNESS_MAX 31U
 
 typedef struct {
@@ -49,23 +50,15 @@ static inline void dotstar_write_byte(uint8_t value) {
   }
 }
 
-static inline uint16_t dotstar_latch_len(uint16_t led_count) {
-  uint16_t len = (uint16_t)((led_count + 15U) / 16U);
-  if (len < led_count) {
-    len = led_count;
-  }
-  return (len < 4U) ? 4U : len;
-}
-
 static inline void dotstar_send_start_frame(void) {
   for (uint8_t i = 0U; i < 4U; i++) {
     dotstar_write_byte(0x00U);
   }
 }
 
-static inline void dotstar_send_end_frame(uint16_t led_count) {
-  uint16_t latch_len = dotstar_latch_len(led_count);
-  for (uint16_t i = 0U; i < latch_len; i++) {
+// one byte per LED
+static inline void dotstar_send_end_frame(void) {
+  for (uint16_t i = 0U; i < DOTSTAR_LED_COUNT; i++) {
     dotstar_write_byte(0xFFU);
   }
 }
@@ -86,7 +79,7 @@ static void dotstar_show(void) {
     dotstar_write_byte(pixel->r);
   }
 
-  dotstar_send_end_frame(DOTSTAR_LED_COUNT);
+  dotstar_send_end_frame();
 }
 
 static void set_gpio_push_pull(GPIO_TypeDef *GPIO, uint32_t pin) {
@@ -143,30 +136,26 @@ static inline void dotstar_set_global_brightness(uint8_t brightness) {
 }
 
 static inline void dotstar_hue_to_rgb(uint16_t hue, uint8_t *r, uint8_t *g, uint8_t *b) {
-  hue %= 765U;
-  if (hue < 255U) {
-    *r = (uint8_t)(255U - hue);
-    *g = (uint8_t)hue;
+  uint16_t h = hue % 765U;
+  if (h < 255U) {
+    *r = (uint8_t)(255U - h);
+    *g = (uint8_t)h;
     *b = 0U;
-  } else if (hue < 510U) {
-    hue -= 255U;
+  } else if (h < 510U) {
     *r = 0U;
-    *g = (uint8_t)(255U - hue);
-    *b = (uint8_t)hue;
+    *g = (uint8_t)(510U - h);
+    *b = (uint8_t)(h - 255U);
   } else {
-    hue -= 510U;
-    *r = (uint8_t)hue;
+    *r = (uint8_t)(h - 510U);
     *g = 0U;
-    *b = (uint8_t)(255U - hue);
+    *b = (uint8_t)(765U - h);
   }
 }
 
 static void dotstar_run_rainbow(uint32_t now_us) {
   uint32_t brightness_phase = (now_us / 40000U) % 62U;
+  // 1 to 32
   uint8_t brightness = (brightness_phase <= 31U) ? (uint8_t)(brightness_phase + 1U) : (uint8_t)(62U - brightness_phase);
-  if (brightness == 0U) {
-    brightness = 1U;
-  }
   dotstar_set_global_brightness(brightness);
 
   uint32_t base_hue = (now_us / 10000U) % 765U;
@@ -180,28 +169,17 @@ static void dotstar_run_rainbow(uint32_t now_us) {
   }
 }
 
+// a cycle is at least 2us
 static void dotstar_apply_breathe(dotstar_rgb_t color, uint32_t now_us, uint32_t cycle_us) {
   if (!dotstar_state.initialized) {
     return;
   }
 
-  if (cycle_us == 0U) {
-    dotstar_set_global_brightness(DOTSTAR_GLOBAL_BRIGHTNESS_MAX);
-    dotstar_fill(color.r, color.g, color.b);
-    return;
-  }
-
   uint32_t phase = now_us % cycle_us;
   uint32_t half_cycle = cycle_us / 2U;
-  if (half_cycle == 0U) {
-    half_cycle = 1U;
-  }
 
   uint32_t amplitude = (phase <= half_cycle) ? phase : (cycle_us - phase);
   uint32_t scale = (amplitude * 255U) / half_cycle;
-  if (scale > 255U) {
-    scale = 255U;
-  }
 
   uint8_t r = (uint8_t)((color.r * scale) / 255U);
   uint8_t g = (uint8_t)((color.g * scale) / 255U);
