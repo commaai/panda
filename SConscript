@@ -112,7 +112,8 @@ def build_project(project_name, project, main, extra_flags):
   # Build bootstub
   bs_env = env.Clone()
   bs_env.Append(CFLAGS="-DBOOTSTUB", ASFLAGS="-DBOOTSTUB", LINKFLAGS="-DBOOTSTUB")
-  bs_elf = bs_env.Program(f"{project_dir}/bootstub.elf", startup + [
+  bs_elf = bs_env.Program(f"{project_dir}/bootstub.elf", [
+    startup,
     "./board/crypto/rsa.c",
     "./board/crypto/sha.c",
     "./board/bootstub.c",
@@ -120,7 +121,11 @@ def build_project(project_name, project, main, extra_flags):
   bs_env.Objcopy(f"./board/obj/bootstub.{project_name}.bin", bs_elf)
 
   # Build + sign main (aka app)
-  main_elf = env.Program(f"{project_dir}/main.elf", startup + [env.Object(f) for f in APP_ASM_FILES] + [main], LINKFLAGS=[f"-Wl,--section-start,.isr_vector={project['APP_START_ADDRESS']}"] + flags)
+  main_elf = env.Program(f"{project_dir}/main.elf", [
+    startup,
+    [env.Object(f) for f in APP_ASM_FILES],
+    main
+  ], LINKFLAGS=[f"-Wl,--section-start,.isr_vector={project['APP_START_ADDRESS']}"] + flags)
   env.Depends([bs_elf, main_elf], [project["LINKER_SCRIPT"], "./board/stm32h7/peripheral_map.ld"])
   main_bin = env.Objcopy(f"{project_dir}/main.bin", main_elf)
   sign_py = File(f"./board/crypto/sign.py").srcnode().relpath
