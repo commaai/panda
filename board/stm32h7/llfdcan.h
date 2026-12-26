@@ -5,6 +5,10 @@
 
 #define CAN_INIT_TIMEOUT_MS 500U
 
+#ifdef ALLOW_DEBUG
+static bool can_loopback = false;  // for testing, set over USB
+#endif
+
 static const char *can_name_from_canif(const FDCAN_GlobalTypeDef *FDCANx) {
   return (FDCANx == FDCAN1) ? "FDCAN1" : ((FDCANx == FDCAN2) ? "FDCAN2" : "FDCAN3");
 }
@@ -83,7 +87,7 @@ static bool fdcan_exit_init(FDCAN_GlobalTypeDef *FDCANx) {
   return ret;
 }
 
-static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_speed, bool non_iso, bool loopback, bool silent) {
+static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_t data_speed, bool non_iso, bool silent) {
   bool ret = fdcan_request_init(FDCANx);
 
   if (ret) {
@@ -132,12 +136,14 @@ static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_
       FDCANx->CCCR |= FDCAN_CCCR_NISO;
     }
 
+#ifdef ALLOW_DEBUG
     // Silent loopback is known as internal loopback in the docs
-    if (loopback) {
+    if (can_loopback) {
       FDCANx->CCCR |= FDCAN_CCCR_TEST;
       FDCANx->TEST |= FDCAN_TEST_LBCK;
       FDCANx->CCCR |= FDCAN_CCCR_MON;
     }
+#endif
     // Silent is known as bus monitoring in the docs
     if (silent) {
       FDCANx->CCCR |= FDCAN_CCCR_MON;
@@ -151,6 +157,21 @@ static bool llcan_set_speed(FDCAN_GlobalTypeDef *FDCANx, uint32_t speed, uint32_
     print(can_name_from_canif(FDCANx)); print(" set_speed timed out! (1)\n");
   }
   return ret;
+}
+
+static void llcan_irq_disable(const FDCAN_GlobalTypeDef *FDCANx) {
+  if (FDCANx == FDCAN1) {
+    nvic_disable(FDCAN1_IT0_IRQn);
+    nvic_disable(FDCAN1_IT1_IRQn);
+  } else if (FDCANx == FDCAN2) {
+    nvic_disable(FDCAN2_IT0_IRQn);
+    nvic_disable(FDCAN2_IT1_IRQn);
+  } else if (FDCANx == FDCAN3) {
+    nvic_disable(FDCAN3_IT0_IRQn);
+    nvic_disable(FDCAN3_IT1_IRQn);
+  } else {
+    // not an FDCAN instance
+  }
 }
 
 static void llcan_irq_enable(const FDCAN_GlobalTypeDef *FDCANx) {

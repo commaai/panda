@@ -26,11 +26,6 @@ typedef struct {
   bool canfd_non_iso;
 } bus_config_t;
 
-typedef struct {
-  bool silent;
-  bool loopback;  // set by the 0xe5 control request, in ALLOW_DEBUG builds
-} can_mode_t;
-
 // defined in fdcan.h, which is included after this
 static bool can_init(uint8_t can_number);
 static void process_can(uint8_t can_number);
@@ -42,7 +37,7 @@ static uint32_t rx_buffer_overflow = 0;
 
 static can_health_t can_health[PANDA_CAN_CNT] = {{0}, {0}, {0}};
 
-static can_mode_t can_mode = {.silent = true, .loopback = false};
+static bool can_silent = true;
 
 // ********************* instantiate queues *********************
 #define CAN_RX_BUFFER_SIZE 4096U
@@ -72,7 +67,11 @@ static bool can_pop(can_ring *q, CANPacket_t *elem) {
   uint32_t r_ptr = q->r_ptr;
   if ((q->w_ptr != r_ptr) && (r_ptr < q->fifo_size)) {
     *elem = q->elems[r_ptr];
-    q->r_ptr = ((r_ptr + 1U) == q->fifo_size) ? 0U : (r_ptr + 1U);
+    if ((r_ptr + 1U) == q->fifo_size) {
+      q->r_ptr = 0;
+    } else {
+      q->r_ptr += 1U;
+    }
     ret = true;
   }
   EXIT_CRITICAL();
@@ -82,10 +81,15 @@ static bool can_pop(can_ring *q, CANPacket_t *elem) {
 
 static bool can_push(can_ring *q, const CANPacket_t *elem) {
   bool ret = false;
+  uint32_t next_w_ptr;
 
   ENTER_CRITICAL();
   uint32_t w_ptr = q->w_ptr;
-  uint32_t next_w_ptr = ((w_ptr + 1U) == q->fifo_size) ? 0U : (w_ptr + 1U);
+  if ((w_ptr + 1U) == q->fifo_size) {
+    next_w_ptr = 0;
+  } else {
+    next_w_ptr = w_ptr + 1U;
+  }
   if ((next_w_ptr != q->r_ptr) && (w_ptr < q->fifo_size)) {
     q->elems[w_ptr] = *elem;
     q->w_ptr = next_w_ptr;
@@ -99,7 +103,7 @@ static bool can_push(can_ring *q, const CANPacket_t *elem) {
 }
 
 static uint32_t can_slots_empty(const can_ring *q) {
-  uint32_t ret;
+  uint32_t ret = 0;
 
   ENTER_CRITICAL();
   if (q->w_ptr >= q->r_ptr) {
@@ -154,6 +158,13 @@ static void can_init_all(void) {
   }
 }
 
+static void can_set_orientation(bool flipped) {
+  bus_config[0].bus_lookup = flipped ? 2U : 0U;
+  bus_config[0].can_num_lookup = flipped ? 2U : 0U;
+  bus_config[2].bus_lookup = flipped ? 0U : 2U;
+  bus_config[2].can_num_lookup = flipped ? 0U : 2U;
+}
+
 static bool can_tx_check_min_slots_free(uint32_t min) {
   bool ret = true;
   for (uint8_t i = 0U; i < PANDA_CAN_CNT; i++) {
@@ -184,12 +195,6 @@ static bool can_check_checksum(const CANPacket_t *packet) {
   return packet->checksum == checksum;
 }
 
-// queues a packet for the host
-static void can_push_rx(const CANPacket_t *packet) {
-  bool pushed = can_push(&can_rx_q, packet);
-  rx_buffer_overflow += pushed ? 0U : 1U;
-}
-
 static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook) {
   bool tx_allowed = skip_tx_hook;
   if (!tx_allowed) {
@@ -200,8 +205,7 @@ static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook
   if (tx_allowed) {
     if (bus_number < PANDA_CAN_CNT) {
       // add CAN packet to send queue
-      bool pushed = can_push(can_queues[bus_number], to_push);
-      tx_buffer_overflow += pushed ? 0U : 1U;
+      tx_buffer_overflow += can_push(can_queues[bus_number], to_push) ? 0U : 1U;
       process_can(can_num_from_bus_num(bus_number));
     }
   } else {
@@ -211,8 +215,18 @@ static void can_send(CANPacket_t *to_push, uint8_t bus_number, bool skip_tx_hook
 
     // data changed
     can_set_checksum(to_push);
-    can_push_rx(to_push);
+    rx_buffer_overflow += can_push(&can_rx_q, to_push) ? 0U : 1U;
   }
+}
+
+static bool is_speed_valid(uint32_t speed, const uint32_t *all_speeds, uint8_t len) {
+  bool ret = false;
+  for (uint8_t i = 0U; i < len; i++) {
+    if (all_speeds[i] == speed) {
+      ret = true;
+    }
+  }
+  return ret;
 }
 
 #endif  // BOARD_DRIVERS_CAN_COMMON_H

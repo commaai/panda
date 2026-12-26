@@ -84,16 +84,6 @@ static uint32_t get_health_pkt(uint8_t resp[CTRL_RESP_MAX]) {
   return write_health_packet(resp, &health);
 }
 
-static bool is_speed_valid(uint32_t speed, const uint32_t *all_speeds, uint8_t len) {
-  bool ret = false;
-  for (uint8_t i = 0U; i < len; i++) {
-    if (all_speeds[i] == speed) {
-      ret = true;
-    }
-  }
-  return ret;
-}
-
 static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
   // kbps multiplied by 10
@@ -271,7 +261,7 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
     // **** 0xe5: set CAN loopback (for testing)
     #ifdef ALLOW_DEBUG
     case 0xe5:
-      can_mode.loopback = req->param1 > 0U;
+      can_loopback = req->param1 > 0U;
       can_init_all();
       break;
     #endif

@@ -18,8 +18,7 @@ static bool can_set_speed(uint8_t can_number) {
     bus_config[bus_number].can_speed,
     bus_config[bus_number].can_data_speed,
     bus_config[bus_number].canfd_non_iso,
-    can_mode.loopback,
-    can_mode.silent
+    can_silent
   );
 }
 
@@ -29,45 +28,41 @@ static void can_clear_send(FDCAN_GlobalTypeDef *FDCANx, uint8_t can_number) {
 
   // Resetting CAN core is a slow blocking operation, limit frequency
   if (get_ts_elapsed(time, last_reset) > 100000U) {  // 10 Hz
-    uint32_t tx_free = FDCANx->TXFQS & FDCAN_TXFQS_TFFL;
     can_health[can_number].can_core_reset_cnt += 1U;
-    can_health[can_number].total_tx_lost_cnt += (FDCAN_TX_FIFO_EL_CNT - tx_free); // TX FIFO msgs will be lost after reset
+    can_health[can_number].total_tx_lost_cnt += (FDCAN_TX_FIFO_EL_CNT - (FDCANx->TXFQS & FDCAN_TXFQS_TFFL)); // TX FIFO msgs will be lost after reset
     llcan_clear_send(FDCANx);
     last_reset = time;
   }
 }
 
 static void update_can_health_pkt(uint8_t can_number, uint32_t ir_reg) {
-  FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
-  uint32_t psr_reg = FDCANx->PSR;
-  uint32_t ecr_reg = FDCANx->ECR;
-
-  uint8_t last_error = (uint8_t)((psr_reg & FDCAN_PSR_LEC) >> FDCAN_PSR_LEC_Pos);
-  uint8_t last_data_error = (uint8_t)((psr_reg & FDCAN_PSR_DLEC) >> FDCAN_PSR_DLEC_Pos);
-  can_health[can_number].transmit_error_cnt = (uint8_t)((ecr_reg & FDCAN_ECR_TEC) >> FDCAN_ECR_TEC_Pos);
-
   static const IRQn_Type can_irq_number[PANDA_CAN_CNT][2] = {
     { FDCAN1_IT0_IRQn, FDCAN1_IT1_IRQn },
     { FDCAN2_IT0_IRQn, FDCAN2_IT1_IRQn },
     { FDCAN3_IT0_IRQn, FDCAN3_IT1_IRQn },
   };
 
+  FDCAN_GlobalTypeDef *FDCANx = canif_from_can_num(can_number);
+  uint32_t psr_reg = FDCANx->PSR;
+  uint32_t ecr_reg = FDCANx->ECR;
+
   can_health[can_number].bus_off = (uint8_t)((psr_reg & FDCAN_PSR_BO) >> FDCAN_PSR_BO_Pos);
   can_health[can_number].bus_off_cnt += can_health[can_number].bus_off;
   can_health[can_number].error_warning = (uint8_t)((psr_reg & FDCAN_PSR_EW) >> FDCAN_PSR_EW_Pos);
   can_health[can_number].error_passive = (uint8_t)((psr_reg & FDCAN_PSR_EP) >> FDCAN_PSR_EP_Pos);
 
-  can_health[can_number].last_error = last_error;
+  can_health[can_number].last_error = (uint8_t)((psr_reg & FDCAN_PSR_LEC) >> FDCAN_PSR_LEC_Pos);
   if ((can_health[can_number].last_error != 0U) && (can_health[can_number].last_error != 7U)) {
     can_health[can_number].last_stored_error = can_health[can_number].last_error;
   }
 
-  can_health[can_number].last_data_error = last_data_error;
+  can_health[can_number].last_data_error = (uint8_t)((psr_reg & FDCAN_PSR_DLEC) >> FDCAN_PSR_DLEC_Pos);
   if ((can_health[can_number].last_data_error != 0U) && (can_health[can_number].last_data_error != 7U)) {
     can_health[can_number].last_data_stored_error = can_health[can_number].last_data_error;
   }
 
   can_health[can_number].receive_error_cnt = (uint8_t)((ecr_reg & FDCAN_ECR_REC) >> FDCAN_ECR_REC_Pos);
+  can_health[can_number].transmit_error_cnt = (uint8_t)((ecr_reg & FDCAN_ECR_TEC) >> FDCAN_ECR_TEC_Pos);
 
   can_health[can_number].irq0_call_rate = interrupts[can_irq_number[can_number][0]].call_rate;
   can_health[can_number].irq1_call_rate = interrupts[can_irq_number[can_number][1]].call_rate;
@@ -83,7 +78,7 @@ static void update_can_health_pkt(uint8_t can_number, uint32_t ir_reg) {
     // Cases:
     // 1. while multiplexing between buses 1 and 3 we are getting ACK errors that overwhelm CAN core, by resetting it recovers faster
     // 2. H7 gets stuck in bus off recovery state indefinitely
-    if ((((last_error == CAN_ACK_ERROR) || (last_data_error == CAN_ACK_ERROR)) && (can_health[can_number].transmit_error_cnt > 127U)) ||
+    if ((((can_health[can_number].last_error == CAN_ACK_ERROR) || (can_health[can_number].last_data_error == CAN_ACK_ERROR)) && (can_health[can_number].transmit_error_cnt > 127U)) ||
      ((ir_reg & FDCAN_IR_BO) != 0U)) {
       can_clear_send(FDCANx, can_number);
     }
@@ -115,10 +110,7 @@ static void process_can(uint8_t can_number) {
           fifo->header[0] = ((uint32_t)to_send.extended << 30) | ((to_send.extended != 0U) ? (uint32_t)to_send.addr : ((uint32_t)to_send.addr << 18));
 
           // If canfd_auto is set, outgoing packets will be automatically sent as CAN-FD if an incoming CAN-FD packet was seen
-          bool fd = to_send.fd > 0U;
-          if (bus_config[can_number].canfd_auto) {
-            fd = bus_config[can_number].canfd_enabled;
-          }
+          bool fd = bus_config[can_number].canfd_auto ? bus_config[can_number].canfd_enabled : (to_send.fd > 0U);
           uint32_t canfd_enabled_header = fd ? (1UL << 21) : 0UL;
 
           uint32_t brs_enabled_header = bus_config[can_number].brs_enabled ? (1UL << 20) : 0UL;
@@ -144,7 +136,7 @@ static void process_can(uint8_t can_number) {
           can_copy_data(&to_push, &to_send);
           can_set_checksum(&to_push);
 
-          can_push_rx(&to_push);
+          rx_buffer_overflow += can_push(&can_rx_q, &to_push) ? 0U : 1U;
         } else {
           can_health[can_number].total_tx_checksum_error_cnt += 1U;
         }
@@ -223,7 +215,7 @@ static void can_rx(uint8_t can_number) {
     ignition_can_hook(&to_push);
 
     led_set(LED_BLUE, true);
-    can_push_rx(&to_push);
+    rx_buffer_overflow += can_push(&can_rx_q, &to_push) ? 0U : 1U;
 
     // Enable CAN FD and BRS if CAN FD message was received
     if (!(bus_config[can_number].canfd_enabled) && (canfd_frame)) {
