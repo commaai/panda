@@ -199,6 +199,8 @@ RAMECC3_Monitor1
 DMAMUX2_Channel0
 DMAMUX2_Channel1
 DMA2
+DMA2_Stream2
+DMA2_Stream3
 DMA1
 DMAMUX1_Channel0
 DMAMUX1_Channel1

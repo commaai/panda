@@ -4,11 +4,9 @@
 #include "opendbc/safety/declarations.h"
 
 #define MPU_REGION_SAFETY 0U
-#ifdef PANDA_APP
 #define MPU_REGION_STACK_GUARD 1U
 // see mpu_stack_guard_rasr() and stm32h7x5_flash.ld
 #define STACK_GUARD_SIZE 512U
-#endif
 
 // read only once FAULT_MPU is permanent, until then a write to controls_allowed from outside the safety code is caught in mpu_safety_open()
 #if (PERMANENT_FAULTS & FAULT_MPU) != 0U
@@ -18,11 +16,9 @@
 #endif
 
 static uint8_t mpu_safety_depth = 0U;
-#ifdef PANDA_APP
 static bool mpu_safety_controls_allowed_copy = false;
 static bool mpu_safety_changed = false;
 static uint32_t mpu_safety_changed_addr = 0U;
-#endif
 
 // normal memory, non-cacheable, never executed
 static uint32_t mpu_rasr(uint32_t access, uint32_t size) {
@@ -33,11 +29,9 @@ static uint32_t mpu_safety_rasr(uint32_t access) {
   return mpu_rasr(access, ARM_MPU_REGION_SIZE_2KB);
 }
 
-#ifdef PANDA_APP
 static uint32_t mpu_stack_guard_rasr(void) {
   return mpu_rasr(ARM_MPU_AP_NONE, ARM_MPU_REGION_SIZE_512B);
 }
-#endif
 
 static void mpu_set_safety_access(uint32_t access) {
   __DMB();
@@ -51,14 +45,10 @@ static void mpu_set_safety_access(uint32_t access) {
 static void mpu_safety_open(void) {
   ENTER_CRITICAL();
   if (mpu_safety_depth == 0U) {
-#ifdef PANDA_APP
-    if ((MPU->CTRL & MPU_CTRL_ENABLE_Msk) != 0U) {
-      if (!mpu_safety_changed && (safety.controls_allowed != mpu_safety_controls_allowed_copy)) {
-        mpu_safety_changed = true;
-        mpu_safety_changed_addr = address_of(&safety.controls_allowed);
-      }
+    if (!mpu_safety_changed && (safety.controls_allowed != mpu_safety_controls_allowed_copy)) {
+      mpu_safety_changed = true;
+      mpu_safety_changed_addr = address_of(&safety.controls_allowed);
     }
-#endif
     mpu_set_safety_access(ARM_MPU_AP_PRIV);
   }
   mpu_safety_depth += 1U;
@@ -68,15 +58,11 @@ static void mpu_safety_close(void) {
   mpu_safety_depth -= 1U;
   if (mpu_safety_depth == 0U) {
     mpu_set_safety_access(MPU_SAFETY_CLOSED);
-#ifdef PANDA_APP
     mpu_safety_controls_allowed_copy = safety.controls_allowed;
-#endif
   }
   EXIT_CRITICAL();
 }
 
-// body firmware runs without the MPU
-#ifdef PANDA_APP
 static void mpu_init(void) {
   MPU->RNR = MPU_REGION_STACK_GUARD;
   MPU->RBAR = stack_guard_address;
@@ -119,6 +105,5 @@ static void mpu_check(void) {
     fault_occurred_value(FAULT_MPU, mpu_safety_changed_addr);
   }
 }
-#endif  // PANDA_APP
 
 #endif  // BOARD_STM32H7_LLMPU_H

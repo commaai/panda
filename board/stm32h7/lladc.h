@@ -3,9 +3,7 @@
 
 #include "lladc_declarations.h"
 
-#ifndef PANDA_BODY
 static uint32_t adc_avdd_mV = 0U;
-#endif
 
 static void adc_init(ADC_TypeDef *adc) {
   adc->CR &= ~(ADC_CR_ADEN); // Disable ADC
@@ -56,7 +54,6 @@ static uint16_t adc_get_raw(const adc_signal_t *signal) {
   return res;
 }
 
-#ifndef PANDA_BODY
 static uint32_t adc_measure_avdd_mV(void) {
   uint16_t raw_vrefint = adc_get_raw(&(adc_signal_t){.adc = ADC2, .channel = 17U, .sample_time = SAMPLETIME_810_CYCLES, .oversampling = OVERSAMPLING_256});
   return (raw_vrefint != 0U) ? ((uint32_t) vrefint_cal * 16U * 3300U / raw_vrefint) : 0U;
@@ -105,6 +102,5 @@ static uint16_t adc_get_mV(const adc_signal_t *signal) {
   }
   return ret;
 }
-#endif  // PANDA_BODY
 
 #endif  // BOARD_STM32H7_LLADC_H

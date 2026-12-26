@@ -13,14 +13,14 @@ static void unused_interrupt_handler(void) {
 
 static interrupt interrupts[NUM_INTERRUPTS] = {0};
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 // NVIC_SM_0: every IRQ enable goes through nvic_enable/nvic_disable, except the stop mode wakeups, which exit through a reset
 static uint32_t nvic_expected[8] = {0};
 #endif
 
 static void nvic_enable(IRQn_Type irq) {
   ENTER_CRITICAL();
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
   nvic_expected[(uint32_t)irq >> 5U] |= (1UL << ((uint32_t)irq & 0x1FU));
 #endif
   NVIC_EnableIRQ(irq);
@@ -29,14 +29,14 @@ static void nvic_enable(IRQn_Type irq) {
 
 static void nvic_disable(IRQn_Type irq) {
   ENTER_CRITICAL();
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
   nvic_expected[(uint32_t)irq >> 5U] &= ~(1UL << ((uint32_t)irq & 0x1FU));
 #endif
   NVIC_DisableIRQ(irq);
   EXIT_CRITICAL();
 }
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 // logs the first divergent IRQ, 0x100 added if it's the priority
 static void nvic_check(void) {
   uint32_t diff = 0U;
@@ -65,14 +65,14 @@ static void nvic_check(void) {
 
 static bool check_interrupt_rate = false;
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 static uint32_t idle_time = 0U;
 static uint32_t busy_time = 0U;
 static float interrupt_load = 0.0f;
 #endif
 
 static void handle_interrupt(IRQn_Type irq_type){
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
   static uint8_t interrupt_depth = 0U;
   static uint32_t last_time = 0U;
   ENTER_CRITICAL();
@@ -97,7 +97,7 @@ static void handle_interrupt(IRQn_Type irq_type){
     fault_occurred(interrupts[irq_type].call_rate_fault);
   }
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
   ENTER_CRITICAL();
   interrupt_depth -= 1U;
   if (interrupt_depth == 0U) {
@@ -109,7 +109,7 @@ static void handle_interrupt(IRQn_Type irq_type){
 #endif
 }
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 static uint32_t interrupt_timer_windows = 0U;
 #endif
 
@@ -119,7 +119,7 @@ static void interrupt_timer_handler(void) {
   if (INTERRUPT_TIMER->SR != 0U) {
     // cleared first, a flag cleared on the way out can retrigger the vector
     INTERRUPT_TIMER->SR = 0;
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
     interrupt_timer_windows += 1U;
 #endif
     uint32_t dt = 0U;
@@ -132,9 +132,7 @@ static void interrupt_timer_handler(void) {
       if (check_interrupt_rate && (interrupts[i].call_counter > interrupts[i].max_call_rate)) {
         print("Interrupt 0x"); puth(i); print(" fired too often (0x"); puth(interrupts[i].call_counter); print("/s)!\n");
       }
-#endif
 
-#ifdef PANDA_APP
       // the first window spans boot
       if (check_interrupt_rate && (interrupt_timer_windows > 1U) && (interrupts[i].call_counter < interrupts[i].min_call_rate)) {
         print("Interrupt 0x"); puth(i); print(" stopped firing (0x"); puth(interrupts[i].call_counter); print("/s)!\n");
@@ -148,7 +146,7 @@ static void interrupt_timer_handler(void) {
       interrupts[i].call_counter = 0U;
     }
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
     // Calculate interrupt load
     uint32_t total_time = busy_time + idle_time;
     interrupt_load = (total_time > 0U) ? ((float)busy_time / (float)total_time) : 0.0f;
@@ -161,7 +159,7 @@ static void interrupt_timer_handler(void) {
   }
 }
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 // called at 1Hz from the tick, one miss is normal since the two timers drift
 static void interrupt_timer_check(void) {
   static uint32_t last_windows = 0U;
@@ -179,7 +177,7 @@ static void init_interrupts(bool check_rate_limit){
 
   for(uint16_t i=0U; i<NUM_INTERRUPTS; i++){
     interrupts[i].handler = &unused_interrupt_handler;
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
     interrupts[i].min_call_rate = 0U;
 #endif
   }

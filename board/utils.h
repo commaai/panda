@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 // An address as a number, read from the bytes of the pointer (little endian). Only where the number is the purpose: the hash
 // of a register's address and addresses in the log. GCC makes no code for it
 static inline uint32_t address_of(const volatile void *object) {
@@ -17,17 +17,6 @@ static inline uint32_t address_of(const volatile void *object) {
 static inline uint32_t min_u32(uint32_t a, uint32_t b) {
   return (a < b) ? a : b;
 }
-
-// for the body's motors
-#if defined(PANDA_BODY) && !defined(BOOTSTUB)
-static int32_t abs_i32(int32_t a) {
-  int32_t ret = a;
-  if (a < 0) {
-    ret = (a > -INT32_MAX) ? -a : INT32_MAX;
-  }
-  return ret;
-}
-#endif
 
 // STM32 HAL defines this
 #ifndef UNUSED

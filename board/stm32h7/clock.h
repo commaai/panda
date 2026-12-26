@@ -126,7 +126,7 @@ static void clock_init(void) {
   register_set_bits(&(PWR->CR3), PWR_CR3_USB33DEN);
 }
 
-#ifdef PANDA_APP
+#ifndef BOOTSTUB
 // CLK_SM_3: TIM16 captures every 8th edge of the 32kHz LSI on the HSE derived timer clock
 #define LSI_COUNTS_NOMINAL (APB2_TIMER_FREQ * 250U)
 
@@ -162,6 +162,6 @@ static void clock_check(void) {
     fault_occurred_value(FAULT_CLOCK, captured ? counts : 0U);
   }
 }
-#endif  // PANDA_APP
+#endif  // BOOTSTUB
 
 #endif  // BOARD_STM32H7_CLOCK_H
