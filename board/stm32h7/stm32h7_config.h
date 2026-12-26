@@ -58,19 +58,17 @@ separate IRQs for RX and TX.
 #include "board/sys/critical.h"
 #include "board/utils.h"
 
-#ifdef BOOTSTUB
-  #include "board/stm32h7/bootstub_drivers.h"
-#else
-  #include "board/drivers/registers.h"
-  #include "board/drivers/interrupts.h"
-#endif
+#include "board/drivers/registers.h"
+#include "board/drivers/interrupts.h"
 
 #include "board/drivers/gpio.h"
 #include "board/stm32h7/peripherals.h"
 #include "board/stm32h7/interrupt_handlers.h"
 #include "board/drivers/timers.h"
 
-#if !defined(BOOTSTUB)
+#ifdef BOOTSTUB
+  #include "board/stm32h7/bootstub_drivers.h"
+#else
   #include "board/drivers/debug.h"
   #include "board/stm32h7/llmpu.h"
 #endif

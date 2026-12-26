@@ -3,6 +3,7 @@
 
 #include "board/drivers/drivers.h"
 
+#ifndef BOOTSTUB
 // 10 bit hash with 23 as a prime
 #define REGISTER_MAP_SIZE 0x400U
 #define HASHING_PRIME 23U
@@ -74,6 +75,7 @@ static void register_set(volatile uint32_t *addr, uint32_t val, uint32_t mask){
   }
   EXIT_CRITICAL()
 }
+#endif
 
 // Set individual bits. Also add them to the check_mask.
 // Do not use this to change bits that get reset by the hardware
@@ -92,7 +94,9 @@ static void register_set_address(address_register *addr, const volatile void *va
   ENTER_CRITICAL()
   (void)*addr;
   *addr = val;
+#ifndef BOOTSTUB
   address_register_map_add(addr, NULL, val);
+#endif
   EXIT_CRITICAL()
 }
 
@@ -101,10 +105,13 @@ static void register_set_buffer(buffer_register *addr, volatile void *val) {
   ENTER_CRITICAL()
   (void)*addr;
   *addr = val;
+#ifndef BOOTSTUB
   address_register_map_add(NULL, addr, val);
+#endif
   EXIT_CRITICAL()
 }
 
+#ifndef BOOTSTUB
 static void register_log_divergent(uint32_t addr, uint32_t expected, uint32_t value) {
   print("Register 0x"); puth(addr); print(" divergent! Map: 0x"); puth(expected); print(" Reg: 0x"); puth(value);
   print(" CR3: 0x"); puth(PWR->CR3); print("\n");
@@ -164,5 +171,6 @@ static void init_registers(void) {
     register_map[i].check_mask = 0U;
   }
 }
+#endif
 
 #endif  // BOARD_DRIVERS_REGISTERS_H
