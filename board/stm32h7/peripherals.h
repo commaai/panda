@@ -1,27 +1,28 @@
 #ifndef BOARD_STM32H7_PERIPHERALS_H
 #define BOARD_STM32H7_PERIPHERALS_H
 
-#ifdef BOOTSTUB
+#if defined(BOOTSTUB) || !defined(PANDA_BODY)
 static void gpio_usb_init(void) {
-#else
-static void gpio_usb_init(void) {
-#endif
   // A11,A12: USB
   set_gpio_alternate(GPIOA, 11, GPIO_AF10_OTG1_FS);
   set_gpio_alternate(GPIOA, 12, GPIO_AF10_OTG1_FS);
   GPIOA->OSPEEDR = GPIO_OSPEEDR_OSPEED11 | GPIO_OSPEEDR_OSPEED12;
 }
+#endif
 
-static inline void gpio_spi_init(void) {
+#ifndef PANDA_BODY
+static void gpio_spi_init(void) {
   set_gpio_alternate(GPIOE, 11, GPIO_AF5_SPI4);
   set_gpio_alternate(GPIOE, 12, GPIO_AF5_SPI4);
   set_gpio_alternate(GPIOE, 13, GPIO_AF5_SPI4);
   set_gpio_alternate(GPIOE, 14, GPIO_AF5_SPI4);
   register_set_bits(&(GPIOE->OSPEEDR), GPIO_OSPEEDR_OSPEED11 | GPIO_OSPEEDR_OSPEED12 | GPIO_OSPEEDR_OSPEED13 | GPIO_OSPEEDR_OSPEED14);
 }
+#endif
 
+#ifdef PANDA_APP
 // Common GPIO initialization
-static inline void common_init_gpio(void) {
+static void common_init_gpio(void) {
   //F11: VOLT_S
   set_gpio_pullup(GPIOF, 11, PULL_NONE);
   set_gpio_mode(GPIOF, 11, MODE_ANALOG);
@@ -52,6 +53,7 @@ static inline void common_init_gpio(void) {
   set_gpio_pullup(GPIOG, 10, PULL_NONE);
   set_gpio_alternate(GPIOG, 10, GPIO_AF2_FDCAN3);
 }
+#endif
 
 #ifdef BOOTSTUB
 static void flasher_peripherals_init(void) {
@@ -64,8 +66,7 @@ static void flasher_peripherals_init(void) {
   // LED PWM
   RCC->APB1LENR |= RCC_APB1LENR_TIM3EN;
 }
-#endif
-
+#else
 // FFI_SM_0, FFI_SM_1: hold everything without a clock enable in reset, RST and EN bits share positions
 // all RST bits per stm32h725xx.h, except CPURST and the H73x only CRYP, HASH, OTFDEC
 static void hold_unused_in_reset(void) {
@@ -88,7 +89,7 @@ static void hold_unused_in_reset(void) {
 }
 
 // Peripheral initialization
-static inline void peripherals_init(void) {
+static void peripherals_init(void) {
   // enable GPIO(A,B,C,D,E,F,G,H)
   RCC->AHB4ENR |= RCC_AHB4ENR_GPIOAEN;
   RCC->AHB4ENR |= RCC_AHB4ENR_GPIOBEN;
@@ -138,18 +139,21 @@ static inline void peripherals_init(void) {
 
   hold_unused_in_reset();
 }
+#endif  // BOOTSTUB
 
 static void enable_interrupt_timer(void) {
   register_set_bits(&(RCC->APB1LENR), RCC_APB1LENR_TIM6EN); // Enable interrupt timer peripheral
 }
 
+#ifdef PANDA_APP
 // FLASH_SM_3: nothing unlocks the option bytes, and they boot from 0x08000000 when BOOT0 is low
-static inline void check_option_bytes(void) {
+static void check_option_bytes(void) {
   uint32_t optlock = FLASH->OPTCR & FLASH_OPTCR_OPTLOCK;
   uint32_t boot = FLASH->BOOT_CUR & FLASH_BOOT_ADD0;
   if ((optlock == 0U) || (boot != 0x0800U)) {
     fault_occurred_value(FAULT_REGISTER_DIVERGENT, (boot << 16) | optlock);
   }
 }
+#endif
 
 #endif  // BOARD_STM32H7_PERIPHERALS_H

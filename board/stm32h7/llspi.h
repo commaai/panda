@@ -1,8 +1,6 @@
 #ifndef BOARD_STM32H7_LLSPI_H
 #define BOARD_STM32H7_LLSPI_H
 
-#include "board/drivers/address_registers.h"
-
 // SPI4 NSS (chip select) is PE11
 #define SPI_CS_PIN 11U
 
@@ -16,8 +14,13 @@ static void llspi_queue(const uint8_t *tx, uint16_t tx_len) {
   DMA2_Stream2->CR &= ~DMA_SxCR_EN;
   DMA2_Stream3->CR &= ~DMA_SxCR_EN;
   register_clear_bits(&(SPI4->CFG1), SPI_CFG1_RXDMAEN | SPI_CFG1_TXDMAEN);
-  // cppcheck-suppress [misra-c2025-13.5, misra-c2025-14.2] ; bounded wait, reading the status has no side effect
-  for (uint16_t i = 0U; (i < 1000U) && (((DMA2_Stream2->CR & DMA_SxCR_EN) != 0U) || ((DMA2_Stream3->CR & DMA_SxCR_EN) != 0U)); i++) {}
+  bool stopped = false;
+  for (uint16_t i = 0U; (i < 1000U) && !stopped; i++) {
+    stopped = (DMA2_Stream2->CR & DMA_SxCR_EN) == 0U;
+    if (stopped) {
+      stopped = (DMA2_Stream3->CR & DMA_SxCR_EN) == 0U;
+    }
+  }
 
   // drain the RX FIFO and clear all flags
   while ((SPI4->SR & SPI_SR_RXP) != 0U) {
@@ -32,7 +35,7 @@ static void llspi_queue(const uint8_t *tx, uint16_t tx_len) {
   DMA2->LIFCR = (0x3DUL << 16U) | (0x3DUL << 22U);  // streams 2 + 3
 
   // setup buffers
-  register_set_address(&(DMA2_Stream2->M0AR), spi_buf_rx);
+  register_set_buffer(&(DMA2_Stream2->M0AR), spi_buf_rx);
   DMA2_Stream2->NDTR = SPI_BUF_SIZE;
   register_set_address(&(DMA2_Stream3->M0AR), tx);
   DMA2_Stream3->NDTR = tx_len;
@@ -48,8 +51,13 @@ static void llspi_queue(const uint8_t *tx, uint16_t tx_len) {
 // Number of bytes received since we last queued, saturates at SPI_BUF_SIZE
 static uint16_t llspi_rx_count(void) {
   // let the DMA empty the FIFO, unless it's already full
-  // cppcheck-suppress [misra-c2025-13.5, misra-c2025-14.2] ; bounded wait, reading the status has no side effect
-  for (uint16_t i = 0U; (i < 1000U) && ((SPI4->SR & SPI_SR_RXP) != 0U) && (DMA2_Stream2->NDTR != 0U); i++) {}
+  bool done = false;
+  for (uint16_t i = 0U; (i < 1000U) && !done; i++) {
+    done = (SPI4->SR & SPI_SR_RXP) == 0U;
+    if (!done) {
+      done = DMA2_Stream2->NDTR == 0U;
+    }
+  }
   return (uint16_t)(SPI_BUF_SIZE - DMA2_Stream2->NDTR);
 }
 

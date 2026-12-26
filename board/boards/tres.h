@@ -7,6 +7,7 @@
 // Tres (STM32H7) + Harness //
 // ///////////////////////////
 
+#ifndef BOOTSTUB
 static bool tres_ir_enabled = false;
 static bool tres_fan_enabled = false;
 static void tres_update_fan_ir_power(void) {
@@ -94,39 +95,46 @@ static void tres_init(void) {
   // Clock source
   clock_source_init(false);
 }
+#endif  // BOOTSTUB
 
-static const harness_configuration tres_harness_config = {
-  .GPIO_SBU1 = GPIOC,
-  .GPIO_SBU2 = GPIOA,
-  .GPIO_relay_SBU1 = GPIOA,
-  .GPIO_relay_SBU2 = GPIOA,
-  .pin_SBU1 = 4,
-  .pin_SBU2 = 1,
-  .pin_relay_SBU1 = 8,
-  .pin_relay_SBU2 = 3,
-  .adc_signal_SBU1 = ADC_CHANNEL_DEFAULT(ADC1, 4),
-  .adc_signal_SBU2 = ADC_CHANNEL_DEFAULT(ADC1, 17)
-};
-
-static const board board_tres = {
-  .harness_config = &tres_harness_config,
-  .has_spi = true,
-  .has_fan = true,
-  .avdd_mV = 1800U,
-  .fan_enable_cooldown_time = 3U,
-  .init = &tres_init,
-  .enable_can_transceiver = &tres_enable_can_transceiver,
-  .led_GPIO = {GPIOE, GPIOE, GPIOE},
-  .led_pin = {4, 3, 2},
-  .set_can_mode = &red_set_can_mode,
-  .read_voltage_mV = &red_read_voltage_mV,
-  .read_current_mA = &unused_read_current,
-  .set_fan_enabled = &tres_set_fan_enabled,
-  .set_ir_power = &tres_set_ir_power,
-  .set_siren = &fake_i2c_siren_set,
-  .set_bootkick = &tres_set_bootkick,
-  .read_som_gpio = &tres_read_som_gpio,
-  .set_amp_enabled = &unused_set_amp_enabled
-};
+static const board *tres_board(void) {
+#ifndef BOOTSTUB
+  static const harness_configuration tres_harness_config = {
+    .GPIO_SBU1 = GPIOC,
+    .GPIO_SBU2 = GPIOA,
+    .GPIO_relay_SBU1 = GPIOA,
+    .GPIO_relay_SBU2 = GPIOA,
+    .pin_SBU1 = 4,
+    .pin_SBU2 = 1,
+    .pin_relay_SBU1 = 8,
+    .pin_relay_SBU2 = 3,
+    .adc_signal_SBU1 = ADC_CHANNEL_DEFAULT(ADC1, 4),
+    .adc_signal_SBU2 = ADC_CHANNEL_DEFAULT(ADC1, 17)
+  };
+#endif
+  static const board board_tres = {
+    .has_spi = true,
+    .led_GPIO = {GPIOE, GPIOE, GPIOE},
+    .led_pin = {4, 3, 2},
+#ifndef BOOTSTUB
+    .harness_config = &tres_harness_config,
+    .has_fan = true,
+    .avdd_mV = 1800U,
+    .fan_enable_cooldown_time = 3U,
+    .init = &tres_init,
+    .enable_can_transceiver = &tres_enable_can_transceiver,
+    .set_can_mode = &red_set_can_mode,
+    .read_voltage_mV = &red_read_voltage_mV,
+    .read_current_mA = &unused_read_current,
+    .set_fan_enabled = &tres_set_fan_enabled,
+    .set_ir_power = &tres_set_ir_power,
+    .set_siren = &fake_i2c_siren_set,
+    .set_bootkick = &tres_set_bootkick,
+    .read_som_gpio = &tres_read_som_gpio,
+    .set_amp_enabled = &unused_set_amp_enabled,
+#endif
+  };
+  return &board_tres;
+}
 
 #endif  // BOARD_BOARDS_TRES_H

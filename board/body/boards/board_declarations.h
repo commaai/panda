@@ -8,18 +8,22 @@
 #include "board/body/bldc/bldc_defs.h"
 
 // ******************** Prototypes ********************
+#ifndef BOOTSTUB
 typedef void (*board_init)(void);
+#endif
 
 typedef struct {
   GPIO_TypeDef * const led_GPIO[3];
   const uint8_t led_pin[3];
-  const uint8_t led_pwm_channels[3]; // leave at 0 to disable PWM
+#ifndef BOOTSTUB
   board_init init;
+#endif
 } board;
 
 // ******************* Definitions ********************
 #define HW_TYPE_BODY 0xB1U
 
+#ifndef BOOTSTUB
 // Pin definitions
 // CAN
 #define CAN_TX_PORT GPIOD
@@ -52,5 +56,6 @@ typedef struct {
 // Ignition On
 #define OBDC_IGNITION_ON_PORT GPIOB
 #define OBDC_IGNITION_ON_PIN  11
+#endif
 
 #endif  // BOARD_BODY_BOARDS_BOARD_DECLARATIONS_H

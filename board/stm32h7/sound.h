@@ -1,8 +1,6 @@
 #ifndef BOARD_STM32H7_SOUND_H
 #define BOARD_STM32H7_SOUND_H
 
-#include "board/drivers/address_registers.h"
-
 #define SOUND_RX_BUF_SIZE 1000U
 #define SOUND_TX_BUF_SIZE (SOUND_RX_BUF_SIZE/2U)
 #define MIC_RX_BUF_SIZE 512U
@@ -22,7 +20,7 @@ static uint8_t mic_idle_count = 0U;
 static uint8_t mic_buffer_count = 0U;
 static uint16_t sound_output_level = 0U;
 
-static inline void sound_tick(void) {
+static void sound_tick(void) {
   if (sound_idle_count > 0U) {
     sound_idle_count--;
     if (sound_idle_count == 0U) {
@@ -204,8 +202,8 @@ static void sound_init(void) {
 
   // init sound DMA (SAI4_B -> memory, double buffers)
   register_set_address(&BDMA_Channel0->CPAR, &(SAI4_Block_B->DR));
-  register_set_address(&BDMA_Channel0->CM0AR, sound_rx_buf[0]);
-  register_set_address(&BDMA_Channel0->CM1AR, sound_rx_buf[1]);
+  register_set_buffer(&BDMA_Channel0->CM0AR, sound_rx_buf[0]);
+  register_set_buffer(&BDMA_Channel0->CM1AR, sound_rx_buf[1]);
   BDMA_Channel0->CNDTR = SOUND_RX_BUF_SIZE;
   register_set(&BDMA_Channel0->CCR, BDMA_CCR_DBM | (0x1UL << BDMA_CCR_MSIZE_Pos) | (0x1UL << BDMA_CCR_PSIZE_Pos) | BDMA_CCR_MINC | BDMA_CCR_CIRC | BDMA_CCR_TCIE, 0xFFFFU);
   register_set(&DMAMUX2_Channel0->CCR, 16U, DMAMUX_CxCR_DMAREQ_ID_Msk); // SAI4_B_DMA
@@ -235,8 +233,8 @@ static void sound_init(void) {
 
   // DMA (DFSDM1 -> memory)
   register_set_address(&DMA1_Stream0->PAR, &DFSDM1_Filter0->FLTRDATAR);
-  register_set_address(&DMA1_Stream0->M0AR, mic_rx_buf[0]);
-  register_set_address(&DMA1_Stream0->M1AR, mic_rx_buf[1]);
+  register_set_buffer(&DMA1_Stream0->M0AR, mic_rx_buf[0]);
+  register_set_buffer(&DMA1_Stream0->M1AR, mic_rx_buf[1]);
   DMA1_Stream0->NDTR = MIC_RX_BUF_SIZE;
   register_set(&DMA1_Stream0->CR, DMA_SxCR_DBM | (0x2UL << DMA_SxCR_MSIZE_Pos) | (0x2UL << DMA_SxCR_PSIZE_Pos) | DMA_SxCR_MINC | DMA_SxCR_CIRC | DMA_SxCR_TCIE, 0x01F7FFFFU);
   register_set(&DMAMUX1_Channel0->CCR, 101U, DMAMUX_CxCR_DMAREQ_ID_Msk); // DFSDM1_DMA0

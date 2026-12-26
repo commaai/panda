@@ -1,6 +1,11 @@
 #ifndef BOARD_STM32H7_STM32H7_CONFIG_H
 #define BOARD_STM32H7_STM32H7_CONFIG_H
 
+// the app of the panda: not a bootstub, not the body
+#if !defined(BOOTSTUB) && !defined(PANDA_BODY)
+#define PANDA_APP
+#endif
+
 #include "board/stm32h7/peripheral_map.h"
 #include "stm32h7xx_hal_gpio_ex.h"
 #define MCU_IDCODE 0x483U
@@ -9,9 +14,12 @@
 //APB1 - 120Mhz, APB2 - 120Mhz
 #define APB1_FREQ (CORE_FREQ/4U)
 #define APB1_TIMER_FREQ (APB1_FREQ*2U) // APB1 is multiplied by 2 for the timer peripherals
+#ifndef BOOTSTUB
 #define APB2_FREQ (CORE_FREQ/4U)
 #define APB2_TIMER_FREQ (APB2_FREQ*2U) // APB2 is multiplied by 2 for the timer peripherals
+#endif
 
+#ifndef BOOTSTUB
 /*
 An IRQ is received on message RX/TX (or RX errors), with
 separate IRQs for RX and TX.
@@ -25,14 +33,19 @@ separate IRQs for RX and TX.
 1 / ((29 bits / 0.5Mbps) + (23 bits / 2Mbps)) = 14388Hz
 */
 #define CAN_INTERRUPT_RATE 16000U
+#endif
 
+#ifdef PANDA_APP
 #define MAX_LED_FADE 10240U
+#endif
 
 // There are 163 external interrupt sources (see stm32f735xx.h)
 #define NUM_INTERRUPTS 163U
 
+#ifndef BOOTSTUB
 #define TICK_TIMER_IRQ TIM8_BRK_TIM12_IRQn
 #define TICK_TIMER TIM12
+#endif
 
 #define MICROSECOND_TIMER TIM2
 

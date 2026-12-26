@@ -5,6 +5,7 @@
 #include "board/body/body.h"
 #include "board/body/boards/board_declarations.h"
 
+#ifndef BOOTSTUB
 static void board_body_init(void) {
   // Initialize CAN pins
   set_gpio_pullup(CAN_RX_PORT, CAN_RX_PIN, PULL_NONE);
@@ -43,11 +44,14 @@ static void board_body_init(void) {
   set_gpio_mode(OBDC_IGNITION_ON_PORT, OBDC_IGNITION_ON_PIN, MODE_OUTPUT);
   set_gpio_output(OBDC_IGNITION_ON_PORT, OBDC_IGNITION_ON_PIN, false);
 }
+#endif
 
 static const board board_body = {
   .led_GPIO = {GPIOA, GPIOA, GPIOA},
   .led_pin = {10, 10, 10},
+#ifndef BOOTSTUB
   .init = &board_body_init,
+#endif
 };
 
 static const board *const current_board = &board_body;

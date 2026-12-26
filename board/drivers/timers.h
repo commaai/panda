@@ -7,12 +7,14 @@ static inline uint32_t timer_psc_1hz(uint32_t timer_mhz) {
   return (timer_mhz * 61U) / 4U;
 }
 
+#ifndef BOOTSTUB
 static void timer_init(TIM_TypeDef *TIM, uint32_t psc) {
   register_set(&(TIM->PSC), (psc - 1U), 0xFFFFU);
   register_set(&(TIM->DIER), TIM_DIER_UIE, 0x5F5FU);
   register_set(&(TIM->CR1), TIM_CR1_CEN, 0x3FU);
   TIM->SR = 0;
 }
+#endif
 
 // drop an update that pended before init, read back so the clear lands first
 static void timer_irq_enable(TIM_TypeDef *TIM, IRQn_Type irq) {
@@ -22,11 +24,13 @@ static void timer_irq_enable(TIM_TypeDef *TIM, IRQn_Type irq) {
   nvic_enable(irq);
 }
 
-static inline void microsecond_timer_init(void) {
+#ifndef BOOTSTUB
+static void microsecond_timer_init(void) {
   register_set(&(MICROSECOND_TIMER->PSC), (APB1_TIMER_FREQ - 1U), 0xFFFFU);
   register_set(&(MICROSECOND_TIMER->CR1), TIM_CR1_CEN, 0x3FU);
   MICROSECOND_TIMER->EGR = TIM_EGR_UG;
 }
+#endif
 
 uint32_t microsecond_timer_get(void) {
   return MICROSECOND_TIMER->CNT;
@@ -60,9 +64,11 @@ static void interrupt_timer_init(void) {
   timer_irq_enable(INTERRUPT_TIMER, INTERRUPT_TIMER_IRQ);
 }
 
-static inline void tick_timer_init(void) {
+#ifndef BOOTSTUB
+static void tick_timer_init(void) {
   timer_init(TICK_TIMER, timer_psc_1hz(APB2_TIMER_FREQ) / 8U);
   timer_irq_enable(TICK_TIMER, TICK_TIMER_IRQ);
 }
+#endif
 
 #endif  // BOARD_DRIVERS_TIMERS_H

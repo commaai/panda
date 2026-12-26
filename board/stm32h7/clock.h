@@ -126,10 +126,11 @@ static void clock_init(void) {
   register_set_bits(&(PWR->CR3), PWR_CR3_USB33DEN);
 }
 
+#ifdef PANDA_APP
 // CLK_SM_3: TIM16 captures every 8th edge of the 32kHz LSI on the HSE derived timer clock
 #define LSI_COUNTS_NOMINAL (APB2_TIMER_FREQ * 250U)
 
-static inline void clock_check_init(void) {
+static void clock_check_init(void) {
   register_set_bits(&(RCC->CSR), RCC_CSR_LSION);
   register_set(&(TIM16->TISEL), 1U, TIM_TISEL_TI1SEL);
   register_set(&(TIM16->CCMR1), TIM_CCMR1_CC1S_0 | TIM_CCMR1_IC1PSC_1 | TIM_CCMR1_IC1PSC_0, 0xFFU);
@@ -151,7 +152,7 @@ static bool lsi_capture(uint16_t *count) {
 }
 
 // called at 1Hz, LSI isn't accurate so the window only catches gross errors
-static inline void clock_check(void) {
+static void clock_check(void) {
   // reading CCR1 clears CC1IF
   uint16_t start = (uint16_t)TIM16->CCR1;
   uint16_t end = 0U;
@@ -161,5 +162,6 @@ static inline void clock_check(void) {
     fault_occurred_value(FAULT_CLOCK, captured ? counts : 0U);
   }
 }
+#endif  // PANDA_APP
 
 #endif  // BOARD_STM32H7_CLOCK_H

@@ -10,9 +10,6 @@ static bool harness_flipped(void) {
   return harness.status == HARNESS_STATUS_FLIPPED;
 }
 
-// the bootstub only needs the orientation for its boards, it drives no relay
-#ifndef BOOTSTUB
-
 #ifdef ALLOW_DEBUG
 // set by the 0xf5 control request, for testing
 static bool relay_readback_inject = false;
@@ -55,7 +52,7 @@ static bool relay_pin_mismatch(const GPIO_TypeDef *GPIO, uint32_t pin) {
   return is_output && (driven != read);
 }
 
-static inline bool harness_check_ignition(void) {
+static bool harness_check_ignition(void) {
   bool ret = false;
 
   // wait until we're not reading the analog voltages anymore
@@ -131,7 +128,7 @@ static uint8_t harness_detect_orientation(void) {
   return ret;
 }
 
-static inline void harness_tick(void) {
+static void harness_tick(void) {
   harness.status = harness_detect_orientation();
 
   // GPIO_SM_2: relay pins read back what is driven, one tick of slack for switching
@@ -149,7 +146,7 @@ static inline void harness_tick(void) {
   }
 }
 
-static inline void harness_init(void) {
+static void harness_init(void) {
   // init OBD_SBUx_RELAY
   set_gpio_open_drain(current_board->harness_config->GPIO_relay_SBU1, current_board->harness_config->pin_relay_SBU1);
   set_gpio_open_drain(current_board->harness_config->GPIO_relay_SBU2, current_board->harness_config->pin_relay_SBU2);
@@ -162,7 +159,5 @@ static inline void harness_init(void) {
   // keep buses connected by default
   set_intercept_relay(false, false);
 }
-
-#endif  // BOOTSTUB
 
 #endif  // BOARD_DRIVERS_HARNESS_H

@@ -29,8 +29,10 @@ static void early_initialization(void) {
   disable_interrupts();
   global_critical_depth = 0;
 
-  // Init register and interrupt tables
+#ifdef PANDA_APP
+  // Init register table
   init_registers();
+#endif
 
   // after it's been in the bootloader, things are initted differently, so we reset
   if ((enter_bootloader_mode != BOOT_NORMAL) &&

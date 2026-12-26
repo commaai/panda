@@ -4,18 +4,26 @@
 // ///////////////////////////////////////////////////////////// //
 // Hardware abstraction layer for all different supported boards //
 // ///////////////////////////////////////////////////////////// //
+#ifndef BOOTSTUB
 #include "board/drivers/harness_declarations.h"
+#endif
 #include "board/boards/board_declarations.h"
+#ifndef BOOTSTUB
 #include "board/boards/unused_funcs.h"
+#endif
 
 // ///// Board definition and detection ///// //
+#ifndef BOOTSTUB
 #include "board/drivers/pwm.h"
 #include "board/stm32h7/lladc.h"
+#endif
 #include "board/boards/red.h"  // first, the drivers below use current_board
+#ifndef BOOTSTUB
 #include "board/drivers/harness.h"
 #include "board/stm32h7/sound.h"
 #include "board/drivers/fake_siren.h"
 #include "board/drivers/clock_source.h"
+#endif
 #include "board/boards/tres.h"
 #include "board/boards/cuatro.h"
 
@@ -52,7 +60,7 @@ static void detect_board_type(void) {
 
   if (id2 == 3U) {
     hw_type = HW_TYPE_CUATRO;
-    current_board = &board_cuatro;
+    current_board = cuatro_board();
   } else if ((get_package_smps_type() == PACKAGE_WITH_SMPS) && (id1 == 0U)) {
     // id1 also reads 0 on cuatro, the package tells them apart
     hw_type = HW_TYPE_RED_PANDA;
@@ -62,7 +70,7 @@ static void detect_board_type(void) {
     hw_type = HW_TYPE_UNKNOWN;
   } else if (id1 == 2U) {
     hw_type = HW_TYPE_TRES;
-    current_board = &board_tres;
+    current_board = tres_board();
   } else {
     hw_type = HW_TYPE_UNKNOWN;
   }

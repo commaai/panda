@@ -7,6 +7,7 @@
 // Red Panda (STM32H7) + Harness //
 // ///////////////////////////// //
 
+#ifndef BOOTSTUB
 // defined in harness.h, which is included after this
 static bool harness_flipped(void);
 
@@ -76,18 +77,20 @@ static const harness_configuration red_harness_config = {
   .adc_signal_SBU1 = ADC_CHANNEL_DEFAULT(ADC1, 4),
   .adc_signal_SBU2 = ADC_CHANNEL_DEFAULT(ADC1, 17)
 };
+#endif  // BOOTSTUB
 
 static const board board_red = {
+  .has_spi = false,
+  .led_GPIO = {GPIOE, GPIOE, GPIOE},
+  .led_pin = {4, 3, 2},
+#ifndef BOOTSTUB
   .set_bootkick = &unused_set_bootkick,
   .harness_config = &red_harness_config,
-  .has_spi = false,
   .has_fan = false,
   .avdd_mV = 3300U,
   .fan_enable_cooldown_time = 0U,
   .init = &red_init,
   .enable_can_transceiver = &red_enable_can_transceiver,
-  .led_GPIO = {GPIOE, GPIOE, GPIOE},
-  .led_pin = {4, 3, 2},
   .set_can_mode = &red_set_can_mode,
   .read_voltage_mV = &red_read_voltage_mV,
   .read_current_mA = &unused_read_current,
@@ -95,13 +98,15 @@ static const board board_red = {
   .set_ir_power = &unused_set_ir_power,
   .set_siren = &unused_set_siren,
   .read_som_gpio = &unused_read_som_gpio,
-  .set_amp_enabled = &unused_set_amp_enabled
+  .set_amp_enabled = &unused_set_amp_enabled,
+#endif
 };
 
 // detect_board_type() sets it before the first use, and halts on unknown boards. It isn't NULL until then, since address 0
 // is ITCM RAM: reading it wouldn't fault, and each use would need a check for rule 1.3.
 static const board *current_board = &board_red;
 
+#ifndef BOOTSTUB
 // tres and cuatro use the same pins
 static void red_set_can_mode(uint8_t mode) {
   current_board->enable_can_transceiver(2U, false);
@@ -145,5 +150,6 @@ static void red_set_can_mode(uint8_t mode) {
       break;
   }
 }
+#endif
 
 #endif  // BOARD_BOARDS_RED_H

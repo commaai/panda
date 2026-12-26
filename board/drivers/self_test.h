@@ -2,7 +2,6 @@
 #define BOARD_DRIVERS_SELF_TEST_H
 
 #include "board/crc.h"
-#include "board/drivers/address_registers.h"
 
 // UM2331 CPU_SM_0, RAM_SM_0/7/8, FLASH_SM_0/7/9
 // at boot: all of RAM in board/stm32h7/self_test.s before the C runtime, then CPU, FPU and the whole flash image
@@ -301,7 +300,7 @@ static void dma_test_start(void) {
 // flash to SRAM1, memory to memory needs the FIFO
 static void dma_test_init(void) {
   register_set_address(&(DMA2_Stream7->PAR), dma_test_pattern);
-  register_set_address(&(DMA2_Stream7->M0AR), dma_test_buf);
+  register_set_buffer(&(DMA2_Stream7->M0AR), dma_test_buf);
   register_set(&(DMA2_Stream7->FCR), DMA_SxFCR_DMDIS | DMA_SxFCR_FTH, DMA_SxFCR_DMDIS | DMA_SxFCR_FTH);
   register_set(&(DMA2_Stream7->CR), DMA_SxCR_DIR_1 | DMA_SxCR_PINC | DMA_SxCR_MINC | DMA_SxCR_PSIZE_1 | DMA_SxCR_MSIZE_1, 0x01FFFFFEU);
   dma_test_start();
