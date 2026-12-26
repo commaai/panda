@@ -151,7 +151,6 @@ static void init_interrupts(bool check_rate_limit){
 
   for(uint16_t i=0U; i<NUM_INTERRUPTS; i++){
     interrupts[i].handler = &unused_interrupt_handler;
-    // cppcheck-suppress misra-c2025-2.2 ; 0 is its initial value too
     interrupts[i].min_call_rate = 0U;
   }
 
