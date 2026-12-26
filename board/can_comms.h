@@ -40,10 +40,10 @@ static struct {
 static int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   uint32_t pos = 0U;
   bool available = true;
+  CANPacket_t can_packet = {0};
 
   while ((pos < max_len) && available) {
     if (can_partial.read.ptr == can_partial.read.size) {
-      CANPacket_t can_packet = {0};
       available = can_pop(&can_rx_q, &can_packet);
       if (available) {
         can_partial.read.size = can_pack(&can_packet, can_partial.read.data);
@@ -52,13 +52,12 @@ static int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
     }
 
     uint32_t ptr = can_partial.read.ptr;
-    uint32_t size = can_partial.read.size;
-    while ((ptr < size) && (pos < max_len)) {
-      data[pos] = can_partial.read.data[ptr];
-      ptr++;
-      pos++;
+    if (ptr < can_partial.read.size) {
+      uint32_t len = min_u32(max_len - pos, can_partial.read.size - ptr);
+      (void)memcpy(&data[pos], &can_partial.read.data[ptr], len);
+      can_partial.read.ptr = ptr + len;
+      pos += len;
     }
-    can_partial.read.ptr = ptr;
   }
 
   return (int32_t)pos;
