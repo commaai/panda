@@ -7,7 +7,6 @@
 // Cuatro (STM32H7) + Harness //
 // ////////////////////////// //
 
-#ifndef BOOTSTUB
 static void cuatro_enable_can_transceiver(uint8_t transceiver, bool enabled) {
   switch (transceiver) {
     case 1U:
@@ -97,48 +96,6 @@ static void cuatro_init(void) {
   set_gpio_alternate(GPIOE, 9, GPIO_AF3_DFSDM1);  // DFSDM1_CKOUT
   set_gpio_alternate(GPIOE, 6, GPIO_AF10_SAI4);   // SAI4_MCLK_B
   sound_init();
-}
-#endif  // BOOTSTUB
-
-static const board *cuatro_board(void) {
-#ifndef BOOTSTUB
-  static const harness_configuration cuatro_harness_config = {
-    .GPIO_SBU1 = GPIOC,
-    .GPIO_SBU2 = GPIOA,
-    .GPIO_relay_SBU1 = GPIOA,
-    .GPIO_relay_SBU2 = GPIOA,
-    .pin_SBU1 = 4,
-    .pin_SBU2 = 1,
-    .pin_relay_SBU1 = 9,
-    .pin_relay_SBU2 = 3,
-    .adc_signal_SBU1 = ADC_CHANNEL_DEFAULT(ADC1, 4),
-    .adc_signal_SBU2 = ADC_CHANNEL_DEFAULT(ADC1, 17)
-  };
-#endif
-  static const board board_cuatro = {
-    .has_spi = true,
-    .led_GPIO = {GPIOC, GPIOC, GPIOC},
-    .led_pin = {6, 7, 9},
-    .led_pwm_channels = {1, 2, 4},
-#ifndef BOOTSTUB
-    .harness_config = &cuatro_harness_config,
-    .has_fan = true,
-    .avdd_mV = 1800U,
-    .fan_enable_cooldown_time = 3U,
-    .init = &cuatro_init,
-    .enable_can_transceiver = &cuatro_enable_can_transceiver,
-    .set_can_mode = &red_set_can_mode,
-    .read_voltage_mV = &cuatro_read_voltage_mV,
-    .read_current_mA = &cuatro_read_current_mA,
-    .set_fan_enabled = &cuatro_set_fan_enabled,
-    .set_ir_power = &unused_set_ir_power,
-    .set_siren = &fake_siren_set,
-    .set_bootkick = &cuatro_set_bootkick,
-    .read_som_gpio = &tres_read_som_gpio,
-    .set_amp_enabled = &cuatro_set_amp_enabled,
-#endif
-  };
-  return &board_cuatro;
 }
 
 #endif  // BOARD_BOARDS_CUATRO_H

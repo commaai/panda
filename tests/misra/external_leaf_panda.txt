@@ -4,3 +4,10 @@
 # board/stm32h7/self_test.s
 cpu_test
 fpu_test
+
+# board/stm32h7/cpu.s
+enable_fpu
+wait_for_interrupt
+
+# board/stm32h7/fault_inject.s
+inject_stack_overflow

@@ -223,8 +223,5 @@ provision_chunk
 system_bootloader
 
 # assembly functions, see board/stm32h7/assembly.h
-enable_fpu
-wait_for_interrupt
 jump_to_image
 raise_hardfault
-inject_stack_overflow

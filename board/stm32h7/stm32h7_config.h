@@ -9,6 +9,15 @@
 //APB1 - 120Mhz, APB2 - 120Mhz
 #define APB1_FREQ (CORE_FREQ/4U)
 #define APB1_TIMER_FREQ (APB1_FREQ*2U) // APB1 is multiplied by 2 for the timer peripherals
+
+// There are 163 external interrupt sources (see stm32f735xx.h)
+#define NUM_INTERRUPTS 163U
+
+#define MICROSECOND_TIMER TIM2
+
+#define INTERRUPT_TIMER_IRQ TIM6_DAC_IRQn
+#define INTERRUPT_TIMER TIM6
+
 #ifndef BOOTSTUB
 #define APB2_FREQ (CORE_FREQ/4U)
 #define APB2_TIMER_FREQ (APB2_FREQ*2U) // APB2 is multiplied by 2 for the timer peripherals
@@ -28,25 +37,16 @@ separate IRQs for RX and TX.
 #define CAN_INTERRUPT_RATE 16000U
 
 #define MAX_LED_FADE 10240U
-#endif
 
-// There are 163 external interrupt sources (see stm32f735xx.h)
-#define NUM_INTERRUPTS 163U
-
-#ifndef BOOTSTUB
 #define TICK_TIMER_IRQ TIM8_BRK_TIM12_IRQn
 #define TICK_TIMER TIM12
 #endif
-
-#define MICROSECOND_TIMER TIM2
-
-#define INTERRUPT_TIMER_IRQ TIM6_DAC_IRQn
-#define INTERRUPT_TIMER TIM6
 
 #include "board/comms_definitions.h"
 #include "board/flash_layout.h"
 
 #ifndef BOOTSTUB
+  #include "board/stm32h7/lladc_declarations.h"
   #include "board/main_definitions.h"
 #else
   #include "board/bootstub_declarations.h"
@@ -58,8 +58,12 @@ separate IRQs for RX and TX.
 #include "board/sys/faults.h"
 #include "board/utils.h"
 
-#include "board/drivers/registers.h"
-#include "board/drivers/interrupts.h"
+#ifdef BOOTSTUB
+  #include "board/stm32h7/bootstub_drivers.h"
+#else
+  #include "board/drivers/registers.h"
+  #include "board/drivers/interrupts.h"
+#endif
 
 #include "board/drivers/gpio.h"
 #include "board/stm32h7/peripherals.h"

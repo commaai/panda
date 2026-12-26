@@ -36,37 +36,6 @@ typedef struct {
 _Static_assert(sizeof(dma_stream_from_memory) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
 _Static_assert(sizeof(dma_stream_to_memory) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
 
-#ifndef BOOTSTUB
-typedef struct {
-  volatile uint32_t CR;
-  volatile uint32_t NDTR;
-  address_register PAR;
-  buffer_register M0AR;
-  buffer_register M1AR;
-  volatile uint32_t FCR;
-} dma_stream_to_two_buffers;
-
-typedef struct {
-  volatile uint32_t CCR;
-  volatile uint32_t CNDTR;
-  address_register CPAR;
-  address_register CM0AR;
-  address_register CM1AR;
-} bdma_channel_from_memory;
-
-typedef struct {
-  volatile uint32_t CCR;
-  volatile uint32_t CNDTR;
-  address_register CPAR;
-  buffer_register CM0AR;
-  buffer_register CM1AR;
-} bdma_channel_to_memory;
-
-_Static_assert(sizeof(dma_stream_to_two_buffers) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
-_Static_assert(sizeof(bdma_channel_from_memory) == sizeof(BDMA_Channel_TypeDef), "BDMA channel layout");
-_Static_assert(sizeof(bdma_channel_to_memory) == sizeof(BDMA_Channel_TypeDef), "BDMA channel layout");
-#endif
-
 extern TIM_TypeDef TIM2[1];
 extern TIM_TypeDef TIM3[1];
 extern TIM_TypeDef TIM5[1];
@@ -107,10 +76,6 @@ extern ADC_TypeDef ADC2[1];
 extern ADC_TypeDef ADC3[1];
 extern ADC_Common_TypeDef ADC3_COMMON[1];
 extern BDMA_TypeDef BDMA[1];
-#ifndef BOOTSTUB
-extern bdma_channel_to_memory BDMA_Channel0[1];
-extern bdma_channel_from_memory BDMA_Channel1[1];
-#endif
 extern RAMECC_MonitorTypeDef RAMECC1_Monitor1[1];
 extern RAMECC_MonitorTypeDef RAMECC1_Monitor2[1];
 extern RAMECC_MonitorTypeDef RAMECC1_Monitor3[1];
@@ -125,19 +90,51 @@ extern DMAMUX_Channel_TypeDef DMAMUX2_Channel1[1];
 extern DMA_TypeDef DMA2[1];
 extern dma_stream_to_memory DMA2_Stream2[1];
 extern dma_stream_from_memory DMA2_Stream3[1];
-#ifndef BOOTSTUB
-extern dma_stream_to_memory DMA2_Stream7[1];
-#endif
 extern DMA_TypeDef DMA1[1];
-#ifndef BOOTSTUB
-extern dma_stream_to_two_buffers DMA1_Stream0[1];
-extern dma_stream_from_memory DMA1_Stream1[1];
-#endif
 extern DMAMUX_Channel_TypeDef DMAMUX1_Channel0[1];
 extern DMAMUX_Channel_TypeDef DMAMUX1_Channel1[1];
 extern DMAMUX_Channel_TypeDef DMAMUX1_Channel10[1];
 extern DMAMUX_Channel_TypeDef DMAMUX1_Channel11[1];
 extern DBGMCU_TypeDef DBGMCU[1];
+
+// ******************** DMA channels of the app ********************
+
+#ifndef BOOTSTUB
+typedef struct {
+  volatile uint32_t CR;
+  volatile uint32_t NDTR;
+  address_register PAR;
+  buffer_register M0AR;
+  buffer_register M1AR;
+  volatile uint32_t FCR;
+} dma_stream_to_two_buffers;
+
+typedef struct {
+  volatile uint32_t CCR;
+  volatile uint32_t CNDTR;
+  address_register CPAR;
+  address_register CM0AR;
+  address_register CM1AR;
+} bdma_channel_from_memory;
+
+typedef struct {
+  volatile uint32_t CCR;
+  volatile uint32_t CNDTR;
+  address_register CPAR;
+  buffer_register CM0AR;
+  buffer_register CM1AR;
+} bdma_channel_to_memory;
+
+_Static_assert(sizeof(dma_stream_to_two_buffers) == sizeof(DMA_Stream_TypeDef), "DMA stream layout");
+_Static_assert(sizeof(bdma_channel_from_memory) == sizeof(BDMA_Channel_TypeDef), "BDMA channel layout");
+_Static_assert(sizeof(bdma_channel_to_memory) == sizeof(BDMA_Channel_TypeDef), "BDMA channel layout");
+
+extern bdma_channel_to_memory BDMA_Channel0[1];
+extern bdma_channel_from_memory BDMA_Channel1[1];
+extern dma_stream_to_memory DMA2_Stream7[1];
+extern dma_stream_to_two_buffers DMA1_Stream0[1];
+extern dma_stream_from_memory DMA1_Stream1[1];
+#endif
 
 // ******************** USB ********************
 

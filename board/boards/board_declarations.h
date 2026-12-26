@@ -5,7 +5,6 @@
 #include <stdbool.h>
 
 // ******************** Prototypes ********************
-#ifndef BOOTSTUB
 typedef enum {
   BOOT_STANDBY,
   BOOT_BOOTKICK,
@@ -23,16 +22,13 @@ typedef void (*board_set_siren)(bool enabled);
 typedef void (*board_set_bootkick)(BootState state);
 typedef bool (*board_read_som_gpio)(void);
 typedef void (*board_set_amp_enabled)(bool enabled);
-#endif
 
 typedef struct {
+  const harness_configuration *harness_config;
   GPIO_TypeDef * const led_GPIO[3];
   const uint8_t led_pin[3];
   const uint8_t led_pwm_channels[3]; // leave at 0 to disable PWM
   const bool has_spi;
-// all that the bootstubs use of a board is above
-#ifndef BOOTSTUB
-  const harness_configuration *harness_config;
   const bool has_fan;
   const uint16_t avdd_mV;
   const uint8_t fan_enable_cooldown_time;
@@ -47,20 +43,11 @@ typedef struct {
   board_set_bootkick set_bootkick;
   board_read_som_gpio read_som_gpio;
   board_set_amp_enabled set_amp_enabled;
-#endif
 } board;
 
 // ******************* Definitions ********************
-// These should match the enums in cereal/log.capnp and __init__.py
-#define HW_TYPE_UNKNOWN 0U
-#define HW_TYPE_RED_PANDA 7U
-#define HW_TYPE_TRES 9U
-#define HW_TYPE_CUATRO 10U
-
-#ifndef BOOTSTUB
 // CAN modes
 #define CAN_MODE_NORMAL 0U
 #define CAN_MODE_OBD_CAN2 1U
-#endif
 
 #endif  // BOARD_BOARDS_BOARD_DECLARATIONS_H

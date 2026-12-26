@@ -31,7 +31,7 @@ static void llcan_irq_disable(const FDCAN_GlobalTypeDef *FDCANx) {
 
 static void enable_can_transceivers(bool enabled) {
   // Leave main CAN always on for CAN-based ignition detection
-  uint8_t main_bus = harness_flipped() ? 3U : 1U;
+  uint8_t main_bus = (harness.status == HARNESS_STATUS_FLIPPED) ? 3U : 1U;
   for(uint8_t i=1U; i<=4U; i++){
     current_board->enable_can_transceiver(i, (i == main_bus) || enabled);
   }
@@ -43,7 +43,7 @@ static void set_power_save_state(bool enabled) {
       print("enable power savings\n");
 
       // Disable CAN interrupts
-      if (harness_flipped()) {
+      if (harness.status == HARNESS_STATUS_FLIPPED) {
         llcan_irq_disable(canif_from_can_num(0U));
       } else {
         llcan_irq_disable(canif_from_can_num(2U));
@@ -52,7 +52,7 @@ static void set_power_save_state(bool enabled) {
     } else {
       print("disable power savings\n");
 
-      if (harness_flipped()) {
+      if (harness.status == HARNESS_STATUS_FLIPPED) {
         llcan_irq_enable(canif_from_can_num(0U));
       } else {
         llcan_irq_enable(canif_from_can_num(2U));

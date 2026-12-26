@@ -3,7 +3,6 @@
 
 #include "board/drivers/drivers.h"
 
-#ifndef BOOTSTUB
 // 10 bit hash with 23 as a prime
 #define REGISTER_MAP_SIZE 0x400U
 #define HASHING_PRIME 23U
@@ -55,7 +54,6 @@ static void address_register_map_add(const address_register *address, const buff
     print("Address register map full\n");
   }
 }
-#endif  // BOOTSTUB
 
 // Do not put bits in the check mask that get changed by the hardware
 static void register_set(volatile uint32_t *addr, uint32_t val, uint32_t mask){
@@ -63,10 +61,6 @@ static void register_set(volatile uint32_t *addr, uint32_t val, uint32_t mask){
   // Set bits in register that are also in the mask
   (*addr) = ((*addr) & (~mask)) | (val & mask);
 
-#ifdef BOOTSTUB
-  // the peripheral gets a clock that this enables before the next access to it
-  __DSB();
-#else
   // Add these values to the map
   uint16_t hash = hash_addr(address_of(addr));
   uint16_t tries = REGISTER_MAP_SIZE;
@@ -78,7 +72,6 @@ static void register_set(volatile uint32_t *addr, uint32_t val, uint32_t mask){
   } else {
     print("Hash collision: address 0x"); puth(address_of(addr)); print("!\n");
   }
-#endif
   EXIT_CRITICAL()
 }
 
@@ -99,9 +92,7 @@ static void register_set_address(address_register *addr, const volatile void *va
   ENTER_CRITICAL()
   (void)*addr;
   *addr = val;
-#ifndef BOOTSTUB
   address_register_map_add(addr, NULL, val);
-#endif
   EXIT_CRITICAL()
 }
 
@@ -110,13 +101,10 @@ static void register_set_buffer(buffer_register *addr, volatile void *val) {
   ENTER_CRITICAL()
   (void)*addr;
   *addr = val;
-#ifndef BOOTSTUB
   address_register_map_add(NULL, addr, val);
-#endif
   EXIT_CRITICAL()
 }
 
-#ifndef BOOTSTUB
 static void register_log_divergent(uint32_t addr, uint32_t expected, uint32_t value) {
   print("Register 0x"); puth(addr); print(" divergent! Map: 0x"); puth(expected); print(" Reg: 0x"); puth(value);
   print(" CR3: 0x"); puth(PWR->CR3); print("\n");
@@ -176,6 +164,5 @@ static void init_registers(void) {
     register_map[i].check_mask = 0U;
   }
 }
-#endif  // BOOTSTUB
 
 #endif  // BOARD_DRIVERS_REGISTERS_H

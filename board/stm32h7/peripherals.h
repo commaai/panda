@@ -16,7 +16,22 @@ static void gpio_spi_init(void) {
   register_set_bits(&(GPIOE->OSPEEDR), GPIO_OSPEEDR_OSPEED11 | GPIO_OSPEEDR_OSPEED12 | GPIO_OSPEEDR_OSPEED13 | GPIO_OSPEEDR_OSPEED14);
 }
 
-#ifndef BOOTSTUB
+static void enable_interrupt_timer(void) {
+  register_set_bits(&(RCC->APB1LENR), RCC_APB1LENR_TIM6EN); // Enable interrupt timer peripheral
+}
+
+#ifdef BOOTSTUB
+static void flasher_peripherals_init(void) {
+  RCC->AHB1ENR |= RCC_AHB1ENR_USB1OTGHSEN;
+
+  // SPI + DMA
+  RCC->APB2ENR |= RCC_APB2ENR_SPI4EN;
+  RCC->AHB1ENR |= RCC_AHB1ENR_DMA2EN;
+
+  // LED PWM
+  RCC->APB1LENR |= RCC_APB1LENR_TIM3EN;
+}
+#else
 // Common GPIO initialization
 static void common_init_gpio(void) {
   //F11: VOLT_S
@@ -49,20 +64,7 @@ static void common_init_gpio(void) {
   set_gpio_pullup(GPIOG, 10, PULL_NONE);
   set_gpio_alternate(GPIOG, 10, GPIO_AF2_FDCAN3);
 }
-#endif
 
-#ifdef BOOTSTUB
-static void flasher_peripherals_init(void) {
-  RCC->AHB1ENR |= RCC_AHB1ENR_USB1OTGHSEN;
-
-  // SPI + DMA
-  RCC->APB2ENR |= RCC_APB2ENR_SPI4EN;
-  RCC->AHB1ENR |= RCC_AHB1ENR_DMA2EN;
-
-  // LED PWM
-  RCC->APB1LENR |= RCC_APB1LENR_TIM3EN;
-}
-#else
 // FFI_SM_0, FFI_SM_1: hold everything without a clock enable in reset, RST and EN bits share positions
 // all RST bits per stm32h725xx.h, except CPURST and the H73x only CRYP, HASH, OTFDEC
 static void hold_unused_in_reset(void) {
@@ -135,13 +137,7 @@ static void peripherals_init(void) {
 
   hold_unused_in_reset();
 }
-#endif  // BOOTSTUB
 
-static void enable_interrupt_timer(void) {
-  register_set_bits(&(RCC->APB1LENR), RCC_APB1LENR_TIM6EN); // Enable interrupt timer peripheral
-}
-
-#ifndef BOOTSTUB
 // FLASH_SM_3: nothing unlocks the option bytes, and they boot from 0x08000000 when BOOT0 is low
 static void check_option_bytes(void) {
   uint32_t optlock = FLASH->OPTCR & FLASH_OPTCR_OPTLOCK;
