@@ -154,7 +154,7 @@ static uint16_t spi_process_request(uint16_t n) {
   bool valid = false;
   if (complete) {
     crc = read_u32(spi_buf_rx, SPI_BUF_SIZE, req_len - SPI_CRC_SIZE);
-    valid = (crc32(spi_buf_rx, SPI_BUF_SIZE, req_len - SPI_CRC_SIZE) == crc) &&
+    valid = (crc32(spi_buf_rx, min_u32(req_len - SPI_CRC_SIZE, SPI_BUF_SIZE)) == crc) &&
             (req.rx_len >= SPI_RESP_OVERHEAD) && (req.rx_len <= SPI_BUF_SIZE);
   }
 
@@ -171,7 +171,7 @@ static uint16_t spi_process_request(uint16_t n) {
     write_u32(spi_buf_tx, SPI_BUF_SIZE, 1U, req.id);
     write_u16(&spi_buf_tx[5], data_len);
     uint32_t len = SPI_RESP_HEADER_SIZE + (uint32_t)data_len;
-    write_u32(spi_buf_tx, SPI_BUF_SIZE, len, crc32(spi_buf_tx, SPI_BUF_SIZE, len));
+    write_u32(spi_buf_tx, SPI_BUF_SIZE, len, crc32(spi_buf_tx, min_u32(len, SPI_BUF_SIZE)));
     handled = true;
     handled_id = req.id;
     handled_crc = crc;

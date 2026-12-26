@@ -37,13 +37,11 @@ static void putch(const char a) {
 }
 
 static void print(const char *a) {
-  const char *in = a;
-  while (*in != '\0') {
+  for (const char *in = a; *in != '\0'; in++) {
     if (*in == '\n') {
       putch('\r');
     }
     putch(*in);
-    in++;
   }
 }
 
@@ -58,16 +56,6 @@ static void puth(uint32_t i) {
   puthx(i, 8U);
 }
 
-// decimal, without leading zeros
-static void putd(uint32_t i) {
-  const char c[] = "0123456789";
-  for (uint32_t place = 1000000000U; place > 0U; place /= 10U) {
-    if ((i >= place) || (place == 1U)) {
-      putch(c[(i / place) % 10U]);
-    }
-  }
-}
-
 static void hexdump(const uint8_t *a, uint32_t len) {
   for (uint32_t i = 0U; i < len; i++) {
     if ((i != 0U) && ((i % 16U) == 0U)) {
@@ -77,6 +65,16 @@ static void hexdump(const uint8_t *a, uint32_t len) {
     print(" ");
   }
   print("\n");
+}
+
+// decimal, without leading zeros
+static void putd(uint32_t i) {
+  const char c[] = "0123456789";
+  for (uint32_t place = 1000000000U; place > 0U; place /= 10U) {
+    if ((i >= place) || (place == 1U)) {
+      putch(c[(i / place) % 10U]);
+    }
+  }
 }
 
 #endif  // BOARD_DRIVERS_DEBUG_H
