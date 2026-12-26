@@ -10,6 +10,3 @@ fault_cookie
 fault_cfsr
 fault_addr
 fault_pc
-
-# declared with external linkage by opendbc's safety code
-microsecond_timer_get

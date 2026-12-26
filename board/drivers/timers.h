@@ -32,6 +32,9 @@ static void microsecond_timer_init(void) {
 }
 #endif
 
+#ifdef BOOTSTUB
+static
+#endif
 uint32_t microsecond_timer_get(void) {
   return MICROSECOND_TIMER->CNT;
 }

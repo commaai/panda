@@ -24,7 +24,11 @@ typedef struct {
 } timer_check_t;
 static bool timer_check(timer_check_t *check, uint32_t *dt_out);
 static void interrupt_timer_init(void);
-uint32_t microsecond_timer_get(void);
+#ifdef BOOTSTUB
+static uint32_t microsecond_timer_get(void);
+#else
+uint32_t microsecond_timer_get(void);  // opendbc's safety code calls it too
+#endif
 
 #define REGISTER_INTERRUPT(irq_num, func_ptr, call_rate_max, rate_fault) \
   interrupts[(irq_num)].handler = (func_ptr);  \
