@@ -1,0 +1,6 @@
+# Passed to misrable with --external-leaf for board/main.c: assembly functions that call nothing, so they can't be part of
+# a recursion. One name per line.
+
+# board/stm32h7/self_test.s
+cpu_test
+fpu_test

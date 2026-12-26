@@ -26,7 +26,6 @@ misra() {
          --inline-suppr \
          --suppressions-list $DIR/suppressions.txt \
          --external-api $DIR/external_api_vectors.txt \
-         --external-leaf $DIR/external_leaf.txt \
          "$@"; then
     printf "${RED}** FAILED: MISRA violations or analysis errors!${NC}\n"
     FAILED=1
@@ -34,9 +33,9 @@ misra() {
 }
 
 printf "\n${GREEN}** PANDA H7 CODE **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx --external-api $DIR/external_api.txt $PANDA_DIR/board/main.c
+misra -DSTM32H7 -DSTM32H725xx --external-api $DIR/external_api.txt --external-leaf $DIR/external_leaf_panda.txt $PANDA_DIR/board/main.c
 printf "\n${GREEN}** PANDA H7 CODE with ALLOW_DEBUG **${NC}\n"
-misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG --external-api $DIR/external_api.txt $PANDA_DIR/board/main.c
+misra -DSTM32H7 -DSTM32H725xx -DALLOW_DEBUG --external-api $DIR/external_api.txt --external-leaf $DIR/external_leaf_panda.txt $PANDA_DIR/board/main.c
 
 # the other builds use a part of the headers they share with board/main.c
 SHARED="--suppressions-list $DIR/suppressions_builds.txt"

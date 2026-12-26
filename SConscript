@@ -103,13 +103,13 @@ def build_project(project_name, project, main, extra_flags):
     tools=["default", "compilation_db"],
   )
 
-  startup = [env.Object(f) for f in project["STARTUP_FILES"]]
+  startup = env.Object(project["STARTUP_FILE"])
 
   # Build bootstub
   bs_env = env.Clone()
   bs_env.Append(CFLAGS="-DBOOTSTUB", ASFLAGS="-DBOOTSTUB", LINKFLAGS="-DBOOTSTUB")
   bs_elf = bs_env.Program(f"{project_dir}/bootstub.elf", [
-    *startup,
+    startup,
     "./board/crypto/rsa.c",
     "./board/crypto/sha.c",
     "./board/bootstub.c",
@@ -118,7 +118,7 @@ def build_project(project_name, project, main, extra_flags):
 
   # Build + sign main (aka app)
   main_elf = env.Program(f"{project_dir}/main.elf", [
-    *startup,
+    startup,
     env.Object("./board/stm32h7/self_test.s"),
     main
   ], LINKFLAGS=[f"-Wl,--section-start,.isr_vector={project['APP_START_ADDRESS']}"] + flags)
@@ -130,7 +130,7 @@ def build_project(project_name, project, main, extra_flags):
 
 
 base_project_h7 = {
-  "STARTUP_FILES": ["./board/stm32h7/startup_stm32h7x5xx.s", "./board/stm32h7/address_of.s"],
+  "STARTUP_FILE": "./board/stm32h7/startup_stm32h7x5xx.s",
   "LINKER_SCRIPT": "./board/stm32h7/stm32h7x5_flash.ld",
   "APP_START_ADDRESS": "0x8020000",
   "FLAGS": [

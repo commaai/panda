@@ -20,9 +20,6 @@ typedef struct {
 
 static address_reg address_register_map[ADDRESS_REGISTER_MAP_SIZE] = {0};
 
-// board/stm32h7/address_of.s, only for the hash and the log: hardware gets addresses with register_set_address()
-uint32_t address_of(const volatile void *object);
-
 static bool register_collision(uint16_t hash, const volatile uint32_t *addr) {
   return (register_map[hash].address != NULL) && (register_map[hash].address != addr);
 }

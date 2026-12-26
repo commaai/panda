@@ -222,6 +222,3 @@ device_serial_number
 provision_chunk
 bootloader_reset_vector
 vector_table_address
-
-# board/stm32h7/address_of.s
-address_of
