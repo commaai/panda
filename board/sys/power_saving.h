@@ -14,6 +14,21 @@ static bool power_save_enabled = false;
 static volatile bool stop_mode_requested = false;
 #endif
 
+static void llcan_irq_disable(const FDCAN_GlobalTypeDef *FDCANx) {
+  if (FDCANx == FDCAN1) {
+    nvic_disable(FDCAN1_IT0_IRQn);
+    nvic_disable(FDCAN1_IT1_IRQn);
+  } else if (FDCANx == FDCAN2) {
+    nvic_disable(FDCAN2_IT0_IRQn);
+    nvic_disable(FDCAN2_IT1_IRQn);
+  } else if (FDCANx == FDCAN3) {
+    nvic_disable(FDCAN3_IT0_IRQn);
+    nvic_disable(FDCAN3_IT1_IRQn);
+  } else {
+    // not an FDCAN instance
+  }
+}
+
 static void enable_can_transceivers(bool enabled) {
   // Leave main CAN always on for CAN-based ignition detection
   uint8_t main_bus = harness_flipped() ? 3U : 1U;
@@ -29,20 +44,20 @@ static void set_power_save_state(bool enabled) {
 
       // Disable CAN interrupts
       if (harness_flipped()) {
-        llcan_irq_disable(cans[0]);
+        llcan_irq_disable(canif_from_can_num(0U));
       } else {
-        llcan_irq_disable(cans[2]);
+        llcan_irq_disable(canif_from_can_num(2U));
       }
-      llcan_irq_disable(cans[1]);
+      llcan_irq_disable(canif_from_can_num(1U));
     } else {
       print("disable power savings\n");
 
       if (harness_flipped()) {
-        llcan_irq_enable(cans[0]);
+        llcan_irq_enable(canif_from_can_num(0U));
       } else {
-        llcan_irq_enable(cans[2]);
+        llcan_irq_enable(canif_from_can_num(2U));
       }
-      llcan_irq_enable(cans[1]);
+      llcan_irq_enable(canif_from_can_num(1U));
     }
 
     enable_can_transceivers(!enabled);

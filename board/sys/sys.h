@@ -63,8 +63,10 @@
 #define FAULT_INTERRUPT_RATE_EXTI           (1UL << 22)
 #endif
 
+#ifndef BOOTSTUB
 // permanent faults put panda in the safe state until reset
 // TODO: enable faults one by one once their fleet rate is checked
 #define PERMANENT_FAULTS 0U
+#endif
 
 #endif  // BOARD_SYS_SYS_H

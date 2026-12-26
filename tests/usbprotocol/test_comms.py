@@ -4,7 +4,7 @@ import random
 import unittest
 
 from opendbc.car.structs import CarParams
-from panda import DLC_TO_LEN, USBPACKET_MAX_SIZE, pack_can_buffer, unpack_can_buffer
+from panda import calculate_checksum, DLC_TO_LEN, USBPACKET_MAX_SIZE, pack_can_buffer, unpack_can_buffer
 from panda.tests.libpanda import libpanda_py
 
 lpp = libpanda_py.libpanda
@@ -46,6 +46,41 @@ class TestPandaComms(unittest.TestCase):
       assert lpp.can_pop(TX_QUEUES[bus], can_pkt_rx), "CAN pop failed"
 
       assert unpackage_can_msg(can_pkt_rx) == message
+
+  def test_wire_format(self):
+    # other tests leave packets in the queues
+    for q in (lpp.rx_q, *TX_QUEUES):
+      while lpp.can_pop(q, libpanda_py.CANPacket()):
+        pass
+
+    # every header field, written out here by the layout in board/can.h
+    for _ in range(5000):
+      fields = {"fd": random.getrandbits(1), "bus": random.getrandbits(3), "data_len_code": random.getrandbits(4), "addr": random.getrandbits(29),
+                "extended": random.getrandbits(1), "returned": random.getrandbits(1), "rejected": random.getrandbits(1)}
+      dat = random.randbytes(DLC_TO_LEN[fields["data_len_code"]])
+      word = (fields["addr"] << 3) | (fields["extended"] << 2) | (fields["returned"] << 1) | fields["rejected"]
+      head = bytes([(fields["data_len_code"] << 4) | (fields["bus"] << 1) | fields["fd"]]) + word.to_bytes(4, "little")
+      wire = head + bytes([calculate_checksum(head + dat)]) + dat
+
+      # to the host, whatever part of the packet a read takes
+      pkt = libpanda_py.CANPacket(**fields)
+      pkt.data[:len(dat)] = dat
+      lpp.can_set_checksum(pkt)
+      self.assertTrue(lpp.can_push(lpp.rx_q, pkt))
+      buf = b""
+      out = (ctypes.c_uint8 * 100)()
+      while (n := lpp.comms_can_read(out, random.randint(1, 100))) > 0:
+        buf += bytes(out[:n])
+      self.assertEqual(buf, wire)
+
+      # from the host, only the first three buses have a queue
+      split = random.randint(0, len(wire))
+      lpp.comms_can_write(wire[:split], split)
+      lpp.comms_can_write(wire[split:], len(wire) - split)
+      if fields["bus"] < len(TX_QUEUES):
+        rx = libpanda_py.CANPacket()
+        self.assertTrue(lpp.can_pop(TX_QUEUES[fields["bus"]], rx))
+        self.assertEqual(bytes(rx), bytes(pkt))
 
   def test_comms_reset_rx(self):
     # store some test messages in the queue

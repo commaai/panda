@@ -26,13 +26,3 @@ fpu_test
 
 # declared with external linkage by opendbc's safety code, which uses it
 microsecond_timer_get
-
-# called by the CAN tests through tests/libpanda
-can_set_checksum
-can_slots_empty
-
-# shared driver macros that only the body firmware uses
-FAULT_INTERRUPT_RATE_EXTI
-
-# only used when PERMANENT_FAULTS isn't 0
-FAULT_STATUS_PERMANENT

@@ -1,5 +1,4 @@
 #include "config.h"
-#include "can.h"
 
 static bool can_init(uint8_t can_number) { return true; }
 static void process_can(uint8_t can_number) { }
@@ -13,6 +12,7 @@ static void mpu_safety_close(void) { }
 
 #include "sys/faults.h"
 #include "libc.h"
+#include "can.h"
 #include "boards/board_declarations.h"
 #include "opendbc/safety/safety.h"
 #include "main_definitions.h"
@@ -23,11 +23,17 @@ static void mpu_safety_close(void) { }
 #define comms_can_read firmware_comms_can_read
 #define comms_can_write firmware_comms_can_write
 #define comms_can_reset firmware_comms_can_reset
+#define can_slots_empty firmware_can_slots_empty
+#define can_set_checksum firmware_can_set_checksum
 #include "drivers/can_common.h"
 #undef can_pop
 #undef can_push
+#undef can_slots_empty
+#undef can_set_checksum
 bool can_pop(can_ring *q, CANPacket_t *elem) { return firmware_can_pop(q, elem); }
 bool can_push(can_ring *q, const CANPacket_t *elem) { return firmware_can_push(q, elem); }
+uint32_t can_slots_empty(const can_ring *q) { return firmware_can_slots_empty(q); }
+void can_set_checksum(CANPacket_t *packet) { firmware_can_set_checksum(packet); }
 
 can_ring *rx_q = &can_rx_q;
 can_ring *tx1_q = &can_tx1_q;
