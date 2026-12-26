@@ -12,11 +12,8 @@
 _Static_assert(sizeof(GITVERSION) <= USBPACKET_MAX_SIZE, "version must fit in one USB packet");
 
 // flasher state variables
-typedef struct {
-  bool unlocked;
-  uint32_t words;  // written since the unlock
-} flasher_state_t;
-static flasher_state_t flasher = {.unlocked = false, .words = 0U};
+static uint32_t prog_words = 0U;  // written since the unlock
+static bool unlocked = false;
 
 static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]) {
   static const char version[] = GITVERSION;
@@ -32,7 +29,7 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
   resp[5] = 0xadU;
   resp[6] = 0xd0U;
   resp[7] = 0x0dU;
-  write_u32(resp, CTRL_RESP_MAX, 8U, flasher.unlocked ? (APP_START_ADDRESS + (flasher.words * 4U)) : 0U);
+  write_u32(resp, CTRL_RESP_MAX, 8U, unlocked ? (APP_START_ADDRESS + (prog_words * 4U)) : 0U);
 
   switch (req->request) {
     // **** 0xb0: flasher echo
@@ -46,12 +43,12 @@ static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CT
         resp[1] = 0xffU;
       }
       led_set(LED_GREEN, true);
-      flasher.unlocked = true;
-      flasher.words = 0U;
+      unlocked = true;
+      prog_words = 0U;
       break;
     // **** 0xb2: erase sector
     case 0xb2:
-      if (flash_erase_sector((uint8_t)req->param1, flasher.unlocked)) {
+      if (flash_erase_sector((uint8_t)req->param1, unlocked)) {
         resp[1] = 0xffU;
       }
       break;
@@ -120,9 +117,9 @@ static void comms_endpoint2_write(const uint8_t *data, uint32_t len) {
   led_set(LED_RED, false);
   for (uint32_t i = 0U; (i + 4U) <= len; i += 4U) {
     // nothing to write to before the unlock or past the end of the flash
-    if (flasher.unlocked && (flasher.words < APP_FLASH_WORDS)) {
-      flash_write_word(&app_start[flasher.words], read_u32(data, len, i));
-      flasher.words += 1U;
+    if (unlocked && (prog_words < APP_FLASH_WORDS)) {
+      flash_write_word(&app_start[prog_words], read_u32(data, len, i));
+      prog_words += 1U;
     }
   }
   led_set(LED_RED, true);

@@ -6,7 +6,19 @@
   a certain number of CANPacket_t. The transaction is split
   into multiple transfers or chunks.
 
-  The byte layout of a packet is in board/can.h.
+  CAN packet byte layout (wire format used by comms_can_{read,write}):
+  +--------+--------+--------+--------+--------+--------+--------+------------------------------+
+  | byte 0 | byte 1 | byte 2 | byte 3 | byte 4 | byte 5 | byte 6 | ... byte 13 / byte 69        |
+  +--------+--------+--------+--------+--------+--------+--------+------------------------------+
+  | DLC    | addr   | addr   | addr   | flags  | cksum  | data0  | ... data7 / data63           |
+  | bus    |        |        |        |        |        |        | (classic CAN / CAN FD)       |
+  | fd     |        |        |        |        |        |        |                              |
+  +--------+--------+--------+--------+--------+--------+--------+------------------------------+
+  Byte/bit fields:
+    byte 0: DLC[7:4], bus[3:1], fd[0]
+    bytes 1..4: (addr << 3) | (extended << 2) | (returned << 1) | rejected
+    byte 5: checksum = XOR(header[0..4] + payload)
+    bytes 6..13 (classic CAN, up to 8 bytes) / bytes 6..69 (CAN FD, up to 64 bytes): payload
 
   USB/SPI transfer chunking used by this file:
   +--------------------------------------------+   ...   +--------------------------------------------+
@@ -34,11 +46,7 @@ typedef struct {
   uint8_t data[CANPACKET_SIZE_MAX];
 } asm_buffer;
 
-// the packets that the last transfers ended in
-static struct {
-  asm_buffer read;
-  asm_buffer write;
-} can_partial = {.read = {.ptr = 0U, .size = 0U}, .write = {.ptr = 0U, .size = 0U}};
+static asm_buffer can_read_buffer = {.ptr = 0U, .size = 0U};
 
 static int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   uint32_t pos = 0U;
@@ -46,50 +54,52 @@ static int32_t comms_can_read(uint8_t *data, uint32_t max_len) {
   CANPacket_t can_packet = {0};
 
   while ((pos < max_len) && available) {
-    if (can_partial.read.ptr == can_partial.read.size) {
+    if (can_read_buffer.ptr == can_read_buffer.size) {
       available = can_pop(&can_rx_q, &can_packet);
       if (available) {
-        can_partial.read.size = can_pack(&can_packet, can_partial.read.data);
-        can_partial.read.ptr = 0U;
+        can_read_buffer.size = can_pack(&can_packet, can_read_buffer.data);
+        can_read_buffer.ptr = 0U;
       }
     }
 
-    uint32_t ptr = can_partial.read.ptr;
-    uint32_t size = can_partial.read.size;
+    uint32_t ptr = can_read_buffer.ptr;
+    uint32_t size = can_read_buffer.size;
     while ((ptr < size) && (pos < max_len)) {
-      data[pos] = can_partial.read.data[ptr];
+      data[pos] = can_read_buffer.data[ptr];
       ptr++;
       pos++;
     }
-    can_partial.read.ptr = ptr;
+    can_read_buffer.ptr = ptr;
   }
 
   return (int32_t)pos;
 }
+
+static asm_buffer can_write_buffer = {.ptr = 0U, .size = 0U};
 
 // send on CAN
 static void comms_can_write(const uint8_t *data, uint32_t len) {
   uint32_t pos = 0U;
 
   while (pos < len) {
-    if (can_partial.write.ptr == can_partial.write.size) {
+    if (can_write_buffer.ptr == can_write_buffer.size) {
       // the first byte of a packet has its length
-      can_partial.write.size = can_packed_len(data[pos]);
-      can_partial.write.ptr = 0U;
+      can_write_buffer.size = can_packed_len(data[pos]);
+      can_write_buffer.ptr = 0U;
     }
 
-    uint32_t ptr = can_partial.write.ptr;
-    uint32_t size = can_partial.write.size;
+    uint32_t ptr = can_write_buffer.ptr;
+    uint32_t size = can_write_buffer.size;
     while ((ptr < size) && (pos < len)) {
-      can_partial.write.data[ptr] = data[pos];
+      can_write_buffer.data[ptr] = data[pos];
       ptr++;
       pos++;
     }
-    can_partial.write.ptr = ptr;
+    can_write_buffer.ptr = ptr;
 
     if (ptr == size) {
       CANPacket_t to_push = {0};
-      can_unpack(can_partial.write.data, &to_push);
+      can_unpack(can_write_buffer.data, &to_push);
       can_send(&to_push, to_push.bus, false);
     }
   }
@@ -97,14 +107,14 @@ static void comms_can_write(const uint8_t *data, uint32_t len) {
   refresh_can_tx_slots_available();
 }
 
-// TODO: make this more general!
 static void comms_can_reset(void) {
-  can_partial.write.ptr = 0U;
-  can_partial.write.size = 0U;
-  can_partial.read.ptr = 0U;
-  can_partial.read.size = 0U;
+  can_write_buffer.ptr = 0U;
+  can_write_buffer.size = 0U;
+  can_read_buffer.ptr = 0U;
+  can_read_buffer.size = 0U;
 }
 
+// TODO: make this more general!
 static void refresh_can_tx_slots_available(void) {
   if (can_tx_check_min_slots_free(MAX_CAN_MSGS_PER_USB_BULK_TRANSFER)) {
     can_tx_comms_resume_usb();
