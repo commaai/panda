@@ -53,7 +53,7 @@ class TestPandaComms(unittest.TestCase):
       while lpp.can_pop(q, libpanda_py.CANPacket()):
         pass
 
-    # every header field, written out here by the layout in board/can.h
+    # every header field, written out here by the layout in board/can_comms.h
     for _ in range(5000):
       fields = {"fd": random.getrandbits(1), "bus": random.getrandbits(3), "data_len_code": random.getrandbits(4), "addr": random.getrandbits(29),
                 "extended": random.getrandbits(1), "returned": random.getrandbits(1), "rejected": random.getrandbits(1)}
