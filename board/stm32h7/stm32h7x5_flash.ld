@@ -111,7 +111,8 @@ SECTIONS
   {
     . = ALIGN(4);
     . = ALIGN(32);      /* a busy loop */
-    *(.text.delay)
+    placed = .;
+    *(.text.delay) ASSERT(. > placed, "delay not found");
     *(.text)           /* .text sections (code) */
     *(.text*)          /* .text* sections (code) */
     *(.glue_7)         /* glue arm to thumb code */
@@ -192,30 +193,39 @@ SECTIONS
   /* The buffers that must live in a RAM other than the DTCM, by their names. Before .bss, which takes the rest.
      The startup code doesn't clear them, an initializer has to be zero, which is what ram_test_startup leaves in all of
      the RAM. The bootstub has no RAM test: there they start with what was in RAM, and an SPI reply that is shorter than its
-     transfer ends with whatever spi_buf_tx held */
+     transfer ends with whatever spi_buf_tx held.
+     A name that matches nothing would end up in the DTCM, so the link fails. Only the SPI buffers are in the bootstub */
+  not_app = (ADDR(.isr_vector) != app_start);
   .itcmram (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.bss.elems_tx1_q .bss.elems_tx2_q)
+    placed = .; *(.bss.elems_tx2_q) ASSERT(. > placed || not_app, "elems_tx2_q not found");
+    placed = .; *(.bss.elems_tx1_q) ASSERT(. > placed || not_app, "elems_tx1_q not found");
   } >ITCMRAM
 
   .axisram (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.bss.elems_rx_q)
+    placed = .; *(.bss.elems_rx_q) ASSERT(. > placed || not_app, "elems_rx_q not found");
   } >AXISRAM
 
   .sram12 (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.bss.spi_buf_rx .bss.spi_buf_tx .bss.spi_buf_ready)
-    *(.bss.ram_test_backup* .bss.dma_test_buf)
+    placed = .; *(.bss.spi_buf_ready) ASSERT(. > placed, "spi_buf_ready not found");
+    placed = .; *(.bss.spi_buf_tx) ASSERT(. > placed, "spi_buf_tx not found");
+    placed = .; *(.bss.spi_buf_rx) ASSERT(. > placed, "spi_buf_rx not found");
+    placed = .; *(.bss.ram_test_backup*) ASSERT(. > placed || not_app, "ram_test_backup not found");
+    placed = .; *(.bss.dma_test_buf) ASSERT(. > placed || not_app, "dma_test_buf not found");
   } >SRAM12
 
   .sram4 (NOLOAD) :
   {
     . = ALIGN(4);
-    *(.bss.sound_rx_buf .bss.sound_tx_buf .bss.mic_rx_buf .bss.mic_tx_buf)
+    placed = .; *(.bss.mic_tx_buf) ASSERT(. > placed || not_app, "mic_tx_buf not found");
+    placed = .; *(.bss.mic_rx_buf) ASSERT(. > placed || not_app, "mic_rx_buf not found");
+    placed = .; *(.bss.sound_tx_buf) ASSERT(. > placed || not_app, "sound_tx_buf not found");
+    placed = .; *(.bss.sound_rx_buf) ASSERT(. > placed || not_app, "sound_rx_buf not found");
   } >SRAM4
 
   .backup_sram (NOLOAD) :
