@@ -78,10 +78,8 @@ static bool self_test_injected(uint8_t test) {
 #endif
 
 // board/stm32h7/self_test.s, which calls nothing
-// cppcheck-suppress-macro misra-c2025-dir-1.2 ; ISO C has no way to say that a function doesn't call back into the program
-#define CALLS_NOTHING __attribute__((leaf))
-uint32_t cpu_test(void) CALLS_NOTHING;
-uint32_t fpu_test(void) CALLS_NOTHING;
+uint32_t cpu_test(void);
+uint32_t fpu_test(void);
 
 static bool cpu_fpu_ok(void) {
   bool cpu_ok = cpu_test() == SELF_TEST_PASS;
@@ -309,8 +307,8 @@ static void dma_test_start(void) {
 
 // flash to SRAM1, memory to memory needs the FIFO
 static void dma_test_init(void) {
-  register_set(&(DMA2_Stream7->PAR), (uint32_t)dma_test_pattern, 0xFFFFFFFFU);
-  register_set(&(DMA2_Stream7->M0AR), (uint32_t)dma_test_buf, 0xFFFFFFFFU);
+  register_set_address(&(DMA2_Stream7->PAR), dma_test_pattern);
+  register_set_address(&(DMA2_Stream7->M0AR), dma_test_buf);
   register_set(&(DMA2_Stream7->FCR), DMA_SxFCR_DMDIS | DMA_SxFCR_FTH, DMA_SxFCR_DMDIS | DMA_SxFCR_FTH);
   register_set(&(DMA2_Stream7->CR), DMA_SxCR_DIR_1 | DMA_SxCR_PINC | DMA_SxCR_MINC | DMA_SxCR_PSIZE_1 | DMA_SxCR_MSIZE_1, 0x01FFFFFEU);
   dma_test_start();

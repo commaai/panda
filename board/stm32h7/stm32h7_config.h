@@ -1,7 +1,7 @@
 #ifndef BOARD_STM32H7_STM32H7_CONFIG_H
 #define BOARD_STM32H7_STM32H7_CONFIG_H
 
-#include "stm32h7xx.h"
+#include "board/stm32h7/peripheral_map.h"
 #include "stm32h7xx_hal_gpio_ex.h"
 #define MCU_IDCODE 0x483U
 
@@ -11,8 +11,6 @@
 #define APB1_TIMER_FREQ (APB1_FREQ*2U) // APB1 is multiplied by 2 for the timer peripherals
 #define APB2_FREQ (CORE_FREQ/4U)
 #define APB2_TIMER_FREQ (APB2_FREQ*2U) // APB2 is multiplied by 2 for the timer peripherals
-
-#define BOOTLOADER_ADDRESS 0x1FF09804U
 
 /*
 An IRQ is received on message RX/TX (or RX errors), with

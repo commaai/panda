@@ -26,6 +26,7 @@ misra() {
          --inline-suppr \
          --suppressions-list $DIR/suppressions.txt \
          --external-api $DIR/external_api_vectors.txt \
+         --external-leaf $DIR/external_leaf.txt \
          "$@"; then
     printf "${RED}** FAILED: MISRA violations or analysis errors!${NC}\n"
     FAILED=1

@@ -104,7 +104,7 @@ static void *USB_ReadPacket(void *dest, uint16_t len) {
   uint32_t count32b = ((uint32_t)len + 3U) / 4U;
 
   for (uint32_t i = 0; i < count32b; i++) {
-    *dest_copy = USBx_DFIFO(0U);
+    *dest_copy = USBx_DFIFO[0U][0];
     dest_copy++;
   }
   return ((void *)dest_copy);
@@ -123,7 +123,7 @@ static void USB_WritePacket(const void *src, uint32_t len, uint32_t ep) {
   if (src != NULL) {
     const uint32_t *src_copy = (const uint32_t *)src;
     for (uint32_t i = 0; i < (len / 4U); i++) {
-      USBx_DFIFO(ep) = *src_copy;
+      USBx_DFIFO[ep][0] = *src_copy;
       src_copy++;
     }
 
@@ -134,7 +134,7 @@ static void USB_WritePacket(const void *src, uint32_t len, uint32_t ep) {
       for (uint32_t i = len; i > (len & ~3U); i--) {
         tail = (tail << 8) | src_bytes[i - 1U];
       }
-      USBx_DFIFO(ep) = tail;
+      USBx_DFIFO[ep][0] = tail;
     }
   }
   // cppcheck-suppress-end misra-c2025-18.1
