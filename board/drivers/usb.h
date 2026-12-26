@@ -621,6 +621,14 @@ static void usb_endpoint1_read(void) {
   }
 }
 
+static void usb_endpoint3_done(void) {
+  if ((USBx_OUTEP(3U)->DOEPINT & USB_OTG_DOEPINT_XFRC) != 0U) {
+    // NAK cleared by process_can (if tx buffers have room)
+    outep3_processing = false;
+    refresh_can_tx_slots_available();
+  }
+}
+
 static void can_tx_comms_resume_usb(void) {
   ENTER_CRITICAL();
   if (!outep3_processing) {
@@ -682,13 +690,7 @@ static void usb_irqhandler(void) {
       USBx_OUTEP(2U)->DOEPCTL |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
     }
 
-#ifndef BOOTSTUB
-    if ((USBx_OUTEP(3U)->DOEPINT & USB_OTG_DOEPINT_XFRC) != 0U) {
-      // NAK cleared by process_can (if tx buffers have room)
-      outep3_processing = false;
-      refresh_can_tx_slots_available();
-    }
-#endif
+    usb_endpoint3_done();
 
     if ((USBx_OUTEP(0U)->DOEPINT & USB_OTG_DIEPINT_XFRC) != 0U) {
       // ready for next packet

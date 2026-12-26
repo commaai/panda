@@ -16,6 +16,7 @@ typedef struct {
 static int32_t comms_control_handler(const ControlPacket_t *req, uint8_t resp[CTRL_RESP_MAX]);
 static void usb_endpoint_write(uint32_t endpoint, const uint8_t *data, uint32_t len);
 static void usb_endpoint1_read(void);
+static void usb_endpoint3_done(void);
 static bool spi_endpoint_write(uint8_t endpoint, const uint8_t *data, uint32_t len);
 
 #ifndef BOOTSTUB
