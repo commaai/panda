@@ -52,6 +52,8 @@
 /* Entry Point */
 ENTRY(Reset_Handler)
 
+INCLUDE board/stm32h7/peripheral_map.ld
+
 /* Highest address of the user mode stack */
 enter_bootloader_mode = 0x38001FFC;
 fault_cookie = 0x38003FFC;
@@ -129,6 +131,9 @@ SECTIONS
     *(.rodata)         /* .rodata sections (constants, strings, etc.) */
     *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
     . = ALIGN(4);
+    /* addresses as numbers, C can't convert a pointer without a cast, see peripheral_map.h */
+    vector_table_address = .;
+    LONG(g_pfnVectors)
   } >FLASH
 
   .ARM.extab   : { *(.ARM.extab* .gnu.linkonce.armextab.*) } >FLASH

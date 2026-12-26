@@ -90,6 +90,9 @@ uint32_t microsecond_timer_get(void);
 #define REGISTER_MAP_SIZE 0x400U
 #define HASHING_PRIME 23U
 
+// the DMA address registers, 18 in the panda app
+#define ADDRESS_REGISTER_MAP_SIZE 24U
+
 // ******************** simple_watchdog ********************
 
 typedef struct {

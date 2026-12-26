@@ -29,9 +29,7 @@ fault_cfsr
 fault_addr
 fault_pc
 
-# assembly symbols: the vector table in board/stm32h7/startup_stm32h7x5xx.s, and the CPU
-# and FPU self tests in board/stm32h7/self_test.s
-g_pfnVectors
+# assembly symbols: the CPU and FPU self tests in board/stm32h7/self_test.s
 cpu_test
 fpu_test
 

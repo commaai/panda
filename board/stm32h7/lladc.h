@@ -56,7 +56,7 @@ static uint16_t adc_get_raw(const adc_signal_t *signal) {
 
 static uint32_t adc_measure_avdd_mV(void) {
   uint16_t raw_vrefint = adc_get_raw(&(adc_signal_t){.adc = ADC2, .channel = 17U, .sample_time = SAMPLETIME_810_CYCLES, .oversampling = OVERSAMPLING_256});
-  return (raw_vrefint != 0U) ? ((uint32_t) *VREFINT_CAL_ADDR * 16U * 3300U / raw_vrefint) : 0U;
+  return (raw_vrefint != 0U) ? ((uint32_t) vrefint_cal * 16U * 3300U / raw_vrefint) : 0U;
 }
 
 static void adc_calibrate_vdda(void) {

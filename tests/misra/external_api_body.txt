@@ -14,9 +14,6 @@ fault_pc
 safety_start
 stack_guard
 
-# the vector table in board/stm32h7/startup_stm32h7x5xx.s
-g_pfnVectors
-
 # memset and memcpy are also called by code that the compiler generates
 memset
 memcpy

@@ -6,10 +6,7 @@
 #define ENTER_SOFTLOADER_MAGIC 0xdeadc0deU
 #define BOOT_NORMAL 0xdeadb111U
 
-extern void *g_pfnVectors;
 extern uint32_t enter_bootloader_mode;
-
-typedef void (*bootloader_fcn)(void);
 
 // called by the reset handler in board/stm32h7/startup_stm32h7x5xx.s, each firmware implements it
 void initialize_hardware_early(void);
@@ -18,12 +15,10 @@ static _Noreturn void jump_to_bootloader(void) {
   // do enter bootloader
   enter_bootloader_mode = 0;
 
-  bootloader_fcn bootloader = *(const bootloader_fcn *)BOOTLOADER_ADDRESS;
-
   // jump to bootloader
   enable_interrupts();
   // cppcheck-suppress misra-c2025-1.3 ; the reset vector of the ROM bootloader
-  bootloader();
+  bootloader_reset_vector();
 
   // reset on exit
   enter_bootloader_mode = BOOT_NORMAL;
@@ -53,7 +48,7 @@ static void early_initialization(void) {
   }
 
   // setup interrupt table
-  register_set(&(SCB->VTOR), (uint32_t)&g_pfnVectors, SCB_VTOR_TBLOFF_Msk);
+  register_set(&(SCB->VTOR), vector_table_address, SCB_VTOR_TBLOFF_Msk);
 
   // early GPIOs float everything
   early_gpio_float();
