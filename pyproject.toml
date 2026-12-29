@@ -35,7 +35,6 @@ packages = [
   "panda",
   "panda.python",
   "panda.board",
-  "panda.board.body",
 ]
 
 [tool.setuptools.package-data]
