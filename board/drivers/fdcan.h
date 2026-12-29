@@ -200,7 +200,13 @@ static void can_rx(uint8_t can_number) {
     mpu_safety_open();
     int bus_fwd_num = safety_fwd_hook(bus_number, to_push.addr);
     safety_rx_invalid += safety_rx_hook(&to_push) ? 0U : 1U;
+    CANPacket_t reply = to_push;
+    bool send_reply = safety_reply_hook(&reply);
     mpu_safety_close();
+    if (send_reply) {
+      can_set_checksum(&reply);
+      can_send(&reply, bus_number, true);
+    }
     if (bus_fwd_num >= 0) {
       CANPacket_t to_send;
 
