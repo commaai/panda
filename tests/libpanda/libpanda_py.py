@@ -9,6 +9,7 @@ libpanda_fn = os.path.join(libpanda_dir, "libpanda.so")
 
 class CANPacketHeader(ctypes.LittleEndianStructure):
   _pack_ = 1
+  _layout_ = "ms"  # the default with _pack_, required by Python 3.19
   _fields_ = [
     ("fd", ctypes.c_uint8, 1),
     ("bus", ctypes.c_uint8, 3),
@@ -18,6 +19,7 @@ class CANPacketHeader(ctypes.LittleEndianStructure):
 
 class CANPacketAddress(ctypes.LittleEndianStructure):
   _pack_ = 1
+  _layout_ = "ms"  # the default with _pack_, required by Python 3.19
   _fields_ = [
     ("rejected", ctypes.c_uint32, 1),
     ("returned", ctypes.c_uint32, 1),
@@ -28,6 +30,7 @@ class CANPacketAddress(ctypes.LittleEndianStructure):
 
 class CANPacketFields(ctypes.LittleEndianStructure):
   _pack_ = 1
+  _layout_ = "ms"  # the default with _pack_, required by Python 3.19
   _anonymous_ = ("header", "address")
   _fields_ = [
     ("header", CANPacketHeader),
