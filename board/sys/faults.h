@@ -7,7 +7,9 @@ uint8_t fault_status = FAULT_STATUS_NONE;
 uint32_t faults = 0U;
 
 void fault_occurred(uint32_t fault) {
-  if ((faults & fault) == 0U) {
+  bool new_fault = (faults & fault) == 0U;
+  faults |= fault;
+  if (new_fault) {
     if ((PERMANENT_FAULTS & fault) != 0U) {
       print("Permanent fault occurred: 0x"); puth(fault); print("\n");
       fault_status = FAULT_STATUS_PERMANENT;
@@ -17,7 +19,6 @@ void fault_occurred(uint32_t fault) {
       fault_status = (fault_status == FAULT_STATUS_PERMANENT) ? FAULT_STATUS_PERMANENT : FAULT_STATUS_TEMPORARY;
     }
   }
-  faults |= fault;
 }
 
 #define FAULT_SITES 32U
