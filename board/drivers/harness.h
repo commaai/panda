@@ -97,10 +97,12 @@ static uint8_t harness_detect_orientation(void) {
       if (harness.sbu1_voltage_mV < harness.sbu2_voltage_mV) {
         // orientation flipped (PANDA_SBU1->HARNESS_SBU1(relay), PANDA_SBU2->HARNESS_SBU2(ign))
         ret = HARNESS_STATUS_FLIPPED;
-      } else {
+      } else if (harness.sbu1_voltage_mV > harness.sbu2_voltage_mV) {
         // orientation normal (PANDA_SBU2->HARNESS_SBU1(relay), PANDA_SBU1->HARNESS_SBU2(ign))
         // (SBU1->SBU2 is the normal orientation connection per USB-C cable spec)
         ret = HARNESS_STATUS_NORMAL;
+      } else {
+        // equal voltages do not indicate orientation; keep previous status
       }
     } else {
       ret = HARNESS_STATUS_NC;
